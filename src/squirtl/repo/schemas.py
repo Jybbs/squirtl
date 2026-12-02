@@ -27,6 +27,7 @@ from http            import HTTPMethod
 from itertools       import chain, groupby, pairwise, takewhile
 from json            import load
 from markdown_it     import MarkdownIt
+from os.path         import normpath
 from packaging.requirements import Requirement
 from packaging.specifiers   import SpecifierSet
 from packaging.utils        import canonicalize_name
@@ -786,7 +787,7 @@ class SiteManifest(JsonFile, extra="ignore"):
     key its alias names.
     """
 
-    file: ClassVar[Path] = Path("docs/package.json")
+    file: ClassVar[Path] = Path("package.json")
 
     node_types: VersionNumber = Field(
         validation_alias = AliasPath("devDependencies", "@types/node")
@@ -834,7 +835,7 @@ class SiteLockfile(JsonFile, extra="ignore"):
     collections of YAML accept.
     """
 
-    file: ClassVar[Path] = Path("docs/bun.lock")
+    file: ClassVar[Path] = Path("bun.lock")
 
     packages: dict[str, JsonValue]
     """
@@ -873,6 +874,55 @@ class SiteLockfile(JsonFile, extra="ignore"):
         }
 
         return sorted(paths - {name}) if len(paths) > 1 else []
+
+
+class SiteTsconfig(JsonFile, extra="ignore"):
+    """
+    The files `file` sets the site's type check to read, each pattern
+    resolved against the folder holding `file`, as the TypeScript reference
+    for [`include`](https://www.typescriptlang.org/tsconfig/#include) sets
+    out.
+    """
+
+    file: ClassVar[Path] = Path("docs/.vitepress/tsconfig.json")
+
+    exclude: list[str] = []
+    """
+    The patterns naming files the type check skips among those `include`
+    matches.
+    """
+
+    include: list[str] = ["**/*"]
+    """
+    The patterns naming the files the type check reads, every file under
+    the folder holding `file` where the key is unset.
+    """
+
+    def reads(self, file: Path) -> bool:
+        """
+        Tells whether the type check reads `file`, a path relative to the
+        root of the checkout, meaning a pattern of `include` matches it and
+        none of `exclude` does, where `*` and `?` match within one folder
+        and `**` any number of folders.
+        """
+        included, excluded = (
+            any(file.full_match(self.resolve(pattern)) for pattern in patterns)
+            for patterns in (self.include, self.exclude)
+        )
+
+        return included and not excluded
+
+    @classmethod
+    def resolve(cls, pattern: str) -> str:
+        """
+        Resolves `pattern` against the folder holding `file` into a pattern
+        relative to the root of the checkout, reading one whose last segment
+        holds no extension or wildcard as a folder and matching every file
+        under it.
+        """
+        glob = normpath(cls.file.parent / pattern)
+
+        return glob if set(Path(glob).name) & set(".*?") else f"{glob}/**"
 
 
 class Tree(Record):
@@ -1668,8 +1718,9 @@ class Manifest(TomlFile, extra="ignore"):
         validation_alias = AliasPath("tool", "pytest", "python_files")
     )
     """
-    The patterns a file's name matches for pytest to collect it as a test
-    module.
+    The patterns a file matches for pytest to collect it as a test module,
+    by its name, or by its path from the checkout's root where the pattern
+    holds a `/`.
     """
 
     test_paths: list[Path] = Field(
@@ -1697,14 +1748,20 @@ class Manifest(TomlFile, extra="ignore"):
     def collects(self, path: Path) -> bool:
         """
         Tells whether pytest collects the file at `path` as a test module,
-        which holds for a file under a test path whose name matches a
-        pattern `test_files` holds, other than a `conftest.py`, and that no
+        which holds for a file under a test path matching a pattern
+        `test_files` holds, a pattern holding a `/` matched against the path
+        from the checkout's root, other than a `conftest.py`, and that no
         directory matching a pattern `test_skips` holds.
         """
         return (
             any(path.is_relative_to(root) for root in self.test_paths)
             and path.name != "conftest.py"
-            and any(path.match(pattern) for pattern in self.test_files)
+            and any(
+                fnmatch(f"/{path.as_posix()}", f"*/{pattern}")
+                if "/" in pattern
+                else fnmatch(path.name, pattern)
+                for pattern in self.test_files
+            )
             and not any(
                 fnmatch(
                     part,
@@ -2320,6 +2377,17 @@ class Workflow(StepFile):
     """
 
     directory: ClassVar[Path] = Path(".github/workflows")
+
+    @property
+    def filter_line(self) -> int:
+        """
+        Numbers the line a finding on the push filter opens on, meaning the
+        line of `on.push.paths`, else of `on.push.paths-ignore`, else of
+        `on`, else of the root where the workflow sets no `on`.
+        """
+        on = self.root.at("on") or self.root
+
+        return (on.at("push", "paths") or on.at("push", "paths-ignore") or on).line
 
     @cached_property
     def jobs(self) -> list[WorkflowJob]:
