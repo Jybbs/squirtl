@@ -54,7 +54,7 @@ const CARDS = [
 
 /**
  * The comparison the Results pages draw, a lane an agent and a row a seed, on
- * made-up runs so it calls no measured result, beside three cards naming its
+ * made-up runs so it calls no measured result, below three cards naming its
  * parts in its own marks.
  */
 export const IdentityResults = defineComponent({

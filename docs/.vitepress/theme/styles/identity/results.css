@@ -1,12 +1,12 @@
+.identity-results-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
 .identity-results-card {
   background    : var(--color-lift);
   border        : var(--border-width-hairline) solid var(--color-rule);
   border-radius : var(--radius-2);
 
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
-
-.identity-results-card .identity-results-mark { grid-row: span 2; }
 
 .identity-results-mark { min-inline-size: calc(var(--spacing-7) * 2); }
 
@@ -16,19 +16,28 @@
   inline-size : auto;
 }
 
-@container (width >= 40rem) {
-  .identity-results-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (width < 40rem) {
+  .identity-results-cards { gap: var(--spacing-2); }
 
-  .identity-results-card { grid-template-columns: minmax(0, 1fr); }
+  .identity-results-card { padding: var(--spacing-3); }
 
-  .identity-results-card .identity-results-mark { grid-row: auto; }
+  .identity-results-card .identity-results-mark {
+    flex-wrap       : wrap;
+    min-inline-size : 0;
+  }
+
+  .identity-results-mark svg { block-size: var(--spacing-4); }
+
+  .identity-results-card > span:last-child {
+    hyphens       : auto;
+    overflow-wrap : break-word;
+  }
 }
 
 @media (width >= 64rem) {
-  .identity-results { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+  .identity-results-card { grid-template-columns: auto minmax(0, 1fr); }
 
-  .identity-results-cards {
-    align-self            : start;
-    grid-template-columns : minmax(0, 1fr);
-  }
+  .identity-results-card > span:last-child { grid-column: 1 / -1; }
+
+  .identity-results-card .identity-results-mark { min-inline-size: 0; }
 }
