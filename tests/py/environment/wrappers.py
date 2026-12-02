@@ -20,6 +20,9 @@ own, covering:
   reset draws from the windows it is given and the frames it observes
   there, the success and the limit that truncate an episode from a start,
   and the takeover a resumed run plays back
+- The limit `LimitBedroom` truncates a bedroom episode at once the trainer
+  sets one, none before it, none along a demonstration, and the limit it
+  writes into the recording, which a played back episode keeps
 - The `Snapshot` `ProgressObservation` captures and restores, holding the
   observation, the progress, and the emulator's state, which another
   environment restores and plays on from as the first would have
@@ -200,20 +203,28 @@ def stepped(env: Env, presses: int) -> Env:
     return env
 
 
-def test_a_demonstration_keeps_each_state_compressed_through_zstd(
+def test_a_bedroom_episode_truncates_at_the_limit_in_force_when_it_started(
     following: Callable[..., Env]
 ):
     """
-    Asserts that the state each snapshot of the demonstration keeps
-    decompresses to one the size of the console's own, at under a tenth of
-    that size.
+    Asserts that an episode from Blue's bedroom takes no limit before the
+    trainer sets one, and truncates at the third step under a limit of 3 set
+    before its reset, a later limit leaving it alone, the limit standing in
+    its recording.
     """
-    env    = following()
-    states = [snapshot.state for snapshot in env.get_wrapper_attr("snapshots")]
-    sizes  = {len(decompress(state)) for state in states}
+    env = following()
+    env.reset(seed=0)
 
-    assert sizes == {len(env.get_wrapper_attr("game_boy").state)}
-    assert max(map(len, states)) < min(sizes) // 10
+    assert [env.step(0)[3] for _ in range(4)] == [False] * 4
+    assert env.get_wrapper_attr("recording").limit is None
+
+    env.set_wrapper_attr("bedroom_limit", 3)
+    env.reset(seed=0)
+    env.set_wrapper_attr("bedroom_limit", 1)
+    endings = [env.step(0) for _ in range(3)]
+
+    assert [truncated for *_, truncated, _ in endings] == [False, False, True]
+    assert endings[-1][4]["recording"].limit == 3
 
 
 @mark.parametrize("cap", [1, 12, 13, EnvironmentSettings().max_episode_steps])
@@ -233,48 +244,20 @@ def test_a_demonstration_splits_into_a_segment_at_each_flag_it_sets(
     assert len(env.get_wrapper_attr("snapshots")) == 14
 
 
-def test_a_reset_plays_a_recording_back_through_every_wrapper_beneath_it(
-    made: Callable[..., Env]
+def test_a_demonstration_keeps_each_state_compressed_through_zstd(
+    following: Callable[..., Env]
 ):
     """
-    Asserts that an environment on PyBoy given the recording of three
-    steps of an unfinished episode observes at its next reset what a copy
-    that played those steps observes, then truncates when that copy does,
-    its time limit counting the replayed steps, with its outcome and its
-    recording reporting the whole episode, and that the reset after it plays
-    nothing back.
+    Asserts that the state each snapshot of the demonstration keeps
+    decompresses to one the size of the console's own, at under a tenth of
+    that size.
     """
-    played, replaying = made(max_episode_steps=5), made(max_episode_steps=5)
-    played.reset(seed=0)
-    actions = default_rng(0).integers(played.action_space.n, size=5).tolist()
+    env    = following()
+    states = [snapshot.state for snapshot in env.get_wrapper_attr("snapshots")]
+    sizes  = {len(decompress(state)) for state in states}
 
-    for action in actions[:3]:
-        observed, *_ = played.step(action)
-
-    replaying.reset(seed=1)
-    replaying.set_wrapper_attr("resumed", played.get_wrapper_attr("recording"))
-    replayed, info = replaying.reset()
-
-    assert info == {}
-    assert replaying.get_wrapper_attr("resumed") is None
-    assert_array_equal(replayed["frames"], observed["frames"])
-    assert_array_equal(replayed["flags"], observed["flags"])
-
-    endings = [
-        (
-            env.step(actions[3])[3:],
-            env.step(actions[4])[3:]
-        ) for env in (played, replaying)
-    ]
-
-    assert endings[0][0][0] is endings[1][0][0] is False
-    assert endings[0][1][0] is endings[1][1][0] is True
-    assert endings[0][1][1]["recording"] == endings[1][1][1]["recording"]
-    assert endings[1][1][1]["outcome"].length == 5
-
-    replaying.reset(seed=1)
-
-    assert replaying.get_wrapper_attr("recording").presses == b""
+    assert sizes == {len(env.get_wrapper_attr("game_boy").state)}
+    assert max(map(len, states)) < min(sizes) // 10
 
 
 @mark.parametrize(
@@ -323,6 +306,70 @@ def test_a_demonstration_not_reaching_the_goal_at_its_last_press_is_refused(
         following(presses, goal=goal)
 
 
+def test_a_played_back_bedroom_episode_keeps_the_limit_it_started_with(
+    following: Callable[..., Env]
+):
+    """
+    Asserts that a bedroom episode played back through a reset keeps the
+    limit its recording holds, whatever the trainer now sets, truncating at
+    the step the limit names.
+    """
+    env = following()
+    env.set_wrapper_attr("bedroom_limit", 3)
+    env.reset(seed=0)
+    env.step(0)
+
+    env.set_wrapper_attr("bedroom_limit", 9)
+    env.set_wrapper_attr("resumed", env.get_wrapper_attr("recording"))
+    env.reset()
+
+    assert [env.step(0)[3] for _ in range(2)] == [False, True]
+
+
+def test_a_reset_plays_a_recording_back_through_every_wrapper_beneath_it(
+    made: Callable[..., Env]
+):
+    """
+    Asserts that an environment on PyBoy given the recording of three
+    steps of an unfinished episode observes at its next reset what a copy
+    that played those steps observes, then truncates when that copy does,
+    its time limit counting the replayed steps, with its outcome and its
+    recording reporting the whole episode, and that the reset after it plays
+    nothing back.
+    """
+    played, replaying = made(max_episode_steps=5), made(max_episode_steps=5)
+    played.reset(seed=0)
+    actions = default_rng(0).integers(played.action_space.n, size=5).tolist()
+
+    for action in actions[:3]:
+        observed, *_ = played.step(action)
+
+    replaying.reset(seed=1)
+    replaying.set_wrapper_attr("resumed", played.get_wrapper_attr("recording"))
+    replayed, info = replaying.reset()
+
+    assert info == {}
+    assert replaying.get_wrapper_attr("resumed") is None
+    assert_array_equal(replayed["frames"], observed["frames"])
+    assert_array_equal(replayed["flags"], observed["flags"])
+
+    endings = [
+        (
+            env.step(actions[3])[3:],
+            env.step(actions[4])[3:]
+        ) for env in (played, replaying)
+    ]
+
+    assert endings[0][0][0] is endings[1][0][0] is False
+    assert endings[0][1][0] is endings[1][1][0] is True
+    assert endings[0][1][1]["recording"] == endings[1][1][1]["recording"]
+    assert endings[1][1][1]["outcome"].length == 5
+
+    replaying.reset(seed=1)
+
+    assert replaying.get_wrapper_attr("recording").presses == b""
+
+
 def test_a_reset_with_no_starts_begins_in_the_bedroom(following: Callable[..., Env]):
     """
     Asserts that with no starts set, a reset starts in the bedroom at the
@@ -343,45 +390,6 @@ def test_a_reset_with_no_starts_begins_in_the_bedroom(following: Callable[..., E
         *_, terminated, truncated, info = env.step(0)
 
     assert (terminated, "succeeded" in info) == (True, False)
-
-
-def test_a_restored_environment_plays_on_as_it_would_have(made: Callable[..., Env]):
-    """
-    Asserts that playing on from a restored snapshot reaches, byte for byte,
-    the observation and the snapshot that playing straight on reaches, the
-    emulator's state and every stacked frame among them.
-    """
-    env      = stepped(made(), 1)
-    snapshot = env.get_wrapper_attr("capture")()
-    straight = played_on(env)
-
-    env.reset(options={"snapshot": snapshot})
-
-    assert env.get_wrapper_attr("capture")() == snapshot
-
-    replayed = played_on(env)
-
-    assert replayed[1] == straight[1]
-
-    for entry, values in straight[0].items():
-        assert_array_equal(replayed[0][entry], values, err_msg=entry)
-
-
-def test_a_segment_ends_at_a_flag_and_never_at_a_new_position_alone():
-    """
-    Asserts that a press earning the novelty alone ends no segment, whereas
-    a press setting a flag beside a novelty ends one.
-    """
-    following           = FollowDemonstration.__new__(FollowDemonstration)
-    following.snapshots = [
-        SimpleNamespace(tally=SimpleNamespace(earned=earned)) for earned in (
-            {},
-            {Term.NOVELTY: 1},
-            {Term.MILESTONE: 1, Term.NOVELTY: 2}
-        )
-    ]
-
-    assert following.ends == [1]
 
 
 @mark.parametrize(
@@ -422,6 +430,45 @@ def test_a_start_ends_once_it_succeeds_or_reaches_its_limit(
     assert info["outcome"].length == length
     assert info["recording"].takeover.step == step
     assert info["recording"].presses == bytes(step + length)
+
+
+def test_a_restored_environment_plays_on_as_it_would_have(made: Callable[..., Env]):
+    """
+    Asserts that playing on from a restored snapshot reaches, byte for byte,
+    the observation and the snapshot that playing straight on reaches, the
+    emulator's state and every stacked frame among them.
+    """
+    env      = stepped(made(), 1)
+    snapshot = env.get_wrapper_attr("capture")()
+    straight = played_on(env)
+
+    env.reset(options={"snapshot": snapshot})
+
+    assert env.get_wrapper_attr("capture")() == snapshot
+
+    replayed = played_on(env)
+
+    assert replayed[1] == straight[1]
+
+    for entry, values in straight[0].items():
+        assert_array_equal(replayed[0][entry], values, err_msg=entry)
+
+
+def test_a_segment_ends_at_a_flag_and_never_at_a_new_position_alone():
+    """
+    Asserts that a press earning the novelty alone ends no segment, whereas
+    a press setting a flag beside a novelty ends one.
+    """
+    following           = FollowDemonstration.__new__(FollowDemonstration)
+    following.snapshots = [
+        SimpleNamespace(tally=SimpleNamespace(earned=earned)) for earned in (
+            {},
+            {Term.NOVELTY: 1},
+            {Term.MILESTONE: 1, Term.NOVELTY: 2}
+        )
+    ]
+
+    assert following.ends == [1]
 
 
 def test_a_snapshot_restores_into_a_fresh_environment(made: Callable[..., Env]):
@@ -497,6 +544,28 @@ def test_a_snapshot_restores_the_observation_the_environment_held(
 
     for entry, values in observed.items():
         assert_array_equal(restored[entry], values, err_msg=entry)
+
+
+def test_a_start_along_a_demonstration_takes_no_bedroom_limit(
+    following: Callable[..., Env]
+):
+    """
+    Asserts that an episode from a start along the demonstration ignores the
+    bedroom limit, ending at its own limit of 5 steps.
+    """
+    env = following()
+    env.set_wrapper_attr("bedroom_limit", 2)
+    start(
+        earliest = 0,
+        env      = env,
+        latest   = 0,
+        limit    = 5,
+        segment  = 2
+    )
+    steps = [env.step(0) for _ in range(5)]
+
+    assert [truncated for *_, truncated, _ in steps] == [False] * 4 + [True]
+    assert steps[-1][4]["recording"].limit is None
 
 
 def test_a_start_falling_short_by_less_than_the_tolerance_succeeds(
@@ -578,6 +647,40 @@ def test_a_takeover_plays_back_as_the_episode_it_left_unfinished(
     assert [env.step(0)[2:4] for env in (played, replaying)] == [(False, True)] * 2
 
 
+@mark.parametrize("latest", [None, 0])
+def test_max_episode_steps_truncates_an_episode_along_a_long_demonstration(
+    following : Callable[..., Env],
+    latest    : int | None
+):
+    """
+    Asserts that along the demonstration of 13 presses, `max_episode_steps`
+    of 3 still truncates an episode from Blue's bedroom, or from a start
+    at step 0 of the first segment's window, at its own third step and not
+    before, the start alone reporting whether it succeeded, here that it
+    did not.
+    """
+    env = following(max_episode_steps=3)
+
+    if latest is None:
+        env.reset(seed=0)
+    else:
+        start(
+            earliest = latest,
+            env      = env,
+            latest   = latest,
+            segment  = 0
+        )
+
+    endings = [env.step(0)[2:] for _ in range(3)]
+
+    assert [(terminated, truncated) for terminated, truncated, _ in endings] == [
+        (False, False),
+        (False, False),
+        (False, True)
+    ]
+    assert endings[-1][2].get("succeeded") is (None if latest is None else False)
+
+
 def test_an_episode_reaching_the_goal_reports_its_termination(
     overworld : Overworld,
     recorded  : Env
@@ -649,37 +752,3 @@ def test_the_wrapper_sits_where_the_specification_names_it(
     steps alone.
     """
     assert isinstance(following().env.env.env, FollowDemonstration)
-
-
-@mark.parametrize("latest", [None, 0])
-def test_max_episode_steps_truncates_an_episode_along_a_long_demonstration(
-    following : Callable[..., Env],
-    latest    : int | None
-):
-    """
-    Asserts that along the demonstration of 13 presses, `max_episode_steps`
-    of 3 still truncates an episode from Blue's bedroom, or from a start
-    at step 0 of the first segment's window, at its own third step and not
-    before, the start alone reporting whether it succeeded, here that it
-    did not.
-    """
-    env = following(max_episode_steps=3)
-
-    if latest is None:
-        env.reset(seed=0)
-    else:
-        start(
-            earliest = latest,
-            env      = env,
-            latest   = latest,
-            segment  = 0
-        )
-
-    endings = [env.step(0)[2:] for _ in range(3)]
-
-    assert [(terminated, truncated) for terminated, truncated, _ in endings] == [
-        (False, False),
-        (False, False),
-        (False, True)
-    ]
-    assert endings[-1][2].get("succeeded") is (None if latest is None else False)
