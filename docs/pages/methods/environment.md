@@ -24,6 +24,10 @@ The agent never reads where Blue stands. Each observation holds three entries:
 
 An episode terminates on the step first setting the run's `--environment.goal`, by default once Blue receives his starter, and it truncates after 10,240 steps, the budget Pleines et al. start each episode with. A truncated episode never reached a state the game marks as final, so each agent keeps bootstrapping from the value of the state a truncated step reaches, as Pardo et al.[^pardo2018] set out for a limit on time the agent does not observe.
 
+A training episode from Blue's bedroom, which PQN and PPO play, also truncates once it takes `--environment.bedroom-multiplier` times the moving average of the lengths of the bedroom episodes that reached the goal plus `--environment.bedroom-buffer` steps, by default twice the average plus 2,000, after Mhammedi and Cohan's early termination.[^mhammedi2026] The average starts at the first such success and gives each later one the weight `--environment.bedroom-smoothing`, a checkpoint carries it across a resumed run, and the curriculum keeps its own, which averages the far shorter successes from its starts. Until the first success, `max-episode-steps` alone limits an episode, which also stays the cap afterward, so a goal farther than the buffer, such as the Pokédex, stays reachable. Each episode records the limit it started under, and an evaluation takes `max-episode-steps` alone, so its shares stay comparable with earlier runs.
+
+Replayed over the episodes of five runs trained from Blue's bedroom, the limit with a buffer of 2,000 steps cuts 7.7% to 12.9% of each run's steps and cuts short 13 to 30 of its 5,584 to 6,616 successes, whereas a buffer of 500 steps cuts short 91 to 136.
+
 ## Settings
 
 The table below is written from the help `squirtl train` prints for each `--environment.` setting, and `mise write` rewrites it.
@@ -32,6 +36,9 @@ The table below is written from the help `squirtl train` prints for each `--envi
 
 | **Flag** | **Default** | **What It Sets** |
 |---|---|---|
+| `--environment.bedroom-buffer` | `2000` | *The steps a training episode from Blue's bedroom takes beyond `bedroom_multiplier` times the moving average of the lengths of the bedroom episodes that reached the goal before it truncates, which PQN and PPO apply once one has, and which an evaluation never does. Over five recorded runs, the default of 2,000 steps cuts short 13 to 30 successes of each, where 500 steps cut short 91 to 136.* |
+| `--environment.bedroom-multiplier` | `2.0` | *The multiple of the moving average of the lengths of the bedroom episodes that reached the goal a training episode from Blue's bedroom takes before `bedroom_buffer` and then truncates, whose default is the early termination multiplier of Mhammedi and Cohan's Table 8.* |
+| `--environment.bedroom-smoothing` | `0.9` | *The weight the moving average of the lengths of the bedroom episodes that reached the goal gives each new length, whose default is the smoothing factor of Mhammedi and Cohan's Table 8.* |
 | `--environment.frame-shape` | `72, 80` | *The height and width in pixels each frame shrinks to, each dividing the screen's own, whose default is the half-resolution grayscale screen Pleines et al. observe.* |
 | `--environment.frame-stack` | `4` | *The frames each observation stacks, the newest last, whose default follows Mnih et al.* |
 | `--environment.frames-per-step` | `17` | *The frames a step advances from its press, by default the fewest under which a direction pressed on open ground moves the player one square whichever frame the press lands on.* |
@@ -56,3 +63,5 @@ The table below is written from the help `squirtl train` prints for each `--emul
 [^pleines2025]: Pleines et al. 2025. "Pokémon Red via Reinforcement Learning." *2025 IEEE Conference on Games (CoG)*: 1–8. <https://doi.org/10.1109/cog64752.2025.11114399>
 
 [^pardo2018]: Pardo et al. 2018. "Time Limits in Reinforcement Learning." *Proceedings of the 35th International Conference on Machine Learning*, PMLR 80: 4045–4054. <https://proceedings.mlr.press/v80/pardo18a.html>
+
+[^mhammedi2026]: Mhammedi and Cohan 2026. "Decoupling Exploration and Policy Optimization: Uncertainty Guided Tree Search for Hard Exploration." arXiv:2603.22273v4. <https://arxiv.org/abs/2603.22273v4>

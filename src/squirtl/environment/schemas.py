@@ -4,6 +4,9 @@ Defines the records the environment reads and writes:
 - `Entry`, the entries of the observation the environment makes
 - `EnvironmentSettings`, the settings it reads
 - `Outcome`, what one episode reached, which its last step reports
+- `Pace`, the moving average of the lengths of the bedroom episodes that
+  reached the goal, which sets the steps after which a bedroom episode
+  truncates
 - `Recording`, the `timer_div` and the presses of one episode, which the emulator
   plays to the same frames again, beside the `Takeover` of an episode starting
   along a demonstration
@@ -16,11 +19,11 @@ from compression.zstd import compress, decompress
 from enum             import StrEnum, auto
 from functools        import partial
 from numpy            import frombuffer, ndarray, uint8
-from pydantic         import AfterValidator, Field, NonNegativeInt, PlainSerializer, PositiveInt, ValidationInfo
-from pydantic         import model_validator
+from pydantic         import AfterValidator, Field, NonNegativeInt, PlainSerializer, PositiveFloat, PositiveInt
+from pydantic         import ValidationInfo, model_validator
 from typing           import Annotated, Self
 
-from squirtl.emulator.schemas import Record
+from squirtl.emulator.schemas import Record, UnitInterval
 from squirtl.reward.schemas   import Event, Flag, ProgressTally, Term
 
 type Compressed = Annotated[
@@ -57,6 +60,31 @@ class EnvironmentSettings(Record):
     The settings the environment reads, each a field of
     `RunSettings.environment` and a key under `[tool.squirtl.environment]`
     in `pyproject.toml`.
+    """
+
+    bedroom_buffer: PositiveInt = 2_000
+    """
+    The steps a training episode from Blue's bedroom takes beyond
+    `bedroom_multiplier` times the moving average of the lengths of the
+    bedroom episodes that reached the goal before it truncates, which PQN
+    and PPO apply once one has, and which an evaluation never does. Over
+    five recorded runs, the default of 2,000 steps cuts short 13 to 30
+    successes of each, where 500 steps cut short 91 to 136.
+    """
+
+    bedroom_multiplier: PositiveFloat = 2.0
+    """
+    The multiple of the moving average of the lengths of the bedroom
+    episodes that reached the goal a training episode from Blue's bedroom
+    takes before `bedroom_buffer` and then truncates, whose default is the
+    early termination multiplier of Mhammedi and Cohan's Table 8.
+    """
+
+    bedroom_smoothing: UnitInterval = 0.9
+    """
+    The weight the moving average of the lengths of the bedroom episodes
+    that reached the goal gives each new length, whose default is the
+    smoothing factor of Mhammedi and Cohan's Table 8.
     """
 
     frame_shape: tuple[PositiveInt, PositiveInt] = (72, 80)
@@ -175,6 +203,47 @@ class Outcome(Record):
     """
 
 
+class Snapshot(Record, ser_json_bytes="base64", val_json_bytes="base64"):
+    """
+    The whole environment once a step or a reset has run, meaning the
+    emulator's state, the frames the observation stacked, and the episode's
+    progress, which a reset given it under `snapshot` restores, as Mhammedi
+    and Cohan's Appendix C restores a node. The state and the frames are
+    held compressed through zstd.
+    """
+
+    frames: bytes
+    """
+    The frames the observation stacked, the newest last, as the `uint8`
+    bytes of the stack compressed.
+    """
+
+    state: bytes
+    """
+    The whole state of the emulator as `GameBoy.state` saves it, the frame
+    it last rendered among it, compressed.
+    """
+
+    tally: ProgressTally
+    """
+    The episode's progress.
+    """
+
+    timer_div: TimerDiv
+    """
+    The value the episode's reset wrote into DIV.
+    """
+
+    def stack(self, shape: tuple[int, int, int]) -> ndarray:
+        """
+        Decompresses the frames the observation stacked.
+
+        Returns:
+            An array of `uint8` of `shape`, a `(depth, height, width)` triple.
+        """
+        return frombuffer(decompress(self.frames), uint8).reshape(shape)
+
+
 class Takeover(Record):
     """
     Where an episode starting along a demonstration took over from it, which
@@ -229,6 +298,13 @@ class Recording(Record, ser_json_bytes="base64", val_json_bytes="base64"):
     The value the episode's reset wrote into DIV.
     """
 
+    limit: PositiveInt | None = None
+    """
+    The steps after which a training episode starting in the bedroom
+    truncates, set when it started, or `None` where `max_episode_steps`
+    alone limits it.
+    """
+
     takeover: Takeover | None = None
     """
     Where the episode took over from the demonstration it started along, or
@@ -249,47 +325,6 @@ class Recording(Record, ser_json_bytes="base64", val_json_bytes="base64"):
         Slices the presses the episode's own steps made.
         """
         return self.presses[len(self.demonstrated) :]
-
-
-class Snapshot(Record, ser_json_bytes="base64", val_json_bytes="base64"):
-    """
-    The whole environment once a step or a reset has run, meaning the
-    emulator's state, the frames the observation stacked, and the episode's
-    progress, which a reset given it under `snapshot` restores, as Mhammedi
-    and Cohan's Appendix C restores a node. The state and the frames are
-    held compressed through zstd.
-    """
-
-    frames: bytes
-    """
-    The frames the observation stacked, the newest last, as the `uint8`
-    bytes of the stack compressed.
-    """
-
-    state: bytes
-    """
-    The whole state of the emulator as `GameBoy.state` saves it, the frame
-    it last rendered among it, compressed.
-    """
-
-    tally: ProgressTally
-    """
-    The episode's progress.
-    """
-
-    timer_div: TimerDiv
-    """
-    The value the episode's reset wrote into DIV.
-    """
-
-    def stack(self, shape: tuple[int, int, int]) -> ndarray:
-        """
-        Decompresses the frames the observation stacked.
-
-        Returns:
-            An array of `uint8` of `shape`, a `(depth, height, width)` triple.
-        """
-        return frombuffer(decompress(self.frames), uint8).reshape(shape)
 
 
 class Window(Record):
@@ -318,6 +353,47 @@ class Window(Record):
     The moves the segment's window has taken, which each start drawn from it
     carries in its takeover.
     """
+
+
+class Pace(Record):
+    """
+    The moving average of the lengths of the training episodes from Blue's
+    bedroom that reached the goal, kept apart from the curriculum's, which
+    averages the far shorter successes from its starts.
+    """
+
+    average: float | None = None
+    """
+    The moving average, or `None` before the first success.
+    """
+
+    def limit(self, settings: EnvironmentSettings) -> int | None:
+        """
+        Reads the steps after which a bedroom episode truncates, the
+        `bedroom_multiplier` times the average plus the `bedroom_buffer`,
+        capped by `max_episode_steps` through `TimeLimit` beneath it.
+
+        Returns:
+            The limit, or `None` before the first success, where
+            `max_episode_steps` alone limits an episode.
+        """
+        if self.average is None:
+            return None
+
+        return round(
+            settings.bedroom_multiplier * self.average + settings.bedroom_buffer
+        )
+
+    def took(self, length: int, settings: EnvironmentSettings) -> Self:
+        """
+        Takes in the `length` of an episode that reached the goal, the
+        first starting the average and each later one weighing in at
+        `bedroom_smoothing`.
+        """
+        weight = settings.bedroom_smoothing
+        last   = length if self.average is None else self.average
+
+        return Pace(average=weight * length + (1 - weight) * last)
 
 
 class Starts(Record):

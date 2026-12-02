@@ -266,6 +266,25 @@
       "additionalProperties": false,
       "description": "The settings the environment reads, each a field of\n`RunSettings.environment` and a key under `[tool.squirtl.environment]`\nin `pyproject.toml`.",
       "properties": {
+        "bedroom_buffer": {
+          "default": 2000,
+          "description": "The steps a training episode from Blue's bedroom takes beyond\n`bedroom_multiplier` times the moving average of the lengths of the\nbedroom episodes that reached the goal before it truncates, which PQN\nand PPO apply once one has, and which an evaluation never does. Over\nfive recorded runs, the default of 2,000 steps cuts short 13 to 30\nsuccesses of each, where 500 steps cut short 91 to 136.",
+          "exclusiveMinimum": 0,
+          "title": "Bedroom Buffer",
+          "type": "integer"
+        },
+        "bedroom_multiplier": {
+          "default": 2.0,
+          "description": "The multiple of the moving average of the lengths of the bedroom\nepisodes that reached the goal a training episode from Blue's bedroom\ntakes before `bedroom_buffer` and then truncates, whose default is the\nearly termination multiplier of Mhammedi and Cohan's Table 8.",
+          "exclusiveMinimum": 0,
+          "title": "Bedroom Multiplier",
+          "type": "number"
+        },
+        "bedroom_smoothing": {
+          "$ref": "#/$defs/UnitInterval",
+          "default": 0.9,
+          "description": "The weight the moving average of the lengths of the bedroom episodes\nthat reached the goal gives each new length, whose default is the\nsmoothing factor of Mhammedi and Cohan's Table 8."
+        },
         "frame_shape": {
           "default": [
             72,

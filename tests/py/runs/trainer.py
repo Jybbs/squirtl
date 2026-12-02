@@ -28,6 +28,8 @@ Pins the training loop of one run on the CPU, covering:
   truncated episode's final observation, the stop, the checkpoint, and the
   evaluation landing as a rollout's update ends, and a resume ending as a
   run that never stopped wherever it stopped
+- PQN's and PPO's pace, taking in the length of each bedroom episode that
+  reaches the goal and limiting the bedroom episodes after the first
 - PQN's and PPO's run along a demonstration, each episode starting from the
   window its segment gives and recording its takeover, the curriculum
   taking in each episode at its length, its segment, and its success, the
@@ -62,7 +64,7 @@ from squirtl.agent.checkpoint      import ReplayCheckpoint
 from squirtl.agent.schemas         import AgentSettings, Algorithm, Measures, PolicyUpdate, Update
 from squirtl.emulator.schemas      import Cartridge
 from squirtl.environment.overworld import Overworld
-from squirtl.environment.schemas   import EnvironmentSettings, Recording
+from squirtl.environment.schemas   import EnvironmentSettings, Pace, Recording
 from squirtl.evaluation.schemas    import Evaluation, EvaluationSettings
 from squirtl.reward.schemas        import Event, Position, RewardSettings, Term
 from squirtl.runs.curriculum       import Curriculum
@@ -1392,6 +1394,32 @@ def test_a_rollout_run_follows_a_demonstration_past_max_episode_steps(
         "Segment 2 ends at step 12, past the 10 steps an episode takes before "
         "max_episode_steps truncates it"
     ]
+
+
+@each_agent
+def test_a_rollout_run_has_its_pace_take_in_each_bedroom_episode_reaching_the_goal(
+    algorithm : Algorithm,
+    rolling   : Callable[..., Trainer],
+    timed     : Cartridge
+):
+    """
+    Asserts that a 96-step run from Blue's bedroom checkpoints the pace
+    reached by taking in the length of each episode it records that
+    terminated, in order, and that its last episode carries a limit.
+    """
+    environment = EnvironmentSettings(frames_per_step=64, max_episode_steps=32)
+    run         = finish(
+        trainer = rolling(algorithm, cartridge=timed, environment=environment, steps=96)
+    )
+    pace = Pace()
+
+    for line in run.recorded:
+        if line.terminated:
+            pace = pace.took(line.length, environment)
+
+    assert pace.average is not None
+    assert VectorCheckpoint.from_path(run.checkpoint).pace == pace
+    assert [line.recording.limit for line in run.recorded][-1] is not None
 
 
 @each_agent

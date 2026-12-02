@@ -265,6 +265,27 @@ Each of these exits 1 before any directory is made:
 │                               sixty a second, where otherwise a run draws    │
 │                               nothing and advances as fast as the machine    │
 │                               allows. [default: False]                       │
+│ --environment.bedroom-buffer  The steps a training episode from Blue's       │
+│   INT                         bedroom takes beyond bedroom_multiplier times  │
+│                               the moving average of the lengths of the       │
+│                               bedroom episodes that reached the goal before  │
+│                               it truncates, which PQN and PPO apply once one │
+│                               has, and which an evaluation never does. Over  │
+│                               five recorded runs, the default of 2,000 steps │
+│                               cuts short 13 to 30 successes of each, where   │
+│                               500 steps cut short 91 to 136. [default: 2000] │
+│ --environment                 The multiple of the moving average of the      │
+│   .bedroom-multiplier FLOAT   lengths of the bedroom episodes that reached   │
+│                               the goal a training episode from Blue's        │
+│                               bedroom takes before bedroom_buffer and then   │
+│                               truncates, whose default is the early          │
+│                               termination multiplier of Mhammedi and Cohan's │
+│                               Table 8. [default: 2.0]                        │
+│ --environment                 The weight the moving average of the lengths   │
+│   .bedroom-smoothing FLOAT    of the bedroom episodes that reached the goal  │
+│                               gives each new length, whose default is the    │
+│                               smoothing factor of Mhammedi and Cohan's Table │
+│                               8. [default: 0.9]                              │
 │ --environment.frame-shape     The height and width in pixels each frame      │
 │   INT INT                     shrinks to, each dividing the screen's own,    │
 │                               whose default is the half-resolution grayscale │
