@@ -27,6 +27,7 @@ from http            import HTTPMethod
 from itertools       import chain, groupby, pairwise, takewhile
 from json            import load
 from markdown_it     import MarkdownIt
+from os.path         import normpath
 from packaging.requirements import Requirement
 from packaging.specifiers   import SpecifierSet
 from packaging.utils        import canonicalize_name
@@ -715,8 +716,9 @@ class Repository(Record):
 
 class Task(Record, extra="ignore"):
     """
-    One task `mise tasks ls` lists, read for its name, the tasks it depends
-    on, the file declaring it, and the scripts a task declared in TOML runs.
+    One task `mise tasks ls` lists, read for its name, its aliases, the
+    tasks it depends on, the file declaring it, and the scripts a task
+    declared in TOML runs.
     """
 
     depends: list[str]
@@ -732,6 +734,12 @@ class Task(Record, extra="ignore"):
     source: Path
     """
     The absolute path of the file declaring the task.
+    """
+
+    aliases: list[str] = []
+    """
+    Each word the task declares as its alias, which `mise <alias>` runs
+    unless one of mise's own commands takes the word.
     """
 
     run: list[Lines] = []
@@ -873,6 +881,55 @@ class SiteLockfile(JsonFile, extra="ignore"):
         }
 
         return sorted(paths - {name}) if len(paths) > 1 else []
+
+
+class SiteTsconfig(JsonFile, extra="ignore"):
+    """
+    The files `file` sets the site's type check to read, each pattern
+    resolved against the folder holding `file`, as the TypeScript reference
+    for [`include`](https://www.typescriptlang.org/tsconfig/#include) sets
+    out.
+    """
+
+    file: ClassVar[Path] = Path("docs/.vitepress/tsconfig.json")
+
+    exclude: list[str] = []
+    """
+    The patterns naming files the type check skips among those `include`
+    matches.
+    """
+
+    include: list[str] = ["**/*"]
+    """
+    The patterns naming the files the type check reads, every file under
+    the folder holding `file` where the key is unset.
+    """
+
+    def reads(self, file: Path) -> bool:
+        """
+        Tells whether the type check reads `file`, a path relative to the
+        root of the checkout, meaning a pattern of `include` matches it and
+        none of `exclude` does, where `*` and `?` match within one folder
+        and `**` any number of folders.
+        """
+        included, excluded = (
+            any(file.full_match(self.resolve(pattern)) for pattern in patterns)
+            for patterns in (self.include, self.exclude)
+        )
+
+        return included and not excluded
+
+    @classmethod
+    def resolve(cls, pattern: str) -> str:
+        """
+        Resolves `pattern` against the folder holding `file` into a pattern
+        relative to the root of the checkout, reading one whose last segment
+        holds no extension or wildcard as a folder and matching every file
+        under it.
+        """
+        glob = normpath(cls.file.parent / pattern)
+
+        return glob if set(Path(glob).name) & set(".*?") else f"{glob}/**"
 
 
 class Tree(Record):
@@ -1668,8 +1725,9 @@ class Manifest(TomlFile, extra="ignore"):
         validation_alias = AliasPath("tool", "pytest", "python_files")
     )
     """
-    The patterns a file's name matches for pytest to collect it as a test
-    module.
+    The patterns a file matches for pytest to collect it as a test module,
+    by its name, or by its path from the checkout's root where the pattern
+    holds a `/`.
     """
 
     test_paths: list[Path] = Field(
@@ -1697,14 +1755,20 @@ class Manifest(TomlFile, extra="ignore"):
     def collects(self, path: Path) -> bool:
         """
         Tells whether pytest collects the file at `path` as a test module,
-        which holds for a file under a test path whose name matches a
-        pattern `test_files` holds, other than a `conftest.py`, and that no
+        which holds for a file under a test path matching a pattern
+        `test_files` holds, a pattern holding a `/` matched against the path
+        from the checkout's root, other than a `conftest.py`, and that no
         directory matching a pattern `test_skips` holds.
         """
         return (
             any(path.is_relative_to(root) for root in self.test_paths)
             and path.name != "conftest.py"
-            and any(path.match(pattern) for pattern in self.test_files)
+            and any(
+                fnmatch(f"/{path.as_posix()}", f"*/{pattern}")
+                if "/" in pattern
+                else fnmatch(path.name, pattern)
+                for pattern in self.test_files
+            )
             and not any(
                 fnmatch(
                     part,
@@ -1923,7 +1987,8 @@ class Settings(TomlFile):
 class Tasks(Record):
     """
     The tasks mise lists for the checkout, beside each defect `mise tasks
-    validate` reports in their definitions.
+    validate` reports in their definitions and the words mise's own commands
+    take.
     """
 
     issues: list[TaskIssue]
@@ -1935,6 +2000,12 @@ class Tasks(Record):
     """
     Every task the checkout declares, leaving out the global ones a
     developer's own configuration adds.
+    """
+
+    commands: frozenset[str] = frozenset()
+    """
+    Each command and command alias `mise --help` lists, any of which `mise
+    <word>` runs ahead of a task alias of the same word.
     """
 
     @property
@@ -1954,10 +2025,13 @@ class Tasks(Record):
     @classmethod
     def read(cls) -> Self:
         """
-        Lists every task the checkout declares through `mise tasks ls` and
-        validates each through `mise tasks validate`, which exits 1 where it
-        reports an error, raising `Unreadable` on `.mise/config.toml` where
-        mise cannot list the tasks or prints a report that fails to parse.
+        Lists every task the checkout declares through `mise tasks ls`,
+        validates each through `mise tasks validate`, which exits 1 where
+        it reports an error, and reads each command name and each alias in
+        the brackets after a command's summary from the `Commands:` section
+        of `mise --help`, raising `Unreadable` on `.mise/config.toml` where
+        mise cannot list the tasks, prints a report that fails to parse, or
+        lists no command.
         """
         with Finding.reading(MiseConfig.file):
             tasks = TypeAdapter(list[Task]).validate_json(
@@ -1968,10 +2042,19 @@ class Tasks(Record):
                 capture_output = True,
                 encoding       = "utf-8"
             )
+            listing = check_output(["mise", "--help"], encoding="utf-8").partition(
+                "\nCommands:"
+            )[2].partition("\n")[2].partition("\n\n")[0]
+
+            if not (commands := findall(r"(?m)^  ([\w-]+)", listing)):
+                raise ValueError("`mise --help` lists no command")
+
+            aliases = " ".join(findall(r"\[aliases:\s+([^\]]+)\]", listing))
 
             return cls(
-                issues = TaskValidation.model_validate_json(report.stdout).issues,
-                tasks  = tasks
+                commands = frozenset(commands + findall(r"[\w-]+", aliases)),
+                issues   = TaskValidation.model_validate_json(report.stdout).issues,
+                tasks    = tasks
             )
 
 
@@ -2320,6 +2403,17 @@ class Workflow(StepFile):
     """
 
     directory: ClassVar[Path] = Path(".github/workflows")
+
+    @property
+    def filter_line(self) -> int:
+        """
+        Numbers the line a finding on the push filter opens on, meaning the
+        line of `on.push.paths`, else of `on.push.paths-ignore`, else of
+        `on`, else of the root where the workflow sets no `on`.
+        """
+        on = self.root.at("on") or self.root
+
+        return (on.at("push", "paths") or on.at("push", "paths-ignore") or on).line
 
     @cached_property
     def jobs(self) -> list[WorkflowJob]:
