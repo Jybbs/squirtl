@@ -95,7 +95,7 @@ def test_a_spawned_worker_ends_once_its_parent_is_killed(specification: EnvSpec)
     """
     script = "\n".join(
         [
-            "import pickle, sys, time",
+            "import pickle, sys, threading",
             "from concurrent.futures import ProcessPoolExecutor",
             "from multiprocessing import get_context",
             "from squirtl.search.workers import boot",
@@ -103,7 +103,7 @@ def test_a_spawned_worker_ends_once_its_parent_is_killed(specification: EnvSpec)
             "pool = ProcessPoolExecutor(1, get_context('spawn'), boot, (spec,))",
             "held = 'import builtins, multiprocessing.connection as c; '",
             "pool.submit(exec, f'{held}builtins.held = c.Client({address!r})')",
-            "time.sleep(60)"
+            "threading.Event().wait()"
         ]
     )
 
