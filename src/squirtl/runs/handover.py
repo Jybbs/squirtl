@@ -251,13 +251,13 @@ class VectorCheckpoint(RolloutCheckpoint):
 
     slots: list[Slot]
     """
-    The moving average of the lengths of the bedroom episodes that reached
-    the goal, which limits each later bedroom episode.
+    Each environment, in the order the run steps them.
     """
 
     pace: Pace = Pace()
     """
-    Each environment, in the order the run steps them.
+    The moving average of the lengths of the bedroom episodes that reached
+    the goal, which limits each later bedroom episode.
     """
 
     syllabus: Syllabus | None = None
