@@ -44,6 +44,7 @@ dev = [
     "pytest-socket",
     "pytest-split",
     "pytest-subprocess",
+    "pytest-testmon",
     "pytest-xdist",
     "syrupy"
 ]

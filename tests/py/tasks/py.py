@@ -1,27 +1,25 @@
 """
 Pins the arguments each `py` task hands the program it runs, meaning the
-output format `py:lint` chooses for the shell it runs in, the coverage flags
-`py:coverage` and `py:split` pass pytest, the plugin `py:snapshots` loads,
-the test modules `py:affected` selects from the files a branch changes,
-each further argument forwarded after the flags and ahead of the operands,
-and the folders `py:lint` and `py:format` name as the formatter's operands,
-beside the tests the reader in `reach.py` selects for a changed module,
-helper, or root conftest, the verdict `py:combine` reaches from the parts
-it combines, and the unused snapshots syrupy still fails on once the plugin
+output format `py:lint` chooses for the shell it runs in, the coverage
+flags `py:coverage` and `py:split` pass pytest, the plugin `py:snapshots`
+loads, the flags and test modules `py:affected` hands pytest for the files
+a branch changes, each further argument forwarded after the flags and ahead
+of the operands, and the folders `py:lint` and `py:format` name as the
+formatter's operands, beside the verdict `py:combine` reaches from the parts
+it combines and the unused snapshots syrupy still fails on once the plugin
 `py:snapshots` loads skips every test.
 
-The reader's and `py:combine`'s cases import each script through
-`load_task`, the reader's running in a checkout holding the files `SUITE`
-lists, with `tests/py/conftest.py` rewritten past its one commit. The
-stand-in under `fixtures/` answers for `prose` and `pytest`, printing each
-argument it receives on a line of its own, so no task case starts either
-program, whereas the plugin's cases start pytest in an interpreter of their
-own over a module written under `tmp_path`.
+`py:combine`'s cases import its script through `load_task`. The stand-in
+under `fixtures/` answers for `prose` and `pytest`, printing each argument
+it receives on a line of its own, so no task case starts either program,
+whereas the plugin's cases start pytest in an interpreter of their own over
+a module written under `tmp_path`.
 """
 
 from collections.abc import Callable, Mapping
 from coverage        import CoverageData
 from json            import loads
+from os              import pathsep
 from pathlib         import Path
 from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
 from shutil          import copyfile
@@ -30,238 +28,19 @@ from sys             import executable
 from types           import ModuleType
 
 BASE = {
-    ".mise/bin/pytest"    : "",
-    ".mise/tasks/py/test" : "",
-    "pyproject.toml"      : (
-        '"--snapshot-default-extension=common.snapshots.PlainFile"\n'
-        '"-p common.agents_pool"\n'
-    ),
-    "src/squirtl/agent/memory.py"          : "",
-    "src/squirtl/cli/__init__.py"          : "",
-    "src/squirtl/docs/references.bib"      : "@misc{sutton2018}\n",
-    "tests/py/agent/conftest.py"           : '"docs/notes/readme.md"\n',
-    "tests/py/agent/fixtures/memory/a.txt" : "from common.agents import each_agent\n",
-    "tests/py/agent/learner.py"            : "from common.agents import each_agent\n",
-    "tests/py/agent/memory.py"             : "def test_remembers(event):\n    pass\n",
-    "tests/py/agent/networks.py"           : "import common.records as records\n",
-    "tests/py/cli/app.py"           : "",
-    "tests/py/cli/conftest.py"      : "from common.cli import Invoker\n",
-    "tests/py/common/agents.py"     :
-        '"docs/notes/license.md"\n"src/squirtl/search/tiles.bin"\n',
-    "tests/py/common/cli.py"        : "from common.records import idled\n",
-    "tests/py/common/console.py"    : "",
-    "tests/py/common/evaluation.py" : '"docs/notes/citation.cff"\n',
-    "tests/py/common/records.py"    : "from common.cli import Invoker\n",
-    "tests/py/common/snapshots.py"  : "",
-    "tests/py/conftest.py"          : (
-        "from pytest import fixture\n\nfrom common.console import set_event\n\n\n"
-        "@fixture\ndef event():\n    return set_event\n\n\n"
-        '"docs/notes/setup.md"\n'
-    ),
-    "tests/py/evaluation/scores.py" : "from squirtl.agent.memory import Memory\n",
-    "tests/py/repo/checks.py"       :
+    ".mise/bin/pytest"                : "",
+    ".mise/tasks/py/test"             : "",
+    "src/squirtl/agent/memory.py"     : "",
+    "src/squirtl/docs/references.bib" : "@misc{sutton2018}\n",
+    "tests/py/agent/conftest.py"      : '"docs/notes/readme.md"\n',
+    "tests/py/agent/fixtures/memory/a.txt" : "",
+    "tests/py/agent/memory.py"             : "",
+    "tests/py/common/agents.py"            : '"docs/notes/license.md"\n',
+    "tests/py/conftest.py"                 : '"docs/notes/setup.md"\n',
+    "tests/py/repo/checks.py"              :
         '"src/squirtl/docs/references.bib"\n"src/squirtl/agent/layout.toml"\n',
-    "tests/py/runs/trainer.py"      :
-        "def test_trains():\n    from common.agents import each_agent\n",
-    "tests/py/search/tree.py"       : "from common.agents_pool import each_pool\n",
-    "tests/py/tasks/bin.py"         : "",
-    "tests/py/tasks/py.py"          : ""
-}
-CONFTEST = '''"""
-Shares the fixtures.
-"""
-
-from os     import devnull
-from pytest import fixture
-
-from squirtl.emulator.console import GameBoy
-from squirtl.search.tree      import Tree
-
-LIMIT = 3
-
-
-@fixture(autouse=True)
-def environment():
-    """
-    Isolates each test.
-    """
-    return Tree
-
-
-@fixture
-def clone(github):
-    """
-    Clones the repository.
-    """
-    return github
-
-
-@fixture
-def game():
-    """
-    Plays the game.
-    """
-    return GameBoy
-
-
-@fixture
-def github():
-    """
-    Serves each release.
-    """
-    return []
-
-
-@fixture
-def limited():
-    """
-    Caps the steps.
-    """
-    return LIMIT
-
-
-@fixture
-def null():
-    """
-    Names the null device.
-    """
-    return devnull
-
-
-@fixture
-def patched(monkeypatch):
-    """
-    Patches the press.
-    """
-    monkeypatch.setattr("squirtl.emulator.schemas.Button", None)
-
-
-def pytest_collection_modifyitems(items):
-    """
-    Marks each test.
-    """
-'''
-SUITE = {
-    "pyproject.toml"              :
-        '"-p common.plugin"\ntemplate = "squirtl.startup.imports:start"\n',
-    "src/squirtl/cli/__init__.py" : 'register("squirtl.cli.train:train")\n',
-    "src/squirtl/cli/train.py"    : "",
-    "src/squirtl/docs/regions.py" : "",
-    "src/squirtl/emulator/console.py" : "",
-    "src/squirtl/emulator/schemas.py" : "",
-    "src/squirtl/reward/__init__.py"  : "from squirtl.reward.terms import Term\n",
-    "src/squirtl/reward/terms.py"     : "",
-
-    "src/squirtl/runs/loop.py": "from squirtl.runs.seeds import Seeds\n"
-                                "from squirtl.runs.trainer import train\n",
-
-    "src/squirtl/runs/seeds.py": "",
-
-    "src/squirtl/runs/trainer.py":
-        "def train():\n    from squirtl.runs.loop import run\n",
-
-    "src/squirtl/search/__init__.py" : "",
-    "src/squirtl/search/tree.py"     : "",
-    "src/squirtl/startup/eager.py"   : "",
-
-    "src/squirtl/startup/imports.py":
-        "from squirtl.startup.eager import EAGER\n\n\ndef start():\n    pass\n",
-
-    "tests/py/cli/watch.py"      : "import squirtl.emulator.console as console\n",
-    "tests/py/common/console.py" : "from squirtl.emulator.console import GameBoy\n",
-    "tests/py/common/plugin.py"  : "from common.terms import each_term\n",
-    "tests/py/common/terms.py"   : "from squirtl.reward import Term\n",
-    "tests/py/conftest.py"       : CONFTEST,
-    "tests/py/docs/commands.py"  : "from squirtl.cli import app\n",
-
-    "tests/py/docs/listed.py": (
-        "import pkgutil\nimport squirtl.docs as listed\n\n"
-        "NAMES = [*pkgutil.walk_packages(listed.__path__)]\n"
-    ),
-    "tests/py/docs/outputs.py": (
-        "from pkgutil import iter_modules\n\nfrom squirtl import docs\n\n"
-        "NAMES = [module.name for module in iter_modules(docs.__path__)]\n"
-    ),
-
-    "tests/py/docs/paths.py": "from squirtl import docs\n\nPATHS = [*docs.__path__]\n",
-
-    "tests/py/docs/stdlib.py": (
-        "import email\nfrom pkgutil import iter_modules\n\nfrom squirtl import docs\n\n"
-        "NAMES = [docs, *iter_modules(email.__path__)]\n"
-    ),
-    "tests/py/emulator/console.py" : "from squirtl.emulator import console\n",
-    "tests/py/reward/conftest.py"  : "from squirtl.emulator.console import GameBoy\n",
-    "tests/py/reward/progress.py"  : "import os\n",
-    "tests/py/runs/fixtures/handover/a.py": "import squirtl.emulator.console\n",
-
-    "tests/py/runs/handover.py": """
-from pytest import mark, param
-
-
-@mark.usefixtures("game")
-def test_plays():
-    pass
-
-
-def test_clones(clone):
-    pass
-
-
-@mark.parametrize("clone", [param([], id="empty")], indirect=True)
-def test_clones_each(clone):
-    pass
-
-
-@mark.parametrize("clone", [param([], id="listed")], indirect=["clone"])
-def test_clones_listed(clone):
-    pass
-
-
-@mark.parametrize(("github",), [param([], id="empty")])
-def test_reads_a_release(github):
-    pass
-
-
-def test_caps(limited):
-    pass
-
-
-def test_names(null):
-    pass
-
-
-def test_patches(patched):
-    pass
-
-
-class TestOverride:
-
-    @fixture
-    def github(self):
-        return {}
-
-    def test_reads_its_own(self, github):
-        pass
-""",
-
-    "tests/py/runs/marked.py": (
-        'from pytest import mark\n\npytestmark = mark.usefixtures("limited")\n\n\n'
-        "async def test_waits():\n    pass\n"
-    ),
-
-    "tests/py/runs/nulled.py": (
-        "from pytest import fixture\n\n\n@fixture(autouse=True)\ndef nulled(null):\n"
-        "    pass\n\n\ndef test_nulls():\n    pass\n"
-    ),
-
-    "tests/py/runs/trainer.py" : "from squirtl.runs.trainer import train\n",
-    "tests/py/search/tree.py"  : "from common.console import set_event\n",
-
-    "tests/py/search/workers.py":
-        '"squirtl.emulator.console.GameBoy.press"\n"squirtl.unknown.name"\n',
-
-    "tests/py/startup/imports.py":
-        "WALK = 'for root in squirtl.__path__: import_module(root)'\n"
+    "tests/py/tasks/bin.py"                : "",
+    "tests/py/tasks/py.py"                 : ""
 }
 
 
@@ -372,70 +151,29 @@ def test_each_task_hands_its_program_its_flags_and_arguments(
     [
         param(".mise/bin/pytest", ["tests/py/tasks/bin.py"], id="wrapper"),
         param(".mise/tasks/py/lint", ["tests/py/tasks/py.py"], id="task"),
+        param("pyproject.toml", ["tests/py"], id="manifest"),
         param(
             "src/squirtl/docs/references.bib",
             ["tests/py/repo/checks.py"],
             id = "named"
         ),
-        param("pyproject.toml", ["tests/py"], id="manifest"),
-        param(
-            "src/squirtl/agent/memory.py",
-            ["tests/py/agent/memory.py", "tests/py/evaluation/scores.py"],
-            id = "module"
-        ),
-        param("src/squirtl/cli/__init__.py", ["tests/py/cli/app.py"], id="app"),
         param(
             "src/squirtl/agent/layout.toml",
             ["tests/py/agent", "tests/py/repo/checks.py"],
             id = "package-file"
         ),
-        param("tests/py/agent/conftest.py", ["tests/py/agent"], id="conftest"),
-        param(
-            "src/squirtl/search/tiles.bin",
-            [
-                "tests/py/agent/learner.py", "tests/py/runs/trainer.py",
-                "tests/py/search"
-            ],
-            id = "package-file-helper-named"
-        ),
         param("docs/notes/readme.md", ["tests/py/agent"], id="conftest-named"),
         param("docs/notes/setup.md", ["tests/py"], id="root-conftest-named"),
+        param("docs/notes/license.md", ["tests/py"], id="helper-named"),
         param(
             "tests/py/agent/fixtures/memory/a.txt",
             ["tests/py/agent/memory.py"],
             id = "snapshot"
         ),
-        param("tests/py/agent/memory.py", ["tests/py/agent/memory.py"], id="test"),
-        param(
-            "tests/py/common/agents.py",
-            ["tests/py/agent/learner.py", "tests/py/runs/trainer.py"],
-            id = "helper"
-        ),
-        param(
-            "docs/notes/license.md",
-            ["tests/py/agent/learner.py", "tests/py/runs/trainer.py"],
-            id = "helper-named"
-        ),
-        param(
-            "tests/py/common/cli.py",
-            ["tests/py/agent/networks.py", "tests/py/cli"],
-            id = "conftest-helper"
-        ),
-        param(
-            "tests/py/common/console.py",
-            ["tests/py/agent/memory.py::test_remembers"],
-            id = "root-conftest-helper"
-        ),
-        param(
-            "tests/py/common/records.py",
-            ["tests/py/agent/networks.py", "tests/py/cli"],
-            id = "helper-helper"
-        ),
-        param("tests/py/common/snapshots.py", ["tests/py"], id="manifest-helper"),
-        param("tests/py/conftest.py", ["tests/py"], id="root-conftest")
+        param("tests/py/agent/memory.py", [], id="test")
     ]
 )
-def test_affected_runs_the_test_modules_a_changed_file_reaches(
+def test_affected_runs_the_modules_reaching_a_file_testmon_does_not_follow(
     branch    : Callable[[bool, str], None],
     committed : bool,
     modules   : list[str],
@@ -443,13 +181,20 @@ def test_affected_runs_the_test_modules_a_changed_file_reaches(
     printed   : Callable[..., list[str]]
 ):
     """
-    Pins the test modules, folders, and node IDs `py:affected` hands pytest
-    for one file changed since the merge base with `origin/main`, whether
-    committed, modified, or untracked, after the arguments it forwards.
+    Pins the test modules and folders `py:affected` hands pytest for one
+    file changed since the merge base with `origin/main`, whether committed,
+    modified, or untracked, after the arguments it forwards. A manifest, a
+    fixture file, a task, or a file a test module, helper, or conftest names
+    reaches them by path, while a Python file under test reaches none, since
+    `pytest-testmon` selects its tests by the lines they ran.
     """
     branch(committed, path)
 
-    assert printed("py/affected", "--diff") == ["--diff", *modules]
+    assert printed("py/affected", "--diff") == [
+        "--testmon-noselect",
+        *(["--diff", *modules] if modules else []),
+        "--testmon-forceselect", "--testmon-nocollect", "--diff"
+    ]
 
 
 def test_affected_reaches_the_modules_naming_the_old_path_of_a_renamed_file(
@@ -464,30 +209,7 @@ def test_affected_reaches_the_modules_naming_the_old_path_of_a_renamed_file(
     git("mv", "src/squirtl/docs/references.bib", "src/squirtl/docs/sources.bib")
     git("commit", "--message", "Rename")
 
-    assert printed("py/affected") == ["tests/py/repo/checks.py"]
-
-
-@mark.parametrize(
-    "first",
-    [
-        param("docs/glossary.md", id="unnamed"),
-        param("tests/py/common/search.py", id="unimported-helper")
-    ]
-)
-def test_affected_reads_each_changed_file_past_one_no_test_module_names(
-    branch  : Callable[[bool, str], None],
-    first   : str,
-    printed : Callable[..., list[str]]
-):
-    """
-    Pins that `py:affected` keeps reading the changed files past one no test
-    module names and past a helper no module imports, running the module the
-    file after it reaches.
-    """
-    branch(True, first)
-    branch(True, "tests/py/repo/checks.py")
-
-    assert printed("py/affected") == ["tests/py/repo/checks.py"]
+    assert "tests/py/repo/checks.py" in printed("py/affected")
 
 
 def test_affected_reads_no_file_main_changed_past_the_merge_base(
@@ -505,235 +227,54 @@ def test_affected_reads_no_file_main_changed_past_the_merge_base(
     git("update-ref", "refs/remotes/origin/main", "HEAD")
     git("switch", "-")
 
-    [line] = printed("py/affected")
-
-    assert line.startswith("No test module reaches a file changed since ")
-
-
-@mark.parametrize(
-    "path",
-    [
-        param(None, id="unchanged"),
-        param("src/squirtl/agent/replay.py", id="unmirrored"),
-        param("tests/py/common/search.py", id="unimported-helper"),
-        param("docs/notes/citation.cff", id="unimported-helper-named")
+    assert printed("py/affected") == [
+        "--testmon-noselect", "--testmon-forceselect", "--testmon-nocollect"
     ]
-)
-def test_affected_starts_no_pytest_where_no_test_module_is_reached(
+
+
+def test_affected_records_each_merge_base_once(
     branch  : Callable[[bool, str], None],
-    path    : str | None,
+    git     : Callable[..., None],
     printed : Callable[..., list[str]]
 ):
     """
-    Pins that `py:affected` starts no pytest on a branch changing no file,
-    and on one whose one changed file is a module with no mirrored test
-    module, a helper no module imports, or a file only that helper names,
-    since pytest given no path runs the whole suite.
+    Pins that `py:affected` records the suite at the merge base on the first
+    run, and again only after the merge base moves, since the later runs
+    select against the database that run kept.
     """
-    if path:
-        branch(False, path)
-
-    [line] = printed("py/affected")
-
-    assert line.startswith("No test module reaches a file changed since ")
-
-
-@fixture
-def reach(
-    checkout  : Callable[[Mapping[str, str]], None],
-    git       : Callable[..., None],
-    load_task : Callable[[str], ModuleType]
-) -> Callable[..., list[str]]:
-    """
-    Builds a checkout whose one commit holds each file `SUITE` lists, and a
-    function rewriting `tests/py/conftest.py` past it before returning what
-    the `py:affected` reader selects for the changed paths it receives.
-
-    Returns:
-        A function taking the conftest's text in the working tree and then
-        the changed paths, which returns the reader's selection, or
-        `["tests/py"]` where a change reaches every test.
-    """
-    checkout(SUITE)
-    git("init", "--quiet")
-    git("add", "--all")
-    git("commit", "--message", "Base", "--quiet")
-
-    def select(conftest: str, *changed: str) -> list[str]:
-        """
-        Writes `conftest` as `tests/py/conftest.py` and reads the selection.
-        """
-        checkout({"tests/py/conftest.py": conftest})
-        return load_task(".mise/tasks/py/reach.py").Suite.read().select(
-            "HEAD", changed
-        )
-
-    return select
-
-
-@mark.parametrize(
-    ("changed", "selected"),
-    [
-        param(
-            "src/squirtl/emulator/console.py",
-            [
-                "tests/py/cli/watch.py", "tests/py/emulator/console.py",
-                "tests/py/reward", "tests/py/runs/handover.py::test_plays",
-                "tests/py/search/tree.py", "tests/py/search/workers.py",
-                "tests/py/startup/imports.py"
-            ],
-            id = "module"
-        ),
-        param(
-            "src/squirtl/emulator/schemas.py",
-            ["tests/py/runs/handover.py::test_patches", "tests/py/startup/imports.py"],
-            id = "quoted-in-root-fixture"
-        ),
-        param(
-            "src/squirtl/runs/seeds.py",
-            ["tests/py/runs/trainer.py", "tests/py/startup/imports.py"],
-            id = "loaded-through-a-function-local-import-and-a-cycle"
-        ),
-        param(
-            "src/squirtl/docs/regions.py",
-            [
-                "tests/py/docs/listed.py", "tests/py/docs/outputs.py",
-                "tests/py/startup/imports.py"
-            ],
-            id = "under-a-walked-package"
-        ),
-        param("src/squirtl/reward/terms.py", ["tests/py"], id="reexported-to-plugin"),
-        param("tests/py/common/terms.py", ["tests/py"], id="plugin-helper"),
-        param("tests/py/common/removed.py", ["tests/py"], id="removed"),
-        param("src/squirtl/search/tree.py", ["tests/py"], id="read-by-autouse"),
-        param(
-            "src/squirtl/search/__init__.py",
-            ["tests/py"],
-            id = "package-of-root-import"
-        ),
-        param("src/squirtl/startup/imports.py", ["tests/py"], id="start-file-module"),
-        param("src/squirtl/startup/eager.py", ["tests/py"], id="loaded-by-start-file"),
-        param(
-            "tests/py/common/console.py",
-            ["tests/py/search/tree.py"],
-            id = "helper-unread-by-root-fixtures"
-        ),
-        param(
-            "src/squirtl/cli/train.py",
-            ["tests/py/docs/commands.py", "tests/py/startup/imports.py"],
-            id = "loaded-by-package-init"
-        )
+    branch(True, "src/squirtl/docs/references.bib")
+    recorded = [
+        "--testmon-noselect" in printed("py/affected"),
+        "--testmon-noselect" in printed("py/affected")
     ]
-)
-def test_reach_selects_the_tests_importing_a_changed_module(
-    changed  : str,
-    reach    : Callable[..., list[str]],
-    selected : list[str]
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    recorded.append("--testmon-noselect" in printed("py/affected"))
+
+    assert recorded == [True, False, True]
+
+
+def test_affected_reports_a_selection_testmon_leaves_empty(
+    branch      : Callable[[bool, str], None],
+    monkeypatch : MonkeyPatch,
+    printed     : Callable[..., list[str]],
+    tmp_path    : Path
 ):
     """
-    Pins that the `py:affected` reader selects each test module importing
-    a changed module directly, through a package `__init__`, a helper, a
-    quoted name, a package `__init__` under `src/` quoting it, or a chain
-    of package modules, a function-local import and a cycle included,
-    each test module walking a package holding it by computed name, the
-    folder of a subpackage conftest importing it, and the tests requesting
-    a root fixture reading a name the root conftest binds to it, while a
-    removed file, a helper `pyproject.toml` loads as a plugin, a module the
-    start-file callable `pyproject.toml` names loads, a name the autouse
-    fixture reads, and a package `__init__` the root conftest loads on the
-    way reach every test, and a module under `fixtures/` reaches none.
+    Pins that `py:affected` exits 0 with a line naming the merge base where
+    `pytest-testmon` selects no test, which pytest reports as exit status 5.
     """
-    assert reach(CONFTEST, changed) == selected
+    stand_in = tmp_path / "exits-five"
 
+    stand_in.mkdir()
+    (stand_in / "pytest").write_text(
+        "#!/bin/sh\nprintf '%s\\n' \"$@\"\n"
+        'case "$*" in *--testmon-forceselect*) exit 5 ;; esac\n'
+    )
+    (stand_in / "pytest").chmod(0o755)
+    monkeypatch.setenv("PATH", str(stand_in), prepend=pathsep)
+    branch(False, "docs/glossary.md")
 
-@mark.parametrize(
-    ("old", "new", "selected"),
-    [
-        param(
-            "    return []\n",
-            "    return [1]\n",
-            [
-                "tests/py/runs/handover.py::test_clones",
-                "tests/py/runs/handover.py::test_clones_each",
-                "tests/py/runs/handover.py::test_clones_listed"
-            ],
-            id = "fixture-and-its-requester"
-        ),
-        param("Serves each release.", "Serves every release.", [], id="docstring"),
-        param(
-            "Shares the fixtures.",
-            "Shares each fixture.",
-            [],
-            id = "module-docstring"
-        ),
-        param(
-            "from os     import devnull",
-            "from os.path import devnull",
-            [
-                "tests/py/runs/handover.py::test_names",
-                "tests/py/runs/nulled.py::test_nulls"
-            ],
-            id = "rebound-import"
-        ),
-        param(
-            "from os     import devnull",
-            "from os import devnull, sep",
-            [],
-            id = "added-import"
-        ),
-        param(
-            '    """\n    Isolates each test.\n    """\n',
-            "    pass\n",
-            ["tests/py"],
-            id = "autouse"
-        ),
-        param(
-            '    Marks each test.\n    """\n',
-            '    """\n    del items\n',
-            ["tests/py"],
-            id = "hook"
-        ),
-        param("LIMIT = 3", "LIMIT = 4", ["tests/py"], id="name-a-fixture-reads"),
-        param(
-            "LIMIT = 3",
-            'LIMIT = 3\npytest_plugins = ["common.terms"]',
-            ["tests/py"],
-            id = "plugins"
-        ),
-        param(
-            "\n\n@fixture\ndef null",
-            "\n\nprint()\n\n\n@fixture\ndef null",
-            ["tests/py"],
-            id = "statement"
-        ),
-        param(
-            "@fixture\ndef limited():",
-            '@fixture(scope="session")\ndef limited():',
-            [
-                "tests/py/runs/handover.py::test_caps",
-                "tests/py/runs/marked.py::test_waits"
-            ],
-            id = "decorator"
-        )
-    ]
-)
-def test_reach_selects_the_tests_requesting_a_changed_root_fixture(
-    new      : str,
-    old      : str,
-    reach    : Callable[..., list[str]],
-    selected : list[str]
-):
-    """
-    Pins that the `py:affected` reader selects, for a change to
-    `tests/py/conftest.py`, the tests requesting a fixture whose definition
-    the change touches or that reads a name an import line binds anew,
-    none for a docstring or a binding no fixture reads, and every test for
-    a change to the autouse fixture, a hook, `pytest_plugins`, a name a
-    fixture reads, or any other statement.
-    """
-    assert old in CONFTEST
-
-    assert reach(CONFTEST.replace(old, new), "tests/py/conftest.py") == selected
+    assert printed("py/affected")[-1].startswith("No test runs a line changed since ")
 
 
 def test_combine_stops_on_a_part_it_cannot_read(
@@ -759,54 +300,6 @@ def test_combine_stops_on_a_part_it_cannot_read(
 
     assert load_task(".mise/tasks/py/combine.py").combine(tmp_path / "parts") == 1
     assert not (tmp_path / "htmlcov").exists()
-
-
-def test_reach_prints_each_selection_or_every_test(
-    capsys    : CaptureFixture[str],
-    load_task : Callable[[str], ModuleType],
-    reach     : Callable[..., list[str]]
-):
-    """
-    Pins that the `py:affected` reader prints one selection a line, nothing
-    where no test is reached, and `tests/py` alone once a change reaches
-    every test.
-    """
-    module = load_task(".mise/tasks/py/reach.py")
-
-    module.main("HEAD")
-    module.main("HEAD", "tests/py/common/console.py")
-    module.main("HEAD", "tests/py/common/terms.py")
-
-    assert capsys.readouterr().out == "tests/py/search/tree.py\ntests/py\n"
-
-
-def test_reach_reads_the_folder_pytest_collects(
-    load_task    : Callable[[str], ModuleType],
-    pytestconfig : Config
-):
-    """
-    Pins that the suite folder the `py:affected` reader parses is the one
-    `[tool.pytest].testpaths` names.
-    """
-    assert pytestconfig.getini("testpaths") == [load_task(
-        ".mise/tasks/py/reach.py"
-    ).SUITE]
-
-
-def test_reach_selects_every_test_where_the_root_conftest_walks_a_changed_module(
-    reach: Callable[..., list[str]]
-):
-    """
-    Pins that the `py:affected` reader selects every test where
-    `tests/py/conftest.py` walks the package holding a changed module
-    through `pkgutil.walk_packages`, since no fixture is bound to what it
-    loads.
-    """
-    assert reach(
-        CONFTEST + "\n\nfrom pkgutil import walk_packages\n\nimport squirtl\n"
-        "\nNAMES = [*walk_packages(squirtl.__path__)]\n",
-        "src/squirtl/docs/regions.py"
-    ) == ["tests/py"]
 
 
 @mark.parametrize(
@@ -900,25 +393,3 @@ def test_snapshots_fails_on_a_snapshot_no_collected_test_bears(
     )
 
     assert (finished.returncode, "1 skipped" in finished.stdout) == (returncode, True)
-
-
-def test_reach_selects_the_tests_requesting_a_removed_root_fixture(
-    reach: Callable[..., list[str]]
-):
-    """
-    Pins that the `py:affected` reader selects the tests still requesting
-    a fixture `tests/py/conftest.py` no longer defines, through the side of
-    the change that defined it, leaving out a test whose class overrides it.
-    """
-    github, limited = (CONFTEST.index(f"@fixture\ndef {name}") for name in (
-        "github", "limited"
-    ))
-
-    assert reach(
-        CONFTEST[:github] + CONFTEST[limited:],
-        "tests/py/conftest.py"
-    ) == [
-        "tests/py/runs/handover.py::test_clones",
-        "tests/py/runs/handover.py::test_clones_each",
-        "tests/py/runs/handover.py::test_clones_listed"
-    ]

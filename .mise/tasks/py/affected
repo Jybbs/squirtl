@@ -1,20 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "affected"
-#MISE description = "Run the tests the files changed since the merge base with `main` reach, uncommitted and untracked files included, passing any further arguments to pytest"
-
-importers() {
-  local imported=() path
-  while IFS= read -r path; do
-    case "$path" in
-      src/*.py | tests/py/common/*.py | tests/py/conftest.py)
-        imported+=("$path") ;;
-      *)
-        echo "$path" ;;
-    esac
-  done
-  (( ! ${#imported[@]} )) \
-    || python3 "${BASH_SOURCE[0]%/*}/reach.py" "$base" "${imported[@]}"
-}
+#MISE description = "Run the tests the files changed since the merge base with `main` reach, selecting by the lines each test ran in the database `pytest-testmon` recorded at the merge base and, for a file it does not follow, by the test modules and names reaching it, uncommitted and untracked files included, passing any further arguments to pytest"
 
 naming() {
   grep \
@@ -22,7 +8,26 @@ naming() {
     --include '*.py' \
     -lFr \
     -- "$1" tests/py \
+    | sed \
+      -e 's#^tests/py/common/.*#tests/py#' \
+      -e 's#/conftest\.py$##' \
     || true
+}
+
+record() {
+  local tree
+  tree=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/squirtl-testmon.XXXXXX")" && pwd -P)
+  mkdir -p "${database%/*}"
+  git archive "$base" | tar -x -C "$tree"
+  [[ ! -d data ]] || ln -s "$PWD/data" "$tree/data"
+  [[ ! -e "$database" ]] \
+    || mv "$database" "$(mktemp -u "${TMPDIR:-/tmp}/squirtl-testmon.XXXXXX").junk"
+  (
+    cd "$tree"
+    PYTHONPATH="$tree/src" TESTMON_DATAFILE="$database" pytest --testmon-noselect
+  ) || (( $? == 1 ))
+  printf '%s\n' "$base" > "${database}.base"
+  mv "$tree" "$tree.junk"
 }
 
 reach() {
@@ -30,49 +35,53 @@ reach() {
   while IFS= read -r path; do
     case "$path" in
       "")
-        ;;
+        continue ;;
       pyproject.toml | uv.lock | .mise/config.toml | .mise/mise.lock)
         echo tests/py ;;
-      src/squirtl/cli/__init__.py)
-        printf '%s\n' tests/py/cli/app.py "$path" ;;
-      src/squirtl/*.py)
-        printf '%s\n' "tests/py/${path#src/squirtl/}" "$path" ;;
       tests/py/*/fixtures/*/*)
         rest=${path#*/fixtures/}
         echo "${path%%/fixtures/*}/${rest%%/*}.py" ;;
-      tests/py/conftest.py)
-        if (( $# )); then echo tests/py; else echo "$path"; fi ;;
-      tests/py/*/conftest.py)
-        echo "${path%/*}" ;;
-      tests/py/*.py)
-        echo "$path" ;;
       .mise/tasks/*/*)
         rest=${path#.mise/tasks/}
         echo "tests/py/tasks/${rest%%/*}.py" ;;
       .mise/bin/*)
         echo tests/py/tasks/bin.py ;;
+      *.py)
+        ;;
       src/squirtl/*/*)
         rest=${path#src/squirtl/}
-        echo "tests/py/${rest%%/*}"
-        naming "$path" | reach named ;;
-      *)
-        naming "$path" | reach named ;;
+        echo "tests/py/${rest%%/*}" ;;
     esac
+    naming "$path"
   done
 }
 
-forwarded=$#
 base=$(git merge-base HEAD origin/main)
+database=$PWD/.cache/testmon/data
 changed=$(
   git diff --name-only --no-renames "$base" \
     && git ls-files --exclude-standard --others
 )
-selected=$(reach <<<"$changed" | importers | sort -u)
+modules=()
 
-while IFS= read -r argument; do
-  [[ ! -e "${argument%%::*}" ]] || set -- "$@" "$argument"
-done <<<"$selected"
+[[ "$(cat "${database}.base" 2> /dev/null)" == "$base" ]] || record
 
-(( $# > forwarded )) \
-  || { echo "No test module reaches a file changed since $base"; exit 0; }
-pytest "$@"
+while IFS= read -r module; do
+  [[ ! -e "$module" ]] || modules+=("$module")
+done < <(reach <<<"$changed" | sort -u)
+
+status=0
+(( ! ${#modules[@]} )) || pytest "$@" "${modules[@]}" || status=$?
+
+selected=0
+TESTMON_DATAFILE="$database" pytest \
+  --testmon-forceselect \
+  --testmon-nocollect \
+  "$@" \
+  || selected=$?
+
+(( selected != 5 )) || {
+  echo "No test runs a line changed since $base"
+  selected=0
+}
+exit $(( status || selected ))
