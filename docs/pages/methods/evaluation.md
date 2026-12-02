@@ -14,7 +14,7 @@ Each evaluation averages over each player's episodes the share reaching the run'
 
 Whether an early evaluation ranks a group's seeds as their last does at 2.5 million steps is read from the 20 PQN and PPO runs `docs/runs/` lists, which are four groups of five seeds, each agent trained with the curriculum and in the bedroom alone. The evaluations are committed there, and the training episodes are in the `episodes.jsonl` of each run [a release attaches](#the-released-runs). Each run's ten evaluations fall at the first update past each multiple of 250,000 steps, and a step below names that multiple.
 
-Six signals are ranked against the return of the last evaluation. The first is the latest evaluation's return, and the others average the episodes training had played by that step, being the novelty each paid, its length, its return, its loss, and PPO's entropy. A loss is PQN's own and, for PPO, the sum of its policy loss and its value loss. Within each group the five seeds are ranked on a signal and on the last return, ties taking their average rank, and the 20 pairs of ranks pool into one Spearman correlation, 10 pairs for the entropy, which only PPO holds. Its permutation p-value is the share of 1,000,000 reassignments of the last ranks within each group, drawn from seed 207, that correlate at least as far from zero as the observed ranks do, the observed reassignment included. The 54 tests, six signals at nine steps, take a Bonferroni correction, so a correlation holds where its p-value falls below 0.05 divided by 54, which is 0.00093.
+Six signals are ranked against the return of the last evaluation. The first is the latest evaluation's return, and the others average the episodes training had played by that step, being the novelty each paid, its length, its return, its loss, and PPO's entropy. Each of those five is also averaged over only the episodes since the previous evaluation, the first window holding every episode before the first evaluation, so the first step's windowed signal equals its signal from the start. A loss is PQN's own and, for PPO, the sum of its policy loss and its value loss. Within each group the five seeds are ranked on a signal and on the last return, ties taking their average rank, and the 20 pairs of ranks pool into one Spearman correlation, 10 pairs for the entropy, which only PPO holds. Its permutation p-value is the share of reassignments of the last ranks within each group that correlate at least as far from zero as the observed ranks do, the observed reassignment included. The first table's p-values come from 1,000,000 reassignments drawn from seed 207, and the second's from every reassignment. The 99 tests, six signals at nine steps and the five training signals again over their windows at nine steps, take a Bonferroni correction, so a correlation holds where its p-value falls below 0.05 divided by 99, which is 0.00051. The first window repeats its signal's first test and counts anyway.
 
 | **Step** | **Evaluation Return** | **Novelty** | **Length** | **Training Return** | **Loss** | **Entropy** |
 |---|---|---|---|---|---|---|
@@ -28,11 +28,27 @@ Six signals are ranked against the return of the last evaluation. The first is t
 | 2,000,000 | +0.16 (0.542) | +0.64 (0.008) | +0.13 (0.639) | −0.15 (0.570) | +0.06 (0.830) | −0.05 (0.942) |
 | 2,250,000 | +0.49 (0.049) | +0.64 (0.008) | +0.10 (0.710) | −0.13 (0.639) | +0.11 (0.681) | −0.40 (0.311) |
 
-*(Each cell holds the correlation with its permutation p-value beside it in parentheses.)* No correlation holds after the correction, since the smallest p-value, 0.008 for the novelty at 1,750,000 steps, is 0.44 once multiplied by 54.
+*(Each cell holds the correlation with its permutation p-value beside it in parentheses.)* Averaged from the start of training, no correlation holds after the correction, since the smallest p-value, 0.008 for the novelty at 1,750,000 steps, is 0.81 once multiplied by 99.
+
+Averaged over the episodes since the previous evaluation instead, the five training signals correlate as follows.
+
+| **Step** | **Novelty** | **Length** | **Training Return** | **Loss** | **Entropy** |
+|---|---|---|---|---|---|
+| 250,000 | −0.18 (0.505) | −0.18 (0.505) | +0.35 (0.170) | +0.28 (0.286) | −0.20 (0.640) |
+| 500,000 | −0.18 (0.505) | +0.58 (0.019) | −0.50 (0.044) | −0.18 (0.505) | +0.15 (0.735) |
+| 750,000 | +0.19 (0.479) | +0.06 (0.867) | −0.20 (0.444) | +0.29 (0.268) | −0.10 (0.842) |
+| 1,000,000 | +0.47 (0.066) | +0.26 (0.340) | +0.24 (0.365) | +0.62 (0.012) | +0.05 (0.942) |
+| 1,250,000 | +0.36 (0.157) | +0.17 (0.540) | +0.00 (1.000) | +0.04 (0.906) | −0.10 (0.842) |
+| 1,500,000 | +0.79 (0.0005) | +0.46 (0.073) | +0.14 (0.610) | −0.21 (0.420) | +0.20 (0.640) |
+| 1,750,000 | +0.52 (0.040) | +0.15 (0.617) | +0.14 (0.610) | +0.03 (0.938) | +0.30 (0.462) |
+| 2,000,000 | +0.72 (0.0022) | +0.06 (0.867) | +0.28 (0.270) | −0.14 (0.610) | −0.05 (0.942) |
+| 2,250,000 | +0.38 (0.139) | −0.12 (0.697) | +0.53 (0.033) | −0.21 (0.420) | −0.25 (0.544) |
+
+One correlation holds, the novelty at 1,500,000 steps, which is +0.79 with an exact p-value of 0.00050, or 0.0496 once multiplied by 99. It is the smallest correlation four groups can reach and still fall below 0.00051. The next smallest p-value, 0.0022 for the novelty at 2,000,000 steps, is 0.22 once multiplied.
 
 Successive halving, which Li et al.[^li2018] define as dropping the worst half at each rung, replays on the recorded evaluations with rungs at 250,000, 500,000, and 1,000,000 steps. At each rung a group keeps the half of its seeds with the highest latest evaluation return, rounded up where Li et al. round down, so five seeds fall to three, two, and one, and the last seed trains on to 2.5 million steps. It spends 36% of the five seeds' steps. The seed it keeps takes the first, third, third, and fifth rank of five by last return in the four groups, which is 3.0 on average, the rank a seed drawn at random takes. The curriculum's mean return less the bedroom's, read from the two survivors, is +0.0048 in PQN, where the best seed of each group gives −0.0010, and +0.0003 in PPO, where the five seeds' means give −0.0041.
 
-Five seeds per group bound how small a correlation these tests can tell from none. Where a signal ties no seeds, the pooled correlation over four groups must reach 0.50 in either direction for its p-value to fall below 0.05 and 0.77 to clear the correction, and over PPO's two groups it must reach 0.75 and 1.00. A run's ranking is therefore read from its last evaluation alone.
+Five seeds per group bound how small a correlation these tests can tell from none. Where a signal ties no seeds, the pooled correlation over four groups must reach 0.50 in either direction for its p-value to fall below 0.05 and 0.79 to clear the correction, and over PPO's two groups it must reach 0.75 and 1.00. A run's ranking is therefore read from its last evaluation alone.
 
 ## The Released Runs
 
