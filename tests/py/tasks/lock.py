@@ -145,8 +145,8 @@ def test_a_failing_step_fails_the_task_running_no_step_after_it(
     on a request `.mise/mise.lock` holds no version for, the dry run of
     `mise lock` does where it cannot resolve a tool, the locked dry-run
     install does on a pinned tool with no entry the running platform
-    installs from, Bun's frozen dry-run install does on a `bun.lock` lagging
-    `package.json`, and `lock:advisories`, the last step, does on an
+    installs from, Bun's frozen dry-run install does on a `bun.lock`
+    lagging `package.json`, and `lock:advisories`, the last step, does on an
     advisory against a pinned tool, and runs no step after it.
     """
     monkeypatch.setenv("FAILING", failing)
@@ -332,9 +332,9 @@ def test_a_lockfile_in_step_with_its_pins_passes(
     """
     Pins that the task exits 0 once `uv lock --check` and `mise lock
     --check` pass, the dry run of `mise lock` lists no change, the dry-run
-    install finds every tool the project pins, Bun finds `bun.lock`
-    current, and `lock:advisories` passes, running the six in that order and
-    printing what each step but the two runs of `mise lock` answers.
+    install finds every tool the project pins, Bun finds `bun.lock` current,
+    and `lock:advisories` passes, running the six in that order and printing
+    what each step but the two runs of `mise lock` answers.
     """
     result = checked()
 
