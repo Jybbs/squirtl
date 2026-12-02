@@ -80,6 +80,29 @@ def test_a_directory_holding_no_run_exits_one(invoke: Invoker, source: Run):
     ) == (1, [source.directory])
 
 
+def test_a_run_recording_another_digest_than_the_consoles_exits_one_with_no_run(
+    invoke : Invoker,
+    source : Run
+):
+    """
+    Asserts that a run whose record holds another digest than the state
+    the console's intro leaves exits 1, logging both digests, and makes no
+    directory beside the search.
+    """
+    source.record.write_text(
+        source.model_copy(update={"digest": "0"}).model_dump_json(),
+        encoding = "utf-8"
+    )
+    invocation = invoke(["shorten", str(source.directory)])
+
+    assert (
+        invocation.code,
+        f"a state of digest 0, where this cartridge leaves {source.digest}"
+        in invocation.log,
+        [*source.folder.iterdir()]
+    ) == (1, True, [source.directory])
+
+
 @mark.usefixtures("windows")
 def test_a_shortened_demonstration_plays_back_under_watch(
     invoke : Invoker,
