@@ -268,7 +268,7 @@
       "properties": {
         "bedroom_buffer": {
           "default": 2000,
-          "description": "The steps a training episode from Blue's bedroom takes beyond\n`bedroom_multiplier` times the moving average of the lengths of the\nbedroom episodes that reached the goal before it truncates, which PQN\nand PPO apply once one has, and which an evaluation never does. Over\nfive recorded runs, the default of 2,000 steps cuts short 13 to 30\nsuccesses of each, where 500 steps cut short 91 to 136.",
+          "description": "The steps a training episode from Blue's bedroom takes beyond\n`bedroom_multiplier` times the moving average of the lengths of the\nbedroom episodes that reached the goal before it truncates, which PQN\nand PPO apply once a bedroom episode has reached the goal and an\nevaluation never applies. Over\nfive recorded runs, the default of 2,000 steps cuts short 13 to 30\nsuccesses of each, where 500 steps cut short 91 to 136.",
           "exclusiveMinimum": 0,
           "title": "Bedroom Buffer",
           "type": "integer"

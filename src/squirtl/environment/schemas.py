@@ -67,7 +67,8 @@ class EnvironmentSettings(Record):
     The steps a training episode from Blue's bedroom takes beyond
     `bedroom_multiplier` times the moving average of the lengths of the
     bedroom episodes that reached the goal before it truncates, which PQN
-    and PPO apply once one has, and which an evaluation never does. Over
+    and PPO apply once a bedroom episode has reached the goal and an
+    evaluation never applies. Over
     five recorded runs, the default of 2,000 steps cuts short 13 to 30
     successes of each, where 500 steps cut short 91 to 136.
     """
