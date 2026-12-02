@@ -1,0 +1,172 @@
+"""
+Pins `Shortener` cutting the detours out of a demonstration, covering:
+
+- The stretches cut from marks, from each step to the last sharing its mark,
+  none where a battle is under way and none overlapping another
+- A cut whose later presses play as before, leaving the shortened presses
+  and the step each segment ends at
+- A cut that changes the game's random numbers so that a later press plays
+  another square, rejoined by a search over presses at a later step, and
+  dropped where the search's bound passes first
+- The shortened presses played from Blue's bedroom, reaching the goal with
+  every flag in the order the demonstration sets them
+- The steps the curriculum would train, which grow with the square of a
+  segment's end
+"""
+
+from collections.abc import Callable
+from pytest          import approx, mark, param
+
+from squirtl.emulator.schemas      import Cartridge
+from squirtl.environment.overworld import Overworld
+from squirtl.environment.schemas   import EnvironmentSettings, Recording
+from squirtl.reward.schemas        import Event, Position
+from squirtl.runs.schemas          import Episode
+from squirtl.runs.settings         import CurriculumSettings, RunSettings
+from squirtl.runs.shortener        import Mark, Shortener, Shortening
+
+A, LEFT, RIGHT, UP = 1, 4, 5, 6
+"""
+The action of each press `Overworld.presses` lists that the walk of `maze`
+moves the player by or leaves in place.
+"""
+
+LOOP = bytes([RIGHT, LEFT, A]) + bytes([RIGHT]) * 8
+"""
+The presses of a demonstration that leave the player where it began after
+three presses and then walk eight squares to the goal.
+"""
+
+
+def at(x: int, *, battling: bool = False) -> Mark:
+    """
+    Builds the mark of the square at column `x` of row 0 of map 0, with no
+    flag set.
+    """
+    return Mark(
+        battling = battling,
+        flags    = frozenset(),
+        position = Position(map=0, x=x, y=0)
+    )
+
+
+def shorten(
+    bound         : int,
+    cartridge     : Cartridge,
+    demonstration : bytes
+) -> tuple[Shortening, Episode]:
+    """
+    Shortens `demonstration`, played from the bedroom at a `timer_div` of 0
+    toward `EVENT_FOLLOWED_OAK_INTO_LAB`, searching at most `bound` states
+    for each rejoin.
+
+    Returns:
+        The shortening beside the episode its presses record.
+    """
+    settings = RunSettings(
+        environment = EnvironmentSettings(goal=Event.EVENT_FOLLOWED_OAK_INTO_LAB)
+    )
+
+    with Overworld(
+        cartridge,
+        settings.emulator,
+        settings.environment,
+        settings.reward
+    ) as overworld:
+        shortener  = Shortener(bound, overworld)
+        shortening = shortener.shorten(Recording(presses=demonstration, timer_div=0))
+
+        return shortening, shortener.episode(shortening.recording)
+
+
+def test_a_cut_leaving_the_later_presses_as_they_played_shortens_each_segment(
+    cartridge : Cartridge,
+    maze      : Callable[[int], None]
+):
+    """
+    Asserts that the stretch of three presses leaving the player where it
+    began is cut where no square slips, the eight presses after it playing
+    the squares they played before, and that each segment ends three steps
+    earlier.
+    """
+    maze(0)
+
+    shortening, episode = shorten(16, cartridge, LOOP)
+
+    assert (
+        shortening.recording.presses, shortening.before,
+        shortening.after, episode.terminated
+    ) == (bytes([RIGHT]) * 8, [6, 10], [3, 7], True)
+
+
+def test_each_cut_runs_to_the_last_step_sharing_its_mark_outside_a_battle():
+    """
+    Asserts that each cut runs from a step to the last that shares its mark
+    with none overlapping another, and that two steps sharing a mark under a
+    battle make no cut.
+    """
+    marks = [at(0), at(1), at(0), at(1), at(2), at(2)]
+    held  = [at(0, battling=True), at(0, battling=True)]
+
+    assert (Shortener.cuts(marks), Shortener.cuts(held)) == ([(0, 2), (4, 5)], [])
+
+
+@mark.parametrize(
+    ("bound", "rows", "presses"),
+    [
+        param(
+            16,
+            1,
+            bytes([RIGHT] * 3 + [UP] + [RIGHT] * 5),
+            id = "a-rejoin-one-press-away"
+        ),
+        param(
+            16,
+            2,
+            bytes([RIGHT] * 3 + [UP, UP] + [RIGHT] * 5),
+            id = "a-rejoin-two-presses-away"
+        ),
+        param(1, 2, LOOP, id="a-cut-dropped-at-the-bound")
+    ]
+)
+def test_a_cut_changing_the_games_random_numbers_rejoins_or_is_dropped(
+    bound     : int,
+    cartridge : Cartridge,
+    maze      : Callable[[int], None],
+    presses   : bytes,
+    rows      : int
+):
+    """
+    Asserts that the cut of three presses, which moves the count of presses
+    from odd to even where the player steps onto the column that slips it,
+    leaves the presses that walk back to the square it should have reached,
+    and leaves the cut out where the search expands no more than the bound
+    before finding that square, reaching the goal with each flag in the
+    order the demonstration sets them either way.
+    """
+    maze(rows)
+
+    shortening, episode = shorten(bound, cartridge, LOOP)
+
+    assert (
+        shortening.recording.presses,
+        list(episode.flags),
+        episode.terminated
+    ) == (
+        presses,
+        [Event.EVENT_OAK_APPEARED_IN_PALLET, Event.EVENT_FOLLOWED_OAK_INTO_LAB],
+        True
+    )
+
+
+def test_the_steps_a_curriculum_trains_grow_with_the_square_of_a_segments_end():
+    """
+    Asserts that the default settings train 1.28 steps for the square of a
+    segment's end and 16 for each step of it.
+    """
+    settings = CurriculumSettings()
+
+    assert (settings.steps(1000), settings.steps(500)) == (
+        approx(1_280_000 + 16_000),
+        approx(320_000 + 8_000)
+    )

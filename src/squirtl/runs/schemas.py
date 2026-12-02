@@ -142,6 +142,12 @@ class Run(Record):
     Whether the run is a search over save states rather than a training run.
     """
 
+    shortens: str | None = None
+    """
+    The name of the search whose demonstration this run holds in a shortened
+    form, or `None` for a run that shortens none.
+    """
+
     @property
     def baseline(self) -> Path:
         """
@@ -482,7 +488,8 @@ class Run(Record):
         settings : RunSettings,
         started  : datetime,
         resumes  : str | None = None,
-        searches : bool       = False
+        searches : bool       = False,
+        shortens : str | None = None
     ) -> Self:
         """
         Creates the directory of a run reading `settings` from `started` on
@@ -495,6 +502,8 @@ class Run(Record):
             resumes: The name of the run this one continues, or `None` for a
                      run starting afresh.
             searches: Whether the run is a search over save states.
+            shortens: The name of the search whose demonstration the run
+                      shortens, or `None` for a run that shortens none.
 
         Raises:
             CalledProcessError: Where the working directory holds no git
@@ -513,6 +522,7 @@ class Run(Record):
             revision = Revision.checked_out(),
             searches = searches,
             settings = settings,
+            shortens = shortens,
             started  = started
         )
         run.directory.mkdir(parents=True)

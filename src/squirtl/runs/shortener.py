@@ -1,0 +1,343 @@
+"""
+Defines `Shortener`, which cuts each stretch of a demonstration that leaves
+the player where it began, beside the records `Mark`, the square and flags
+that make two steps one, and `Shortening`, what a shortened demonstration
+reports.
+"""
+
+from collections import deque
+from itertools   import groupby, pairwise
+from time        import perf_counter
+from typing      import Self
+
+from squirtl.emulator.console      import GameBoy
+from squirtl.emulator.schemas      import Record, Symbol
+from squirtl.environment.overworld import Overworld
+from squirtl.environment.schemas   import Recording
+from squirtl.reward.schemas        import Event, Position, Term
+from squirtl.runs.schemas          import Episode
+
+
+class Mark(Record):
+    """
+    What a step of a demonstration stands on, where two steps with the same
+    mark and no battle under way bound a stretch that returns the player to
+    where it began.
+    """
+
+    battling: bool
+    """
+    Whether a battle is under way, which `wIsInBattle` holds as nonzero.
+    """
+
+    flags: frozenset[Event]
+    """
+    Each `Event` flag set.
+    """
+
+    position: Position
+    """
+    The square the player stands on.
+    """
+
+    @classmethod
+    def read(cls, game_boy: GameBoy) -> Self:
+        """
+        Reads the mark of the console's present state.
+        """
+        return cls(
+            battling = bool(game_boy.read(Symbol.W_IS_IN_BATTLE)),
+            flags    = frozenset(Event.read(game_boy)),
+            position = Position.read(game_boy)
+        )
+
+
+class Shortening(Record):
+    """
+    A shortened demonstration beside the step at which each segment of it
+    and of the demonstration it shortens ends.
+    """
+
+    after: list[int]
+    """
+    The step of `recording` whose press first sets each flag the reward
+    pays, in the order it sets them.
+    """
+
+    before: list[int]
+    """
+    The same steps of the demonstration `recording` shortens.
+    """
+
+    recording: Recording
+    """
+    The shortened demonstration, played from Blue's bedroom at the
+    demonstration's `timer_div`.
+    """
+
+
+class Shortener:
+    """
+    Cuts each stretch between two steps of a demonstration that stand on
+    the same square with the same flags set and no battle under way, keeping
+    a cut only where the presses after it still play the demonstration's
+    squares, which a cut can change through the game's random numbers, since
+    pret/pokered's `Random_` reads the counters a stretch advances.
+
+    Where a press after a cut reaches another square than the demonstration
+    did, a breadth-first search over presses looks for a later step on the
+    same square with the same flags, up to `bound` states, and the cut is
+    dropped where the bound passes first.
+    """
+
+    def __init__(self, bound: int, overworld: Overworld):
+        """
+        Plays every press on `overworld`'s console, searching at most
+        `bound` states for each rejoin.
+        """
+        self.bound     = bound
+        self.overworld = overworld
+
+    @property
+    def console(self) -> GameBoy:
+        """
+        Reads the console `overworld` boots.
+        """
+        return self.overworld.game_boy
+
+    def apply(
+        self,
+        cuts          : list[tuple[int, int]],
+        demonstration : Recording,
+        marks         : list[Mark]
+    ) -> bytes:
+        """
+        Plays the demonstration from Blue's bedroom, jumping each
+        cut's start to its end and comparing each press's mark with the
+        demonstration's. Where a mark differs, it rejoins the demonstration
+        at a later step through `rejoin`, or else drops the latest cut it
+        kept and plays on from that cut's start.
+
+        Returns:
+            The presses played, which reach every mark the demonstration
+            reaches after its cuts.
+
+        Raises:
+            ValueError: Where the demonstration's own presses play other
+                        squares than its marks, with no cut left to drop.
+        """
+        jumps   = dict(cuts)
+        kept    = []
+        out     = bytearray()
+        presses = demonstration.presses
+        step    = 0
+
+        self.start(demonstration.timer_div)
+
+        while step < len(presses):
+            if (end := jumps.get(step)) is not None:
+                kept.append((step, self.console.state, len(out)))
+                step = end
+
+                continue
+
+            out.append(presses[step])
+            mark  = self.step(presses[step])
+            step += 1
+
+            if mark == marks[step]:
+                continue
+
+            if found := self.rejoin(mark, marks, step):
+                out += found[0]
+                step = found[1]
+            elif kept:
+                start, state, length = kept.pop()
+                del jumps[start], out[length:]
+                self.console.load(state)
+                step = start
+            else:
+                raise ValueError(
+                    f"the demonstration's presses play another square at step {step:,} "
+                    f"than the one its marks name"
+                )
+
+        return bytes(out)
+
+    @staticmethod
+    def cuts(marks: list[Mark]) -> list[tuple[int, int]]:
+        """
+        Lists from the demonstration's start the stretch from each step
+        to the last step sharing its mark, where that step is later and no
+        battle is under way at either, none overlapping another.
+        """
+        latest = {mark: step for step, mark in enumerate(marks) if not mark.battling}
+        cuts   = []
+        step   = 0
+
+        while step < len(marks):
+            end = latest.get(marks[step], step)
+
+            if end > step:
+                cuts.append((step, end))
+
+            step = end + 1
+
+        return cuts
+
+    def ends(self, marks: list[Mark]) -> list[int]:
+        """
+        Lists the step whose press first sets each flag the reward pays, as
+        `FollowDemonstration.ends` does, each the end of a segment.
+        """
+        paying = self.overworld.settings.goal.terms.keys()
+
+        return [
+            step for step, (before, after) in enumerate(
+                pairwise(mark.flags & paying for mark in marks)
+            )
+            if after - before
+        ]
+
+    def episode(self, recording: Recording) -> Episode:
+        """
+        Plays `recording` from Blue's bedroom and records what it reached,
+        as a run's `episodes` hold an episode.
+        """
+        started, reward = perf_counter(), self.overworld.play(recording)
+        reached         = self.overworld.progress
+
+        return Episode(
+            epsilon    = None,
+            flags      = reached.firsts,
+            length     = len(recording.presses),
+            positions  = len(reached.positions),
+            recording  = recording,
+            reward     = reward,
+            seconds    = perf_counter() - started,
+            shares     = reached.shares,
+            terminated = bool(reached.earned[Term.GOAL]),
+            update     = None
+        )
+
+    @staticmethod
+    def order(marks: list[Mark]) -> list[frozenset[Event]]:
+        """
+        Lists the flags set each time they change, in the order the marks
+        reach them.
+        """
+        return [flags for flags, _ in groupby(mark.flags for mark in marks)]
+
+    def rejoin(
+        self,
+        mark  : Mark,
+        marks : list[Mark],
+        step  : int
+    ) -> tuple[bytes, int] | None:
+        """
+        Searches breadth first from the console's present state, which
+        `mark` describes and which differs from `marks[step]`, for presses
+        reaching a mark of a step from `step` on that no battle is under way
+        at, the latest such step where several share it, and expanding no
+        state with a mark already reached or a battle under way.
+
+        Returns:
+            The presses and the step they rejoin, with the console on the
+            state they reach, or `None` once `bound` states are expanded.
+        """
+        targets = {
+            marks[later]: later
+            for later in range(step, len(marks)) if not marks[later].battling
+        }
+        frontier = deque([(self.console.state, b"")])
+        reached  = {mark}
+
+        if mark in targets:
+            return b"", targets[mark]
+
+        for _ in range(self.bound):
+            if not frontier:
+                break
+
+            state, path = frontier.popleft()
+
+            for action in range(len(self.overworld.presses)):
+                self.console.load(state)
+                after = self.step(action)
+
+                if after.battling or after in reached:
+                    continue
+
+                if after in targets:
+                    return path + bytes([action]), targets[after]
+
+                reached.add(after)
+                frontier.append((self.console.state, path + bytes([action])))
+
+        return None
+
+    def shorten(self, demonstration: Recording) -> Shortening:
+        """
+        Cuts every stretch of `demonstration` the marks allow, keeping the
+        cuts the presses after them still play, and plays the result again
+        from Blue's bedroom.
+
+        Raises:
+            ValueError: Where the shortened presses, played again, set the
+                        flags in another order than the demonstration does
+                        or end short of the goal.
+        """
+        marks = self.trace(demonstration)
+
+        shortened = Recording(
+            presses   = self.apply(self.cuts(marks), demonstration, marks),
+            timer_div = demonstration.timer_div
+        )
+        played = self.trace(shortened)
+
+        if (
+            (order := self.order(played))       != self.order(marks)
+            or self.overworld.settings.goal not in played[-1].flags
+        ):
+            raise ValueError(
+                f"the shortened presses set the flags {order} where the "
+                f"demonstration sets {self.order(marks)}"
+            )
+
+        return Shortening(
+            after     = self.ends(played),
+            before    = self.ends(marks),
+            recording = shortened
+        )
+
+    def start(self, timer_div: int):
+        """
+        Resets to Blue's bedroom at `timer_div`, as an episode starts.
+        """
+        self.overworld.reset(
+            options = {"recording": Recording(presses=b"", timer_div=timer_div)}
+        )
+
+    def step(self, action: int) -> Mark:
+        """
+        Presses the button `action` names for the frames of a step, and
+        reads the mark it leaves.
+        """
+        self.console.press(
+            self.overworld.presses[action],
+            self.overworld.settings.frames_per_step
+        )
+
+        return Mark.read(self.console)
+
+    def trace(self, recording: Recording) -> list[Mark]:
+        """
+        Plays `recording` from Blue's bedroom and reads the mark before its
+        first press and after each press.
+        """
+        self.start(recording.timer_div)
+
+        return [
+            Mark.read(self.console),
+            *(self.step(action) for action in recording.presses)
+        ]

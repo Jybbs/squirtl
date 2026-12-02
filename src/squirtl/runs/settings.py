@@ -14,6 +14,7 @@ from numpy        import uint64
 from numpy.random import SeedSequence
 from pathlib      import Path
 from pydantic     import Field, NonNegativeFloat, NonNegativeInt, PositiveFloat, PositiveInt, model_validator
+from statistics   import fmean
 from typing       import Annotated, ClassVar, Self
 
 from squirtl.agent.schemas       import AgentSettings, Algorithm
@@ -111,6 +112,19 @@ class CurriculumSettings(Record):
     its latest start, whose default is the start delta window of Mhammedi
     and Cohan's Table 8.
     """
+
+    def steps(self, end: int) -> float:
+        """
+        Estimates the environment steps the curriculum trains a segment
+        ending at step `end` of the demonstration, where every move of its
+        window goes back by the mean of `back` times `window` steps, each
+        window trains `recent` episodes, and each episode takes as many
+        steps as the demonstration does from its start to `end`, so the
+        steps grow with the square of `end`.
+        """
+        move = self.window * fmean(self.back)
+
+        return self.recent * end * (end + move) / (2 * move)
 
     @model_validator(mode="after")
     def verify(self) -> Self:

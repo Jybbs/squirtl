@@ -121,7 +121,7 @@ def test_the_inventory_lists_the_rendered_files_and_the_pages_it_writes():
         f"docs/pages/commands/{name}.md"
         for name in (
             "cite", "evaluate", "fetch", "pack", "search",
-            "stop", "train", "watch", "write-docs"
+            "shorten", "stop", "train", "watch", "write-docs"
         )
     ]
     assert "docs/pages/methods/reward.md" in pages
