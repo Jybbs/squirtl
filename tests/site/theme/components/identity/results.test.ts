@@ -14,7 +14,7 @@ const { IdentityResults } = await import(
 const cells = (shades: number[]) => shades.map(shade => `results-cell-${shade}`)
 
 describe('IdentityResults', () => {
-  it('draws the comparison on made-up runs beside a card each for a run, a seed, and a share', async () => {
+  it('draws the comparison on made-up runs below a card each for a run, a seed, and a share', async () => {
     held.runs     = false
     const resize  = browser.stubSize()
     const wrapper = mount(IdentityResults, { attachTo: document.body })

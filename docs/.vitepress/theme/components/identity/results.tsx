@@ -61,7 +61,7 @@ export const IdentityResults = defineComponent({
   name  : 'IdentityResults',
   setup : () => () => (
     <div class="@container">
-      <div class="identity-results grid gap-6">
+      <div class="grid gap-6">
         <ul class={`${LIST} identity-results-cards grid gap-3`}>
           {CARDS.map(card => (
             <li class="identity-results-card m-0 grid content-start items-center gap-x-4 gap-y-1 p-4">
