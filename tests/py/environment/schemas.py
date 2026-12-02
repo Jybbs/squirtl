@@ -13,6 +13,8 @@ Pins the records the environment reads and writes, covering:
   takeover read back as one starting in the bedroom
 - An outcome's flags written in JSON by name and read back, and a line
   holding none read back as empty
+- The pace of bedroom successes, which starts at the first length, weighs
+  each later one, and limits an episode at the multiple of it plus the buffer
 - A snapshot written in JSON and read back, its compressed bytes and its
   tally among it
 """
@@ -24,10 +26,10 @@ from json                import loads
 from pyboy.api.constants import COLS, ROWS
 from pyboy.utils         import CLOCK_RATE, FRAME_CYCLES
 from pydantic            import ValidationError
-from pytest              import mark, param, raises
+from pytest              import approx, mark, param, raises
 from re import escape
 
-from squirtl.environment.schemas import EnvironmentSettings, Outcome, Recording, Snapshot, Takeover
+from squirtl.environment.schemas import EnvironmentSettings, Outcome, Pace, Recording, Snapshot, Takeover
 from squirtl.reward.schemas      import Event, Position, ProgressTally, Term
 
 
@@ -216,6 +218,27 @@ def test_an_outcome_writes_its_flags_by_name_and_reads_a_line_holding_none_as_em
         reached,
         {}
     )
+
+
+def test_the_pace_starts_at_the_first_length_and_limits_at_the_multiple_plus_the_buffer(
+):
+    """
+    Asserts that a pace holds no limit before its first success, then starts
+    its average at that length, gives each later length the smoothing weight
+    of 0.9, and limits at twice the average plus 2,000 steps.
+    """
+    settings = EnvironmentSettings()
+    pace     = Pace()
+
+    assert pace.limit(settings) is None
+
+    pace = pace.took(20, settings)
+
+    assert (pace.average, pace.limit(settings)) == (20, 2040)
+
+    pace = pace.took(30, settings)
+
+    assert (pace.average, pace.limit(settings)) == (approx(29), 2058)
 
 
 def test_the_settings_read_the_screen_and_the_clock_pyboy_declares():

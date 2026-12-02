@@ -2,7 +2,8 @@
 Defines the wrappers `Overworld.specification` names beside Gymnasium's
 own, `ProgressObservation` and `ShrinkObservation`, which shape the
 observation, the first also capturing and restoring the whole environment
-as a `Snapshot`, `FollowDemonstration`, which starts each episode along a
+as a `Snapshot`, `LimitBedroom`, which truncates a training episode from
+Blue's bedroom, `FollowDemonstration`, which starts each episode along a
 demonstration, `RecordOutcome`, which reports what each episode reached, and
 `ReplayRecording`, which plays an unfinished episode back at a reset.
 """
@@ -204,6 +205,68 @@ class FollowDemonstration(Wrapper, RecordConstructorArgs):
 
             if terminated or truncated:
                 info["succeeded"] = succeeded
+
+        return observation, reward, terminated, truncated, info
+
+
+class LimitBedroom(Wrapper, RecordConstructorArgs):
+    """
+    Truncates each episode starting in Blue's bedroom once it takes the
+    steps `bedroom_limit` held when it started, the trainer setting it
+    as the moving average of successful bedroom lengths moves, and leaves
+    `max_episode_steps` alone to limit an episode while it is `None`, as
+    it is for every evaluation, which never sets it. An episode along a
+    demonstration takes no limit here, `FollowDemonstration` limiting it.
+    """
+
+    def __init__(self, env: Env):
+        """
+        Wraps `env`, which `ProgressObservation` wraps, holding no limit.
+        """
+        RecordConstructorArgs.__init__(self)
+        Wrapper.__init__(self, env)
+
+        self.bedroom_limit : int | None = None
+        self.limit         : int | None = None
+        self.steps = 0
+
+    def reset(
+        self,
+        *,
+        options : dict[str, Any] | None = None,
+        seed    : int | None            = None
+    ) -> tuple[Any, dict[str, Any]]:
+        """
+        Fixes the episode's limit from the first of these that applies,
+        and has the unwrapped environment write it into the episode's
+        `Recording`:
+
+        - The `Recording` that `options` holds under `recording`, whose own
+          `limit` stays, none where it took over from a demonstration
+        - `bedroom_limit`, as the episode starts
+        """
+        match options:
+            case {"recording": Recording() as recording}:
+                self.limit = None if recording.takeover else recording.limit
+            case _:
+                self.limit = self.bedroom_limit
+                options    = (options or {}) | {"limit": self.limit}
+
+        self.steps = 0
+
+        return self.env.reset(options=options, seed=seed)
+
+    def step(self, action: int) -> tuple[Any, float, bool, bool, dict[str, Any]]:
+        """
+        Steps the wrapped environment and truncates the episode once it
+        takes its `limit` steps without terminating.
+        """
+        observation, reward, terminated, truncated, info = self.env.step(action)
+
+        self.steps += 1
+        truncated  |= (
+            not terminated and self.limit is not None and self.steps >= self.limit
+        )
 
         return observation, reward, terminated, truncated, info
 
