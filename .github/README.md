@@ -78,7 +78,7 @@ Each step of the development loop runs as a mise task, which `mise tasks` lists 
 | `mise serve` | *Serves the docs site under `docs/` and reloads a page as it is edited* |
 | `mise write` | *Writes each file the package declares into `docs/`, the identity's JSON and the theme's sheet among them, and each cited source's footnote definition from `src/squirtl/docs/references.bib` into every Markdown file git tracks, all of which `mise vet` holds to what it writes* |
 | `mise draw` | *Redraws the logo, the favicon, the navigation bar's mark, and the README's cards from the drawings that set them in the identity, then the README's preview of the front page's walks* |
-| `mise lockfile` | *Verifies `uv.lock`, each task script's lockfile, `.mise/mise.lock`, and `bun.lock` against their manifests, and that every pinned tool installs from `.mise/mise.lock`* |
+| `mise lockfile` | *Verifies `uv.lock`, each task script's lockfile, `.mise/mise.lock`, and `bun.lock` against their manifests, that every pinned tool installs from `.mise/mise.lock`, and that no advisory names a pinned tool beyond one `AUDIT_IGNORE` lists while `mise audit` names no fix for it and still finds it in the newest release of the pin's line* |
 | `mise relock` | *Re-resolves every lockfile after a change to `pyproject.toml`, `.mise/config.toml`, `package.json`, or a task script's inline metadata* |
 | `mise run gha:lint` | *Audits the workflows and the composite action under `.github/` through zizmor* |
 | `mise vet` | *Fails on each pin, label, workflow, heading of the pull request template, and layout rule a file departs from, printing each finding as an annotation on the file and line it concerns* |
