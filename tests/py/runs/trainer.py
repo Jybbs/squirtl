@@ -28,6 +28,8 @@ Pins the training loop of one run on the CPU, covering:
   truncated episode's final observation, the stop, the checkpoint, and the
   evaluation landing as a rollout's update ends, and a resume ending as a
   run that never stopped wherever it stopped
+- PQN's and PPO's pace, taking in the length of each bedroom episode that
+  reaches the goal and limiting the bedroom episodes after the first
 - PQN's and PPO's run along a demonstration, each episode starting from the
   window its segment gives and recording its takeover, the curriculum
   taking in each episode at its length, its segment, and its success, the
@@ -63,7 +65,7 @@ from squirtl.agent.checkpoint      import ReplayCheckpoint
 from squirtl.agent.schemas         import AgentSettings, Algorithm, Measures, PolicyUpdate, Update
 from squirtl.emulator.schemas      import Cartridge
 from squirtl.environment.overworld import Overworld
-from squirtl.environment.schemas   import EnvironmentSettings, Recording
+from squirtl.environment.schemas   import EnvironmentSettings, Pace, Recording
 from squirtl.evaluation.schemas    import Evaluation, EvaluationSettings
 from squirtl.reward.schemas        import Event, Position, RewardSettings, Term
 from squirtl.runs.curriculum       import Curriculum
@@ -191,25 +193,6 @@ def halfway(
     )
 
 
-def replace_updates(
-    measures    : Callable[[int], Measures],
-    monkeypatch : MonkeyPatch,
-    trainer     : Trainer
-):
-    """
-    Makes each update of `trainer`'s agent report `measures` of its number,
-    counting from 1, once the update has run.
-    """
-    numbers = count(1)
-    update  = trainer.agent.update
-
-    monkeypatch.setattr(
-        trainer.agent,
-        "update",
-        lambda observations: (update(observations), measures(next(numbers)))[1]
-    )
-
-
 @mark.parametrize(
     ("interval", "written"),
     [
@@ -236,6 +219,25 @@ def test_a_checkpoint_lands_at_the_first_episode_end_reaching_each_interval_and_
 
     assert steps == written
     assert steps[-1] == ReplayCheckpoint.from_path(built.run.checkpoint).step
+
+
+def replace_updates(
+    measures    : Callable[[int], Measures],
+    monkeypatch : MonkeyPatch,
+    trainer     : Trainer
+):
+    """
+    Makes each update of `trainer`'s agent report `measures` of its number,
+    counting from 1, once the update has run.
+    """
+    numbers = count(1)
+    update  = trainer.agent.update
+
+    monkeypatch.setattr(
+        trainer.agent,
+        "update",
+        lambda observations: (update(observations), measures(next(numbers)))[1]
+    )
 
 
 def rewarding(trainer: Trainer) -> Trainer:
@@ -292,6 +294,23 @@ def test_a_checkpoint_and_an_evaluation_land_where_an_update_reaches_each_interv
     assert evaluators[0].arguments[0] is Algorithm.PQN
 
 
+@mark.parametrize(
+    "number",
+    [param(SIGINT, id="an-interrupt"), param(SIGTERM, id="a-termination-signal")]
+)
+def test_a_signal_ends_the_run_at_the_end_of_its_episode(
+    number  : int,
+    trainer : Callable[..., Trainer]
+):
+    """
+    Asserts that an interrupt or a termination signal on step 3 ends the run
+    at the end of its first episode, on step 6, with a checkpoint there.
+    """
+    run = finish(trainer(), lambda step, _: step == 3 and raise_signal(number))
+
+    assert ReplayCheckpoint.from_path(run.checkpoint).step == 6
+
+
 def test_a_demonstration_ending_at_another_goal_is_refused_before_any_directory(
     demonstrated : Path,
     rolling      : Callable[..., Trainer],
@@ -314,23 +333,6 @@ def test_a_demonstration_ending_at_another_goal_is_refused_before_any_directory(
         )
 
     assert [path.name for path in demonstrated.parent.iterdir()] == [demonstrated.name]
-
-
-@mark.parametrize(
-    "number",
-    [param(SIGINT, id="an-interrupt"), param(SIGTERM, id="a-termination-signal")]
-)
-def test_a_signal_ends_the_run_at_the_end_of_its_episode(
-    number  : int,
-    trainer : Callable[..., Trainer]
-):
-    """
-    Asserts that an interrupt or a termination signal on step 3 ends the run
-    at the end of its first episode, on step 6, with a checkpoint there.
-    """
-    run = finish(trainer(), lambda step, _: step == 3 and raise_signal(number))
-
-    assert ReplayCheckpoint.from_path(run.checkpoint).step == 6
 
 
 @mark.slow
@@ -383,24 +385,6 @@ def test_a_resume_drops_the_lines_past_the_checkpoint_it_continues_from(
     )
 
 
-def test_a_resume_past_an_evaluation_that_never_landed_evaluates_before_playing_on(
-    evaluators  : list[EvaluatorStandIn],
-    monkeypatch : MonkeyPatch,
-    trainer     : Callable[..., Trainer]
-):
-    """
-    Asserts that resuming a run stopped on step 12 whose evaluation there
-    never landed evaluates the agent at step 12 before it plays on, then at
-    step 20, the steps a run that never stopped evaluates at.
-    """
-    built = trainer(evaluation_steps=10)
-    monkeypatch.setattr(built, "evaluate", lambda: None)
-    finish(built, stop_at_eight)
-    finish(trainer(evaluation_steps=10, resumes=built.run))
-
-    assert [stand_in.asked for stand_in in evaluators] == [[12, None], [20]]
-
-
 @mark.parametrize(
     "steps",
     [param(20, id="two-steps-cut-off"), param(18, id="ending-as-the-third-ends")]
@@ -419,6 +403,24 @@ def test_each_finished_episode_writes_a_line_and_the_cut_one_none(
         (episode.length, episode.terminated, len(episode.recording.presses))
         for episode in finish(trainer(steps=steps)).recorded
     ] == [(6, False, 6)] * 3
+
+
+def test_a_resume_past_an_evaluation_that_never_landed_evaluates_before_playing_on(
+    evaluators  : list[EvaluatorStandIn],
+    monkeypatch : MonkeyPatch,
+    trainer     : Callable[..., Trainer]
+):
+    """
+    Asserts that resuming a run stopped on step 12 whose evaluation there
+    never landed evaluates the agent at step 12 before it plays on, then at
+    step 20, the steps a run that never stopped evaluates at.
+    """
+    built = trainer(evaluation_steps=10)
+    monkeypatch.setattr(built, "evaluate", lambda: None)
+    finish(built, stop_at_eight)
+    finish(trainer(evaluation_steps=10, resumes=built.run))
+
+    assert [stand_in.asked for stand_in in evaluators] == [[12, None], [20]]
 
 
 @mark.slow
@@ -472,28 +474,6 @@ def test_a_resume_whose_demonstration_ends_elsewhere_is_refused_before_any_direc
     assert sorted(stopped.directory.parent.iterdir()) == runs
 
 
-@mark.slow
-def test_a_resumed_run_writes_its_checkpoints_where_a_run_that_never_stopped_does(
-    monkeypatch : MonkeyPatch,
-    trainer     : Callable[..., Trainer]
-):
-    """
-    Asserts that a run stopped on step 12 writes a checkpoint there and its
-    resumption one at step 20, the steps the same run taken through in one
-    go writes them at, the resumed run counting its next interval on from
-    step 12.
-    """
-    unbroken, stopped = trainer(), trainer()
-    steps = [checkpoints(monkeypatch, built) for built in (unbroken, stopped)]
-    finish(unbroken)
-    finish(stopped, stop_at_eight)
-    resumed = trainer(resumes=stopped.run)
-    steps.append(checkpoints(monkeypatch, resumed))
-    finish(resumed)
-
-    assert steps == [[12, 20], [12], [20]]
-
-
 @mark.parametrize(
     ("algorithm", "steps"),
     [param(Algorithm.PPO, 3, id="ppo"), param(Algorithm.PQN, 5, id="pqn")]
@@ -519,6 +499,28 @@ def test_a_rollout_takes_the_steps_of_the_settings_of_its_own_agent(
         assert run.tally.counts.tolist() == [1, 1]
 
 
+@mark.slow
+def test_a_resumed_run_writes_its_checkpoints_where_a_run_that_never_stopped_does(
+    monkeypatch : MonkeyPatch,
+    trainer     : Callable[..., Trainer]
+):
+    """
+    Asserts that a run stopped on step 12 writes a checkpoint there and its
+    resumption one at step 20, the steps the same run taken through in one
+    go writes them at, the resumed run counting its next interval on from
+    step 12.
+    """
+    unbroken, stopped = trainer(), trainer()
+    steps = [checkpoints(monkeypatch, built) for built in (unbroken, stopped)]
+    finish(unbroken)
+    finish(stopped, stop_at_eight)
+    resumed = trainer(resumes=stopped.run)
+    steps.append(checkpoints(monkeypatch, resumed))
+    finish(resumed)
+
+    assert steps == [[12, 20], [12], [20]]
+
+
 @starts_processes
 def test_a_rollout_run_ending_unraised_lets_each_worker_close_its_environment(
     forked: Callable[..., Trainer]
@@ -532,18 +534,6 @@ def test_a_rollout_run_ending_unraised_lets_each_worker_close_its_environment(
         list(trainer)
 
     assert {process.exitcode for process in trainer.env.unwrapped.processes} == {0}
-
-
-def test_a_rollout_run_goes_on_to_the_end_of_the_rollout_reaching_its_steps(
-    rolling: Callable[..., Trainer]
-):
-    """
-    Asserts that a run of 9 steps across rollouts of 8 samples plays its
-    second rollout whole, its last checkpoint landing at step 16.
-    """
-    run = finish(rolling(Algorithm.PQN, steps=9))
-
-    assert VectorCheckpoint.from_path(run.checkpoint).step == 16
 
 
 @mark.parametrize(
@@ -600,6 +590,18 @@ def test_an_evaluation_logs_how_often_each_policy_reached_the_goal(
     } <= set(logged)
 
 
+def test_a_rollout_run_goes_on_to_the_end_of_the_rollout_reaching_its_steps(
+    rolling: Callable[..., Trainer]
+):
+    """
+    Asserts that a run of 9 steps across rollouts of 8 samples plays its
+    second rollout whole, its last checkpoint landing at step 16.
+    """
+    run = finish(rolling(Algorithm.PQN, steps=9))
+
+    assert VectorCheckpoint.from_path(run.checkpoint).step == 16
+
+
 @starts_processes
 def test_a_rollout_run_makes_the_environments_its_settings_name(
     forked: Callable[..., Trainer]
@@ -640,24 +642,6 @@ def test_a_rollout_run_of_one_environment_writes_a_line_for_each_episode(
 
     assert VectorCheckpoint.from_path(run.checkpoint).step == 8
     assert len(list(run.recorded)) == 2
-
-
-def test_a_rollout_run_resuming_a_checkpoint_of_another_agent_is_refused(
-    rolling: Callable[..., Trainer]
-):
-    """
-    Asserts that a checkpoint of PQN refuses to restore into a run of PPO,
-    naming the mismatch before the run makes any directory.
-    """
-    stopped = finish(rolling(Algorithm.PQN, steps=8))
-
-    with raises(ValueError, match="checkpoint"):
-        rolling(
-            Algorithm.PPO,
-            resumes = stopped.model_copy(
-                update = {"settings": stopped.settings.model_copy(update={"steps": 32})}
-            )
-        )
 
 
 @starts_processes
@@ -715,39 +699,22 @@ def test_the_settings_start_the_training_loop_of_the_agent_they_name(
     ) is kind
 
 
-def test_a_run_remembers_the_value_of_a_final_observation_at_the_step_truncating_it(
-    monkeypatch : MonkeyPatch,
-    rolling     : Callable[..., Trainer]
+def test_a_rollout_run_resuming_a_checkpoint_of_another_agent_is_refused(
+    rolling: Callable[..., Trainer]
 ):
     """
-    Asserts that a run passes the agent 0 and no ending on every step but
-    the sixth, which truncates both environments' episodes, terminates
-    neither, and carries the value of each one's final observation.
+    Asserts that a checkpoint of PQN refuses to restore into a run of PPO,
+    naming the mismatch before the run makes any directory.
     """
-    trainer  = rolling(Algorithm.PQN, steps=16)
-    remember = trainer.agent.remember
-    seen     = []
-    monkeypatch.setattr(
-        trainer.agent,
-        "remember",
-        lambda bootstraps, rewards, terminated, truncated: seen.append(
-            (bootstraps.tolist(), terminated.tolist(), truncated.tolist())
-        ) or remember(bootstraps, rewards, terminated, truncated)
-    )
-    monkeypatch.setattr(
-        trainer.agent,
-        "value",
-        lambda observations: full(len(observations["frames"]), 7.0)
-    )
-    finish(trainer)
+    stopped = finish(rolling(Algorithm.PQN, steps=8))
 
-    idle = [0.0, 0.0], [False, False], [False, False]
-
-    assert seen == [idle] * 5 + [(
-        [7.0, 7.0],
-        [False, False],
-        [True, True]
-    )] + [idle] * 2
+    with raises(ValueError, match="checkpoint"):
+        rolling(
+            Algorithm.PPO,
+            resumes = stopped.model_copy(
+                update = {"settings": stopped.settings.model_copy(update={"steps": 32})}
+            )
+        )
 
 
 @mark.slow
@@ -809,40 +776,39 @@ def test_an_episodes_line_averages_the_updates_taken_while_it_played(
     assert [line.update and line.update.loss for line in lines[::2]] == means
 
 
-@mark.slow
-def test_a_run_stopped_halfway_and_resumed_ends_as_a_run_that_never_stopped(
-    trainer: Callable[..., Trainer]
+def test_a_run_remembers_the_value_of_a_final_observation_at_the_step_truncating_it(
+    monkeypatch : MonkeyPatch,
+    rolling     : Callable[..., Trainer]
 ):
     """
-    Asserts that a run stopped at the end of its episode on step 12 and
-    resumed to step 20 ends with the networks, Adam's state, replay memory,
-    and generators of the same run taken through in one go, and records the
-    same episodes, every `timer_div` and press included, apart from the wall
-    time each took.
+    Asserts that a run passes the agent 0 and no ending on every step but
+    the sixth, which truncates both environments' episodes, terminates
+    neither, and carries the value of each one's final observation.
     """
-    unbroken = finish(trainer())
-    resumed  = trainer(resumes=finish(trainer(), stop_at_eight))
-    finish(resumed)
+    trainer  = rolling(Algorithm.PQN, steps=16)
+    remember = trainer.agent.remember
+    seen     = []
+    monkeypatch.setattr(
+        trainer.agent,
+        "remember",
+        lambda bootstraps, rewards, terminated, truncated: seen.append(
+            (bootstraps.tolist(), terminated.tolist(), truncated.tolist())
+        ) or remember(bootstraps, rewards, terminated, truncated)
+    )
+    monkeypatch.setattr(
+        trainer.agent,
+        "value",
+        lambda observations: full(len(observations["frames"]), 7.0)
+    )
+    finish(trainer)
 
-    first, second = (
-        ReplayCheckpoint.from_path(run.checkpoint) for run in (unbroken, resumed.run)
-    )
+    idle = [0.0, 0.0], [False, False], [False, False]
 
-    assert_close(
-        [first.online, first.target, first.optimizer, first.replay],
-        [second.online, second.target, second.optimizer, second.replay],
-        atol = 0,
-        rtol = 0
-    )
-    assert (first.exploration, first.sampling, first.step) == (
-        second.exploration, second.sampling, second.step
-    )
-    unbroken_lines, resumed_lines = (
-        [episode.model_dump(exclude={"seconds"}) for episode in run.recorded]
-        for run in (unbroken, resumed.run)
-    )
-
-    assert unbroken_lines == resumed_lines
+    assert seen == [idle] * 5 + [(
+        [7.0, 7.0],
+        [False, False],
+        [True, True]
+    )] + [idle] * 2
 
 
 @mark.parametrize(
@@ -889,18 +855,40 @@ def test_a_step_values_the_final_observation_of_each_episode_it_truncated(
     ).tolist() == values
 
 
-def test_a_second_interrupt_ends_the_run_at_once(trainer: Callable[..., Trainer]):
+@mark.slow
+def test_a_run_stopped_halfway_and_resumed_ends_as_a_run_that_never_stopped(
+    trainer: Callable[..., Trainer]
+):
     """
-    Asserts that a second interrupt raises `KeyboardInterrupt` on the step
-    it lands on, ending the run before its first episode ends and writing
-    no checkpoint.
+    Asserts that a run stopped at the end of its episode on step 12 and
+    resumed to step 20 ends with the networks, Adam's state, replay memory,
+    and generators of the same run taken through in one go, and records the
+    same episodes, every `timer_div` and press included, apart from the wall
+    time each took.
     """
-    built = trainer()
+    unbroken = finish(trainer())
+    resumed  = trainer(resumes=finish(trainer(), stop_at_eight))
+    finish(resumed)
 
-    with raises(KeyboardInterrupt):
-        finish(built, lambda *_: raise_signal(SIGINT))
+    first, second = (
+        ReplayCheckpoint.from_path(run.checkpoint) for run in (unbroken, resumed.run)
+    )
 
-    assert (built.agent.step, built.run.checkpoint.exists()) == (2, False)
+    assert_close(
+        [first.online, first.target, first.optimizer, first.replay],
+        [second.online, second.target, second.optimizer, second.replay],
+        atol = 0,
+        rtol = 0
+    )
+    assert (first.exploration, first.sampling, first.step) == (
+        second.exploration, second.sampling, second.step
+    )
+    unbroken_lines, resumed_lines = (
+        [episode.model_dump(exclude={"seconds"}) for episode in run.recorded]
+        for run in (unbroken, resumed.run)
+    )
+
+    assert unbroken_lines == resumed_lines
 
 
 @mark.parametrize(
@@ -944,22 +932,18 @@ def test_a_stop_within_a_rollout_ends_the_run_once_its_update_ends(
     assert message in [line[: len(message)] for line in logged]
 
 
-def test_a_stop_file_ends_the_run_at_the_end_of_its_episode(
-    logged  : list[str],
-    trainer : Callable[..., Trainer]
-):
+def test_a_second_interrupt_ends_the_run_at_once(trainer: Callable[..., Trainer]):
     """
-    Asserts that a `stop` file written on step 8 ends the run at the end of
-    its episode on step 12, with that episode's line and a checkpoint there,
-    and logs the file it found.
+    Asserts that a second interrupt raises `KeyboardInterrupt` on the step
+    it lands on, ending the run before its first episode ends and writing
+    no checkpoint.
     """
-    run = finish(trainer(), stop_at_eight)
+    built = trainer()
 
-    assert (
-        len(list(run.recorded)),
-        ReplayCheckpoint.from_path(run.checkpoint).step
-    ) == (2, 12)
-    assert f"Stopping at step 12 after 2 episodes on finding {run.stop}" in logged
+    with raises(KeyboardInterrupt):
+        finish(built, lambda *_: raise_signal(SIGINT))
+
+    assert (built.agent.step, built.run.checkpoint.exists()) == (2, False)
 
 
 @each_agent
@@ -1068,6 +1052,24 @@ def test_a_rollout_run_stopped_before_its_first_step_resumes_as_one_never_stoppe
     )
 
 
+def test_a_stop_file_ends_the_run_at_the_end_of_its_episode(
+    logged  : list[str],
+    trainer : Callable[..., Trainer]
+):
+    """
+    Asserts that a `stop` file written on step 8 ends the run at the end of
+    its episode on step 12, with that episode's line and a checkpoint there,
+    and logs the file it found.
+    """
+    run = finish(trainer(), stop_at_eight)
+
+    assert (
+        len(list(run.recorded)),
+        ReplayCheckpoint.from_path(run.checkpoint).step
+    ) == (2, 12)
+    assert f"Stopping at step 12 after 2 episodes on finding {run.stop}" in logged
+
+
 def test_an_episode_reaching_the_goal_writes_a_terminated_line(
     trainer: Callable[..., Trainer]
 ):
@@ -1094,20 +1096,6 @@ def test_an_episode_reaching_the_goal_writes_a_terminated_line(
     assert recorded[0].shares[Term.GOAL] == RewardSettings().goal
 
 
-def test_an_episodes_line_averages_the_updates_its_steps_took(
-    trainer: Callable[..., Trainer]
-):
-    """
-    Asserts that the first episode's line holds no loss or value, since its
-    six steps fall short of the warm-up of eight, whereas each line after it
-    holds both, the second from its updates at steps 8 and 12 and the third
-    from its update at step 16.
-    """
-    assert [
-        episode.update is None for episode in finish(trainer()).recorded
-    ] == [True, False, False]
-
-
 @mark.parametrize(
     ("last", "steps"),
     [param(8, 1, id="within-the-first-rollout"), param(16, 10, id="within-the-second")]
@@ -1124,6 +1112,20 @@ def test_a_run_whose_steps_fall_within_a_rollout_plays_that_rollout_out(
     run = finish(rolling(Algorithm.PQN, steps=steps))
 
     assert VectorCheckpoint.from_path(run.checkpoint).step == last
+
+
+def test_an_episodes_line_averages_the_updates_its_steps_took(
+    trainer: Callable[..., Trainer]
+):
+    """
+    Asserts that the first episode's line holds no loss or value, since its
+    six steps fall short of the warm-up of eight, whereas each line after it
+    holds both, the second from its updates at steps 8 and 12 and the third
+    from its update at step 16.
+    """
+    assert [
+        episode.update is None for episode in finish(trainer()).recorded
+    ] == [True, False, False]
 
 
 def test_an_episodes_line_records_its_return_positions_epsilon_and_update_means(
@@ -1299,38 +1301,6 @@ def test_each_environment_starts_from_a_reset_of_its_own(
 
 
 @mark.slow
-def test_ppos_episode_logs_no_epsilon_beside_its_measures(
-    logged      : list[str],
-    monkeypatch : MonkeyPatch,
-    rolling     : Callable[..., Trainer]
-):
-    """
-    Asserts that an episode of PPO logs that it holds no epsilon, beside
-    each measure under its own name, reading no update where none ran.
-    """
-    trainer = rolling(Algorithm.PPO, steps=16)
-    replace_updates(
-        measures = lambda number: PolicyUpdate(
-            clipped     = 0.25,
-            entropy     = 1.5,
-            kl          = 0.01,
-            policy_loss = -0.5,
-            value_loss  = 3.0
-        ),
-        monkeypatch = monkeypatch,
-        trainer     = trainer
-    )
-    finish(trainer)
-
-    measures = (
-        "epsilon none, clipped 0.25, entropy 1.5, kl 0.01, policy_loss -0.5, "
-        "value_loss 3"
-    )
-
-    assert measures in [message[-len(measures):] for message in logged]
-
-
-@mark.slow
 @each_agent
 def test_a_rollout_run_along_a_demonstration_starts_each_episode_from_a_window(
     algorithm    : Algorithm,
@@ -1416,6 +1386,107 @@ def test_a_rollout_run_follows_a_demonstration_past_max_episode_steps(
         "Segment 2 ends at step 12, past the 10 steps an episode takes before "
         "max_episode_steps truncates it"
     ]
+
+
+@mark.slow
+def test_ppos_episode_logs_no_epsilon_beside_its_measures(
+    logged      : list[str],
+    monkeypatch : MonkeyPatch,
+    rolling     : Callable[..., Trainer]
+):
+    """
+    Asserts that an episode of PPO logs that it holds no epsilon, beside
+    each measure under its own name, reading no update where none ran.
+    """
+    trainer = rolling(Algorithm.PPO, steps=16)
+    replace_updates(
+        measures = lambda number: PolicyUpdate(
+            clipped     = 0.25,
+            entropy     = 1.5,
+            kl          = 0.01,
+            policy_loss = -0.5,
+            value_loss  = 3.0
+        ),
+        monkeypatch = monkeypatch,
+        trainer     = trainer
+    )
+    finish(trainer)
+
+    measures = (
+        "epsilon none, clipped 0.25, entropy 1.5, kl 0.01, policy_loss -0.5, "
+        "value_loss 3"
+    )
+
+    assert measures in [message[-len(measures):] for message in logged]
+
+
+@each_agent
+def test_a_rollout_run_has_its_pace_take_in_each_bedroom_episode_reaching_the_goal(
+    algorithm : Algorithm,
+    rolling   : Callable[..., Trainer],
+    timed     : Cartridge
+):
+    """
+    Asserts that a 96-step run from Blue's bedroom checkpoints the pace
+    reached by taking in the length of each episode it records that
+    terminated, in order, and none of those its limit truncated, and that
+    its last episode carries a limit.
+    """
+    environment = EnvironmentSettings(
+        bedroom_buffer     = 1,
+        bedroom_multiplier = 0.5,
+        frames_per_step    = 64,
+        max_episode_steps  = 32
+    )
+    run = finish(
+        trainer = rolling(algorithm, cartridge=timed, environment=environment, steps=96)
+    )
+    pace = Pace()
+
+    for line in run.recorded:
+        if line.terminated:
+            pace = pace.took(line.length, environment)
+
+    assert any(not line.terminated for line in run.recorded)
+    assert pace.average is not None
+    assert VectorCheckpoint.from_path(run.checkpoint).pace == pace
+    assert [line.recording.limit for line in run.recorded][-1] is not None
+
+
+@each_agent
+def test_a_rollout_run_resumes_with_the_pace_it_stopped_with(
+    algorithm : Algorithm,
+    rolling   : Callable[..., Trainer],
+    timed     : Cartridge
+):
+    """
+    Asserts that a run stopped after its first bedroom episode reached the
+    goal checkpoints a pace, and that the run resumed from it ends as one
+    never stopped, the episodes it truncates at the limit that pace sets
+    among them.
+    """
+    start = partial(
+        rolling,
+        algorithm,
+        cartridge   = timed,
+        environment = EnvironmentSettings(
+            bedroom_buffer     = 1,
+            bedroom_multiplier = 0.5,
+            frames_per_step    = 64,
+            max_episode_steps  = 32
+        ),
+        steps = 96
+    )
+    stopped = finish(
+        trainer = start(),
+        stop    = lambda step, trainer: step >= 48 and trainer.run.stop.touch()
+    )
+
+    assert VectorCheckpoint.from_path(stopped.checkpoint).pace.average is not None
+    assert_ended_alike(
+        resumed  = finish(start(resumes=stopped)),
+        unbroken = finish(start())
+    )
 
 
 @mark.slow
