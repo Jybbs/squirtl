@@ -17,7 +17,7 @@ from typing   import Self
 from squirtl.agent.checkpoint    import Checkpoint, RolloutCheckpoint
 from squirtl.agent.schemas       import Measures
 from squirtl.emulator.schemas    import Record
-from squirtl.environment.schemas import Recording
+from squirtl.environment.schemas import Pace, Recording
 from squirtl.evaluation.schemas  import Evaluation
 from squirtl.runs.curriculum     import Syllabus
 from squirtl.runs.schemas        import Run
@@ -254,6 +254,12 @@ class VectorCheckpoint(RolloutCheckpoint):
     Each environment, in the order the run steps them.
     """
 
+    pace: Pace = Pace()
+    """
+    The moving average of the lengths of the bedroom episodes that reached
+    the goal, which limits each later bedroom episode.
+    """
+
     syllabus: Syllabus | None = None
     """
     The curriculum moving each start along the demonstration, or `None`
@@ -263,10 +269,10 @@ class VectorCheckpoint(RolloutCheckpoint):
     @property
     def contents(self) -> dict[str, object]:
         """
-        Gathers every field as `Checkpoint.contents` does, the moments, each
-        slot, and the syllabus as plain values, which `torch.load` reads
-        under `weights_only=True`.
+        Gathers every field as `Checkpoint.contents` does, the moments,
+        the pace, each slot, and the syllabus as plain values, which
+        `torch.load` reads under `weights_only=True`.
         """
         return super().contents | self.model_dump(
-            include = {"moments", "slots", "syllabus"}
+            include = {"moments", "pace", "slots", "syllabus"}
         )
