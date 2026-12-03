@@ -105,7 +105,7 @@ class Estimate(Record):
         )
 
     @classmethod
-    def reaching(cls, shares: ndarray, episodes: int, *, generator: Generator) -> Self:
+    def reaching(cls, shares: ndarray, *, episodes: int, generator: Generator) -> Self:
         """
         Estimates the interquartile mean of `shares`, one per run, of the
         `episodes` the runs played in all. Where every run reached the goal
@@ -115,15 +115,17 @@ class Estimate(Record):
         """
         estimate = cls.interquartile(shares, generator=generator)
 
-        if estimate.runs[0] < 2 or shares.min() != shares.max() or shares[0] not in (0, 1):
+        if (
+            estimate.runs[0]      < 2
+            or shares.min()      != shares.max()
+            or shares[0]     not in (0, 1)
+        ):
             return estimate
 
-        return estimate.model_copy(update={
-            "interval": tuple(
-                binomtest(int(shares[0]) * episodes, episodes)
-                    .proportion_ci(method="exact")
-            )
-        })
+        exact = binomtest(int(shares[0]) * episodes, episodes).proportion_ci(
+            method = "exact"
+        )
+        return estimate.model_copy(update={"interval": tuple(exact)})
 
     @classmethod
     def resampled(
@@ -152,9 +154,9 @@ class Estimate(Record):
     @staticmethod
     def seeds(first: ndarray, second: ndarray) -> int | None:
         """
-        Counts the runs of each agent, at least two, that would carry the
-        95% interval of the probability that a run scoring `first` beats a
-        run scoring `second` clear of even odds, were the measured
+        Counts the runs of each agent, at least two, that would carry
+        the 95% interval of the probability that a run scoring `first`
+        beats a run scoring `second` clear of even odds, were the measured
         probability the true one, or `None` where it is even odds or either
         agent holds fewer than two runs, which spread no variance. The
         interval is the normal one around the Mann-Whitney statistic, whose

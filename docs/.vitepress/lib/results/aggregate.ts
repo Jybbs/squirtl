@@ -3,6 +3,11 @@ import { AGENTS, COMMITTED, groupsOf, interquartile } from './results.ts'
 import type { Estimate, Group, Results }              from './results.ts'
 
 /**
+ * The probability each tail of a 95% interval holds.
+ */
+const TAIL = 0.025
+
+/**
  * The aggregate one group's runs report at their last evaluation, its share of
  * episodes reaching the goal across runs beside random presses' under the
  * same seeds.
@@ -95,13 +100,14 @@ export const estimateOf = (shares: readonly number[], episodes: number): Estimat
  * Reads the exact 95% binomial interval Clopper and Pearson define over
  * `episodes` pooled, where `shares` all hold 1 or all hold 0, and `null`
  * otherwise. Every episode reaching the goal bounds the share below at the
- * `episodes`th root of 0.025, and none reaching it bounds it above at one
+ * `episodes`th root of the tail probability, and none reaching it bounds it above at one
  * minus that root.
  */
 export function exactOf(shares: readonly number[], episodes: number): readonly [number, number] | null {
   const [first] = shares
-  if (first === undefined || (first !== 0 && first !== 1) || shares.some(share => share !== first)) return null
-  const edge = 0.025 ** (1 / episodes)
+  if (first === undefined || (first !== 0 && first !== 1)) return null
+  if (shares.some(share => share !== first)) return null
+  const edge = TAIL ** (1 / episodes)
   return first ? [edge, 1] : [0, 1 - edge]
 }
 
@@ -117,7 +123,7 @@ export const gapOf = (a: readonly [number, number], b: readonly [number, number]
  * interval, from the 2.5th percentile to the 97.5th.
  */
 export const middleOf = (means: readonly number[]): readonly [number, number] =>
-  [quantileOf(means, 0.025), quantileOf(means, 0.975)]
+  [quantileOf(means, TAIL), quantileOf(means, 1 - TAIL)]
 
 /**
  * Reads the runs of the group `aggregate` draws in the order of their seeds,

@@ -113,8 +113,9 @@ describe('figuresOf', () => {
 })
 
 describe('the seeds each curriculum verdict states', () => {
-  it('names on the comparison page the seeds per start the committed runs write for each curriculum lane', () => {
-    const page  = fs.readFileSync(new URL('../../../../docs/pages/results/comparison.md', import.meta.url), 'utf8')
+  it('names on the comparison page the seeds per start the committed runs write for each curriculum', () => {
+    const url   = new URL('../../../../docs/pages/results/comparison.md', import.meta.url)
+    const page  = fs.readFileSync(url, 'utf8')
     const lanes = results.COMMITTED.comparisons.filter(comparison => comparison.bedroom)
     expect(lanes.length).toBeGreaterThan(0)
     for (const { seeds } of lanes) expect(page).toContain(`${seeds} seeds per start`)

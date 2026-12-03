@@ -90,7 +90,7 @@ describe('the bootstrap', () => {
 
   it('draws random presses’ interval over every committed seed within two points of SciPy’s', () => {
     const shares = aggregate.pairedOf(committed[0]!).map(run => run.random)
-    const drawn  = aggregate.estimateOf(shares).interval!
+    const drawn  = aggregate.estimateOf(shares, 150).interval!
     expect(aggregate.gapOf(drawn, aggregate.spanOf(committed[0]!.random))).toBeLessThanOrEqual(2)
   })
 })

@@ -92,7 +92,7 @@ class Score(Record):
         Reads the score of `evaluation`.
         """
         return cls(
-            argmax   = None if (greedy := evaluation.greedy) is None else greedy.reached,
+            argmax = None if (greedy := evaluation.greedy) is None else greedy.reached,
             episodes = len(evaluation.outcomes),
             reached  = evaluation.reached,
             reward   = evaluation.reward,
@@ -271,7 +271,7 @@ class Comparison(Record):
             agent    = runs[0].agent,
             baseline = Estimate.reaching(
                 array([run.baseline.reached for run in runs]),
-                sum(run.baseline.episodes for run in runs),
+                episodes  = sum(run.baseline.episodes for run in runs),
                 generator = generator
             ),
             bedroom = Estimate.improvement(
@@ -285,9 +285,9 @@ class Comparison(Record):
                 generator = generator
             ),
             curriculum = runs[0].curriculum,
-            reached = Estimate.reaching(
+            reached    = Estimate.reaching(
                 array([run.last.reached for run in runs]),
-                sum(run.last.episodes for run in runs),
+                episodes  = sum(run.last.episodes for run in runs),
                 generator = generator
             ),
             seeds = Estimate.seeds(rewards, array([run.last.reward for run in bedroom]))
@@ -393,7 +393,7 @@ class Results(Record):
             ),
             random = Estimate.reaching(
                 array([score.reached for score in baselines.values()]),
-                sum(score.episodes for score in baselines.values()),
+                episodes  = sum(score.episodes for score in baselines.values()),
                 generator = default_rng(list(baselines))
             ) if runs else None,
             runs = runs

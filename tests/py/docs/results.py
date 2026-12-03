@@ -375,24 +375,6 @@ def test_results_compare_each_agent_and_curriculum_across_its_runs(
     assert (results.random.value, results.random.runs) == (approx(0.0), (3,))
 
 
-def test_shares_every_run_holds_alike_take_the_exact_binomial_interval_of_their_episodes(
-    checkout: Callable[[Mapping[str, str]], None]
-):
-    """
-    Pins that runs reaching their goal in every episode, and the baseline
-    reaching it in none, carry the exact binomial interval over the pooled
-    episodes, here three, in place of a zero-width bootstrap interval.
-    """
-    for second in (1, 2, 3):
-        recorded(checkout, [0.75], second)
-
-    comparison, *_ = (results := Results.read()).comparisons
-
-    assert comparison.reached.interval == approx((0.025 ** (1 / 3), 1.0))
-    assert comparison.baseline.interval == approx((0.0, 1 - 0.025 ** (1 / 3)))
-    assert results.random.interval == comparison.baseline.interval
-
-
 def test_runs_ending_at_more_than_one_goal_are_refused(
     checkout: Callable[[Mapping[str, str]], None]
 ):
@@ -412,6 +394,24 @@ def test_runs_ending_at_more_than_one_goal_are_refused(
 
     with raises(ValueError, match="end at EVENT_GOT_POKEDEX, EVENT_GOT_STARTER"):
         Results.read()
+
+
+def test_shares_every_run_holds_alike_take_the_exact_binomial_interval(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that runs reaching their goal in every episode, and the baseline
+    reaching it in none, carry the exact binomial interval over the pooled
+    episodes, here three, in place of a zero-width bootstrap interval.
+    """
+    for second in (1, 2, 3):
+        recorded(checkout, [0.75], second)
+
+    comparison, *_ = (results := Results.read()).comparisons
+
+    assert comparison.reached.interval == approx((0.025 ** (1 / 3), 1.0))
+    assert comparison.baseline.interval == approx((0.0, 1 - 0.025 ** (1 / 3)))
+    assert results.random.interval == comparison.baseline.interval
 
 
 def test_the_curriculum_compares_against_the_same_agents_runs_from_the_bedroom(
