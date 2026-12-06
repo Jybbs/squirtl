@@ -2315,8 +2315,8 @@ def test_site_pushes_report_each_pattern_the_pages_filter_leaves_out(
     Pins that the site's pushes check reports each of the root manifest,
     the root lockfile, `bunfig.toml`, and the files under `tests/` that a
     push can touch without running `🕹️ Pages`, on the line of its push
-    filter, naming the first file left out and counting the rest, whereas `docs/package.json`
-    and another workflow's filter are not held to it.
+    filter, naming the first file left out and counting the rest, whereas
+    `docs/package.json` and another workflow's filter are not held to it.
     """
     findings = scan(
         SitePushes,

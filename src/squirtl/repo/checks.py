@@ -1309,8 +1309,8 @@ class SitePushes(Check):
     """
     Holds the push filter of the workflow publishing the site to the root
     manifest, lockfile, and `bunfig.toml` of the site's packages and to every
-    file under `tests/`, so a change to either suite or to the packages they run on
-    rebuilds the site.
+    file under `tests/`, so a change to either suite or to the packages they
+    run on rebuilds the site.
     """
 
     pages: ClassVar[Path] = Workflow.directory / "pages.yml"
