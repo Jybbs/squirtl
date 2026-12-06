@@ -7,9 +7,10 @@ config adds stays out of the result. `Audit` reads each advisory the audit
 reports as an `Advisory` and passes one `AUDIT_IGNORE` lists, by its id or
 an alias, only while it names no fixed version and the newest release of the
 pin's line, its first two parts, still carries it, since `mise audit` lists
-no fixed version for a fix recorded as a commit. The task prints a line per
-failing advisory to standard error and exits 1 where any advisory fails or
-where `mise` itself fails, as it does without the network or on a pin that
+no fixed version for a fix recorded as a commit, and fails each tool the
+audit reports as unchecked, since no advisory was looked up for it. The task
+prints a line per failure to standard error and exits 1 where any advisory
+or tool fails or where `mise` itself fails, as it does without the network or on a pin that
 resolves to no version.
 """
 
@@ -106,10 +107,12 @@ class Advisory:
 @dataclass(frozen=True)
 class Audit:
     """
-    The advisories `mise audit` reports against the tools it checks.
+    The advisories `mise audit` reports against the tools it checks, and the
+    `tool version` of each tool it reports as unchecked.
     """
 
-    advisories: list[Advisory]
+    advisories : list[Advisory]
+    unchecked  : list[str]
 
     def __contains__(self, key: str) -> bool:
         """
@@ -127,30 +130,33 @@ class Audit:
         config = Path(environ["MISE_PROJECT_ROOT"], ".mise/config.toml")
         tools  = tools or tuple(read_toml(config.read_text(encoding="utf-8"))["tools"])
 
+        audit = loads(mise("audit", "--json", *tools))
+
         return cls(
             [
                 Advisory(
                     **{field.name: finding[field.name] for field in fields(Advisory)}
                 )
-                for finding in loads(mise("audit", "--json", *tools))["vulnerabilities"]
-            ]
+                for finding in audit["vulnerabilities"]
+            ],
+            [f"{tool['tool']} {tool['version']}" for tool in audit["unchecked"]]
         )
 
     def report(self) -> int:
         """
         Prints a line to standard error per advisory that fails the
         task, reading the advisories `AUDIT_IGNORE` lists, separated by
-        whitespace.
+        whitespace, and per unchecked tool.
 
         Returns:
-            The task's exit status, 1 where any advisory fails.
+            The task's exit status, 1 where any advisory or tool fails.
         """
         ignored  = set(environ.get("AUDIT_IGNORE", "").split())
         failures = [
             line
             for advisory in self.advisories
             if (line := advisory.failure(ignored))
-        ]
+        ] + [f"{tool} is unchecked: no advisory was looked up" for tool in self.unchecked]
 
         for line in failures:
             print(line, file=stderr)
