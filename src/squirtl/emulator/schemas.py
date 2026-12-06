@@ -68,6 +68,10 @@ class Symbol(IntEnum):
     - `W_IS_IN_BATTLE`, 1 in a wild battle, 2 in a trainer's, and $FF,
       pret/pokered's `LOST_BATTLE`, once a battle is lost until the
       blackout clears it
+    - `W_JOY_IGNORE`, the buttons the game ignores, nonzero while a scene
+      holds the player's, as Oak's walk to the player in Pallet Town does
+    - `W_OAKS_LAB_CUR_SCRIPT` and `W_PALLET_TOWN_CUR_SCRIPT`, the scene
+      each of the two maps plays
     - `W_PARTY_COUNT`, the Pokémon in the player's party
     - `W_PARTY_MONS`, the first byte of the party's structs, one of
       `PARTYMON_STRUCT_LENGTH` bytes for each Pokémon, its species first and
@@ -80,16 +84,19 @@ class Symbol(IntEnum):
       current map
     """
 
-    W_BATTLE_MON        = 0xD014
-    W_CUR_MAP           = 0xD35E
-    W_EVENT_FLAGS       = 0xD747
-    W_IS_IN_BATTLE      = 0xD057
-    W_PARTY_COUNT       = 0xD163
-    W_PARTY_MONS        = 0xD16B
-    W_PLAYER_MON_NUMBER = 0xCC2F
-    W_TILE_MAP          = 0xC3A0
-    W_X_COORD           = 0xD362
-    W_Y_COORD           = 0xD361
+    W_BATTLE_MON             = 0xD014
+    W_CUR_MAP                = 0xD35E
+    W_EVENT_FLAGS            = 0xD747
+    W_IS_IN_BATTLE           = 0xD057
+    W_JOY_IGNORE             = 0xCD6B
+    W_OAKS_LAB_CUR_SCRIPT    = 0xD5F0
+    W_PALLET_TOWN_CUR_SCRIPT = 0xD5F1
+    W_PARTY_COUNT            = 0xD163
+    W_PARTY_MONS             = 0xD16B
+    W_PLAYER_MON_NUMBER      = 0xCC2F
+    W_TILE_MAP               = 0xC3A0
+    W_X_COORD                = 0xD362
+    W_Y_COORD                = 0xD361
 
     @property
     def label(self) -> str:

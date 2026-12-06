@@ -12,7 +12,10 @@ Pins the records the environment reads and writes, covering:
   takeover and the episode's own, and the line of a recording holding no
   takeover read back as one starting in the bedroom
 - An outcome's flags written in JSON by name and read back, and a line
-  holding none read back as empty
+  holding none read back as empty, and a line holding no ending read back
+  as one with none
+- An ending's scene, the script of the scripted map the player stood in, and
+  whether it ignored the joypad
 - A snapshot written in JSON and read back, its compressed bytes and its
   tally among it
 """
@@ -27,7 +30,7 @@ from pydantic            import ValidationError
 from pytest              import mark, param, raises
 from re import escape
 
-from squirtl.environment.schemas import EnvironmentSettings, Outcome, Recording, Snapshot, Takeover
+from squirtl.environment.schemas import Ending, EnvironmentSettings, Outcome, Recording, Snapshot, Takeover
 from squirtl.reward.schemas      import Event, Position, ProgressTally, Term
 
 
@@ -216,6 +219,46 @@ def test_an_outcome_writes_its_flags_by_name_and_reads_a_line_holding_none_as_em
         reached,
         {}
     )
+
+
+@mark.parametrize(
+    ("map", "scene"),
+    [
+        param(0x00, 7, id="pallet-town"),
+        param(0x28, 4, id="oaks-lab"),
+        param(0x01, None, id="elsewhere")
+    ]
+)
+def test_an_ending_names_the_scene_of_its_map_and_whether_the_joypad_was_ignored(
+    map   : int,
+    scene : int | None
+):
+    """
+    Asserts that an ending reads the script of Pallet Town or of Oak's lab
+    as its scene where the player stood in one and no scene elsewhere, and
+    reads a nonzero `wJoyIgnore` as ignoring the joypad.
+    """
+    ending = Ending(
+        battle        = 0,
+        joy_ignore    = 1,
+        lab_script    = 4,
+        pallet_script = 7,
+        party         = 0,
+        position      = Position(map=map, x=1, y=2)
+    )
+
+    assert (ending.scene, ending.ignoring) == (scene, True)
+
+
+def test_an_outcome_written_without_an_ending_reads_it_as_absent():
+    """
+    Asserts that a line written before an outcome recorded its ending reads
+    back with none.
+    """
+    line = loads(outcome().model_dump_json())
+    line.pop("ending")
+
+    assert Outcome(**line).ending is None
 
 
 def test_the_settings_read_the_screen_and_the_clock_pyboy_declares():

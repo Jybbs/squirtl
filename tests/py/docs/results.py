@@ -16,6 +16,9 @@ Pins what `Results` reads from the run directories under
   which `Results.read` refuses
 - The run `ReleaseSettings` recommends by default, one of the runs
   committed under `docs/runs/`
+- The truncated episodes of a run's last evaluation grouped by the flag last
+  set and the map and scene they ended in, those ending while the game ignored
+  the joypad counted among them, and an outcome without an ending kept apart
 - The README's sentence on the runs, each agent's share from each start
   with the agents sharing a phrase joined
 """
@@ -27,11 +30,11 @@ from pathlib           import Path
 from pytest            import approx, mark, param, raises
 
 from squirtl.agent.schemas       import AgentSettings, Algorithm
-from squirtl.docs.results        import ReleaseSettings, Results, Trained
+from squirtl.docs.results        import ReleaseSettings, Results, Stop, Trained
 from squirtl.emulator.schemas    import EmulatorSettings
-from squirtl.environment.schemas import EnvironmentSettings, Outcome
+from squirtl.environment.schemas import Ending, EnvironmentSettings, Outcome
 from squirtl.evaluation.schemas  import Evaluation
-from squirtl.reward.schemas      import Event
+from squirtl.reward.schemas      import Event, Position
 from squirtl.runs.schemas        import Revision, Run
 from squirtl.runs.settings       import CurriculumSettings, RunSettings
 
@@ -520,4 +523,70 @@ def test_the_summary_spells_each_agents_share_from_each_start(
         "the bedroom, PQN in no evaluation episode from the bedroom and in every "
         "evaluation episode along the curriculum, DQN in no evaluation episode "
         "from the bedroom, and random presses in 50% [50, 50]."
+    )
+
+
+def test_truncated_episodes_group_by_their_last_flag_map_and_scene():
+    """
+    Asserts that the truncated episodes among those given group by the
+    flag set last, the map, and the scene, the largest group first with the
+    episodes ending while the game ignored the joypad counted in it, that an
+    outcome without an ending groups apart with no map or scene, and that an
+    episode reaching the goal counts in none.
+    """
+    def ended(joy_ignore: int, map: int) -> Ending:
+        """
+        Builds the ending of an episode standing on `map` in the first
+        scene.
+        """
+        return Ending(
+            battle        = 0,
+            joy_ignore    = joy_ignore,
+            lab_script    = 3,
+            pallet_script = 5,
+            party         = 0,
+            position      = Position(map=map, x=1, y=1)
+        )
+
+    starter = {Event.EVENT_GOT_STARTER: 9, Event.EVENT_OAK_ASKED_TO_CHOOSE_MON: 4}
+    chosen  = {Event.EVENT_OAK_ASKED_TO_CHOOSE_MON: 4}
+
+    assert Stop.of(
+        [
+            outcome(ending=ended(1, 0x00), flags=chosen),
+            outcome(ending=ended(0, 0x00), flags=chosen),
+            outcome(ending=ended(0, 0x28), flags=chosen),
+            outcome(flags=chosen),
+            outcome(),
+            outcome(ending=ended(1, 0x28), flags=starter, terminated=True)
+        ]
+    ) == (
+        Stop(
+            count    = 2,
+            flag     = Event.EVENT_OAK_ASKED_TO_CHOOSE_MON,
+            ignoring = 1,
+            map      = 0x00,
+            scene    = 5
+        ),
+        Stop(
+            count    = 1,
+            flag     = None,
+            ignoring = 0,
+            map      = None,
+            scene    = None
+        ),
+        Stop(
+            count    = 1,
+            flag     = Event.EVENT_OAK_ASKED_TO_CHOOSE_MON,
+            ignoring = 0,
+            map      = None,
+            scene    = None
+        ),
+        Stop(
+            count    = 1,
+            flag     = Event.EVENT_OAK_ASKED_TO_CHOOSE_MON,
+            ignoring = 0,
+            map      = 0x28,
+            scene    = 3
+        )
     )
