@@ -1308,14 +1308,14 @@ class SitePins(Check):
 class SitePushes(Check):
     """
     Holds the push filter of the workflow publishing the site to the root
-    manifest and lockfile of the site's packages and to every file under
-    `tests/`, so a change to either suite or to the packages they run on
+    manifest, lockfile, and `bunfig.toml` of the site's packages and to every
+    file under `tests/`, so a change to either suite or to the packages they run on
     rebuilds the site.
     """
 
     pages: ClassVar[Path] = Workflow.directory / "pages.yml"
 
-    watched: ClassVar[tuple[str, ...]] = ("package.json", "bun.lock", "tests/**")
+    watched: ClassVar[tuple[str, ...]] = ("package.json", "bun.lock", "bunfig.toml", "tests/**")
 
     tree      : Tree
     workflows : Workflows

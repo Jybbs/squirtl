@@ -16,6 +16,7 @@ on:
       - .mise/tasks/py/coverage
       - .mise/tasks/site/**
       - bun.lock
+      - bunfig.toml
       - docs/**
       - package.json
       - pyproject.toml

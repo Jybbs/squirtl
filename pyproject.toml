@@ -124,6 +124,7 @@ build-constraint-dependencies = [
     "trove-classifiers==2026.9.21.13",
     "wheel==0.48.0"
 ]
+exclude-newer                 = "3 days"
 python-downloads              = "never"
 python-preference             = "only-system"
 required-version              = "==0.13.8"

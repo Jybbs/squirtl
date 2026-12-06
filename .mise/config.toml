@@ -33,7 +33,8 @@ UV_LOCKED                 = "1"
 _.path                    = ".mise/bin"
 
 [settings]
-auto_install = false
+auto_install        = false
+minimum_release_age = "3d"
 
 [tool_config]
 locked = true
