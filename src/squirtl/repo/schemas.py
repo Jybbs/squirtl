@@ -91,6 +91,28 @@ def command_lines(text: str) -> dict[int, tuple[str, ...]]:
     return lines
 
 
+def conjuncts(condition: str) -> list[str]:
+    """
+    Splits a condition, written bare or inside `${{ }}`, into the terms its
+    `&&` joins outside every parenthesis and string literal, reading a term
+    that wraps a group as one term and a condition holding `||` at that
+    level as one term, since `&&` binds tighter.
+    """
+    condition = condition.removeprefix("${{").removesuffix("}}").strip()
+    depth, start, terms = 0, 0, []
+
+    for token in finditer(r"'(?:[^']|'')*'|[()]|&&|\|\|", condition):
+        match token[0]:
+            case "("               : depth += 1
+            case ")"               : depth -= 1
+            case "||" if not depth : return [condition]
+            case "&&" if not depth:
+                terms.append(condition[start:token.start()])
+                start = token.end()
+
+    return [term for term in map(str.strip, [*terms, condition[start:]]) if term]
+
+
 def following(command: tuple[str, ...], words: Sequence[str]) -> list[tuple[str, ...]]:
     """
     Lists the words after each place the words of `command` stand in order
@@ -2277,29 +2299,9 @@ class WorkflowJob(Block):
     @cached_property
     def terms(self) -> list[str]:
         """
-        Splits the job's `if`, written bare or inside `${{ }}`, into the
-        terms its `&&` joins outside every parenthesis and string literal,
-        reading a term that wraps a group as one term and a condition
-        holding `||` at that level as one term, since `&&` binds tighter.
+        Splits the job's `if` into its terms, per `conjuncts`.
         """
-        condition = (
-            str(self.get("if", default=""))
-            .removeprefix("${{")
-            .removesuffix("}}")
-            .strip()
-        )
-        depth, start, terms = 0, 0, []
-
-        for token in finditer(r"'(?:[^']|'')*'|[()]|&&|\|\|", condition):
-            match token[0]:
-                case "("               : depth += 1
-                case ")"               : depth -= 1
-                case "||" if not depth : return [condition]
-                case "&&" if not depth:
-                    terms.append(condition[start:token.start()])
-                    start = token.end()
-
-        return [term for term in map(str.strip, [*terms, condition[start:]]) if term]
+        return conjuncts(str(self.get("if", default="")))
 
     def expand(self, text: str) -> list[str]:
         """
@@ -2400,6 +2402,18 @@ class Workflow(StepFile):
             WorkflowJob(inherited=self.root.get("cache-mode"), key=key, node=job.node)
             for key, job in self.root.fields("jobs").items()
         ]
+
+    @property
+    def cancels_drafts(self) -> bool:
+        """
+        Tells whether a run of the workflow cancels the runs in its
+        concurrency group on a draft pull request, which holds where
+        `cancel-in-progress` is set to other than `false` and none of its
+        terms is `WorkflowJob.draft`.
+        """
+        cancel = self.root.get("concurrency", "cancel-in-progress", default=False)
+
+        return cancel is not False and WorkflowJob.draft not in conjuncts(str(cancel))
 
     @property
     def pulls(self) -> bool:

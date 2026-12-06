@@ -307,7 +307,9 @@ class Docstrings(Check):
 class Drafts(Check):
     """
     Holds every job of a workflow a pull request runs to the condition
-    `WorkflowJob.draft`, so a push to a draft pull request starts no job.
+    `WorkflowJob.draft`, so a push to a draft pull request starts no job,
+    and its concurrency to cancel no run in progress for a draft's run,
+    which skips every job and would end a ready run.
     """
 
     workflows: Workflows
@@ -315,9 +317,22 @@ class Drafts(Check):
     def scan(self) -> Iterator[Finding]:
         """
         Yields a finding on the `if` of each job of a pull-request workflow
-        that runs on a draft, or on the job where it sets no `if`.
+        that runs on a draft, or on the job where it sets no `if`, and on
+        the `cancel-in-progress` of a pull-request workflow that a draft's
+        run takes.
         """
         for workflow in self.workflows.workflows:
+            if workflow.pulls and workflow.cancels_drafts:
+                yield Finding(
+                    file    = workflow.path,
+                    line    = workflow.root.at("concurrency", "cancel-in-progress").line,
+                    message = (
+                        "A draft pull request's run cancels the run in "
+                        "progress, since `cancel-in-progress` lacks "
+                        f"`{WorkflowJob.draft}`"
+                    )
+                )
+
             for job in workflow.jobs if workflow.pulls else []:
                 if job.drafts:
                     yield Finding(

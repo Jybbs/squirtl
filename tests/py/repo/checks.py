@@ -1581,6 +1581,73 @@ def test_drafts_report_each_job_of_a_pull_request_workflow_a_draft_runs(
 
 
 @mark.parametrize(
+    ("concurrency", "found"),
+    [
+        param(
+            "cancel-in-progress : ${{ github.event_name == 'pull_request' }}",
+            True,
+            id = "a-draft-run-cancels"
+        ),
+        param("cancel-in-progress : true", True, id="every-run-cancels"),
+        param(
+            "cancel-in-progress : ${{ !github.event.pull_request.draft }}",
+            False,
+            id = "a-draft-run-cancels-none"
+        ),
+        param(
+            "cancel-in-progress : ${{ github.event_name == 'pull_request' && "
+            "!github.event.pull_request.draft }}",
+            False,
+            id = "a-draft-guard-beside-another-term"
+        ),
+        param(
+            "cancel-in-progress : ${{ !github.event.pull_request.draft || "
+            "github.actor == 'a' }}",
+            True,
+            id = "a-draft-guard-beside-either-term"
+        ),
+        param("cancel-in-progress : false", False, id="no-run-cancels"),
+        param("queue : max", False, id="no-cancel-setting")
+    ]
+)
+def test_drafts_report_a_pull_request_workflow_whose_draft_run_cancels_another(
+    concurrency : str,
+    found       : bool,
+    scan        : Scan,
+    workflow    : str
+):
+    """
+    Pins that the draft check reports the `cancel-in-progress` of a
+    pull-request workflow's concurrency when it is `true` or an expression
+    lacking the draft guard as a term its `&&` joins, so a draft's run,
+    which skips every job, cancels none in progress, and reports none that
+    sets it `false` or sets no such key.
+    """
+    text = dedent(workflow).replace(
+        "jobs:",
+        f"concurrency:\n  group : ${{{{ github.workflow }}}}\n  {concurrency}\n\njobs:",
+        1
+    )
+
+    findings = scan(Drafts, {".github/workflows/ci.yml": text})
+
+    assert [
+        (line, message)
+        for _, line, message in findings
+        if "cancel-in-progress" in message
+    ] == (
+        [
+            (
+                11,
+                "A draft pull request's run cancels the run in progress, since "
+                f"`cancel-in-progress` lacks `{WorkflowJob.draft}`"
+            )
+        ]
+        if found else []
+    )
+
+
+@mark.parametrize(
     ("second", "found"),
     [
         param("ubuntu-26.04", [], id="one-image"),
