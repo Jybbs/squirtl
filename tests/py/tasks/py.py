@@ -197,6 +197,21 @@ def test_affected_runs_the_modules_reaching_a_file_testmon_does_not_follow(
     ]
 
 
+def test_affected_hands_pytest_no_module_the_branch_deleted(
+    branch  : Callable[[bool, str], None],
+    git     : Callable[..., None],
+    printed : Callable[..., list[str]]
+):
+    """
+    Pins that `py:affected` hands pytest no test module the branch deleted,
+    since pytest fails on a path that no longer exists.
+    """
+    git("rm", "--quiet", "tests/py/tasks/bin.py")
+    git("commit", "--message", "Delete")
+
+    assert "tests/py/tasks/bin.py" not in printed("py/affected")
+
+
 def test_affected_reaches_the_modules_naming_the_old_path_of_a_renamed_file(
     branch  : Callable[[bool, str], None],
     git     : Callable[..., None],
@@ -263,15 +278,16 @@ def test_affected_reports_a_selection_testmon_leaves_empty(
     Pins that `py:affected` exits 0 with a line naming the merge base where
     `pytest-testmon` selects no test, which pytest reports as exit status 5.
     """
-    stand_in = tmp_path / "exits-five"
+    folder = tmp_path / "exits-five"
+    script = folder / "pytest"
 
-    stand_in.mkdir()
-    (stand_in / "pytest").write_text(
+    folder.mkdir()
+    script.write_text(
         "#!/bin/sh\nprintf '%s\\n' \"$@\"\n"
         'case "$*" in *--testmon-forceselect*) exit 5 ;; esac\n'
     )
-    (stand_in / "pytest").chmod(0o755)
-    monkeypatch.setenv("PATH", str(stand_in), prepend=pathsep)
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", str(folder), prepend=pathsep)
     branch(False, "docs/glossary.md")
 
     assert printed("py/affected")[-1].startswith("No test runs a line changed since ")
