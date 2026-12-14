@@ -79,7 +79,30 @@ class Brief:
             named if (summaries / named).is_file() else "base.md.j2",
             **vars(self),
             passed  = self.passed,
-            reports = self.reports
+            reports = self.reports,
+            tasks   = self.tasks
+        )
+
+    @property
+    def tasks(self) -> list[dict]:
+        """
+        Collects every task the jobs' `mise run --report-file` reports hold,
+        read from each JSON file under `.cache/reports`.
+
+        Returns:
+            Each task's name, status, and duration in seconds, in name order.
+        """
+        return sorted(
+            (
+                {
+                    "name"    : task["name"],
+                    "seconds" : task["duration_ms"] / 1000,
+                    "status"  : task["status"]
+                }
+                for file in Path(".cache/reports").rglob("*.json")
+                for task in loads(file.read_text(encoding="utf-8"))["tasks"]
+            ),
+            key = lambda task: task["name"]
         )
 
     @classmethod

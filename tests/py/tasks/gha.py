@@ -319,6 +319,31 @@ def test_the_summary_links_each_coverage_report_the_run_attached(
     assert capsys.readouterr().out.endswith(closing)
 
 
+def test_a_failed_gh_call_stops_the_task_with_what_gh_reported(
+    draft   : Callable[..., object],
+    fp      : FakeProcess,
+    outputs : Path
+):
+    """
+    Pins that a `gh` call that fails stops the task with an error annotation
+    naming the call and carrying what `gh` reported, before any output is
+    written.
+    """
+    fp.register(
+        ["gh", "release", "create", fp.any()],
+        returncode = 1,
+        stderr     = "HTTP 422: Validation Failed\n"
+    )
+
+    with raises(
+        SystemExit,
+        match = r"^::error::gh release create failed, HTTP 422: Validation Failed\Z"
+    ):
+        draft().maintain()
+
+    assert not outputs.exists()
+
+
 @mark.parametrize(
     ("variables", "sentence"),
     [
@@ -498,31 +523,6 @@ def test_delete_reports_whether_github_accepted_it(
     assert list(fp.calls) == [["gh", "cache", "delete", "7"]]
 
 
-def test_a_failed_gh_call_stops_the_task_with_what_gh_reported(
-    draft   : Callable[..., object],
-    fp      : FakeProcess,
-    outputs : Path
-):
-    """
-    Pins that a `gh` call that fails stops the task with an error annotation
-    naming the call and carrying what `gh` reported, before any output is
-    written.
-    """
-    fp.register(
-        ["gh", "release", "create", fp.any()],
-        returncode = 1,
-        stderr     = "HTTP 422: Validation Failed\n"
-    )
-
-    with raises(
-        SystemExit,
-        match = r"^::error::gh release create failed, HTTP 422: Validation Failed\Z"
-    ):
-        draft().maintain()
-
-    assert not outputs.exists()
-
-
 def test_a_failed_listing_stops_the_task_before_any_delete(
     fp    : FakeProcess,
     prune : ModuleType
@@ -562,6 +562,21 @@ def test_a_published_version_stops_the_task_naming_mise_bump(
 
     assert list(fp.calls) == []
     assert not outputs.exists()
+
+
+def test_a_template_naming_an_unknown_variable_fails_the_gate(
+    gate      : Callable[..., object],
+    templates : Callable[..., None]
+):
+    """
+    Pins that a template naming a variable the gate does not pass raises
+    rather than rendering it as empty text, so a misspelled name fails the
+    gate instead of writing a summary with a gap in it.
+    """
+    templates(base="{{ verdict }}\n")
+
+    with raises(TemplateError):
+        gate().write()
 
 
 @mark.parametrize(
@@ -698,21 +713,6 @@ def test_each_path_sends_the_commands_its_snapshot_holds(
     )
 
 
-def test_a_template_naming_an_unknown_variable_fails_the_gate(
-    gate      : Callable[..., object],
-    templates : Callable[..., None]
-):
-    """
-    Pins that a template naming a variable the gate does not pass raises
-    rather than rendering it as empty text, so a misspelled name fails the
-    gate instead of writing a summary with a gap in it.
-    """
-    templates(base="{{ verdict }}\n")
-
-    with raises(TemplateError):
-        gate().write()
-
-
 def test_running_the_task_creates_the_draft_where_only_earlier_versions_are_published(
     checkout     : Callable[..., None],
     fp           : FakeProcess,
@@ -781,6 +781,47 @@ def test_running_the_task_lists_every_field_and_deletes_only_replaced_entries(
     )
 
 
+def test_running_the_task_reads_the_manifest_version_and_every_release(
+    checkout     : Callable[..., None],
+    fp           : FakeProcess,
+    outputs      : Path,
+    pytestconfig : Config
+):
+    """
+    Pins that running the task reads the version from the `pyproject.toml`
+    in the working directory and lists every page of releases, asking for
+    each field `Release` declares. It then refreshes the draft whose tag is
+    that version rather than one carrying another, against the branch that
+    draft targets.
+    """
+    checkout({"pyproject.toml": '[project]\nversion = "0.2.0"\n'})
+    fp.register(
+        ["gh", "api", "repos/{owner}/{repo}/releases", fp.any()],
+        stdout = "".join(
+            f"{dumps(each)}\n"
+            for each in [
+                release("0.1.0", draft=False),
+                release("0.2.0", release_id=2) | {"target_commitish": "release/0.2"}
+            ]
+        )
+    )
+    refreshing(fp, 2)
+
+    script = run_path(
+        str(pytestconfig.rootpath / ".mise/tasks/gha/cut.py"),
+        run_name = "__main__"
+    )
+
+    assert list(fp.calls)[0] == [
+        "gh", "api", "repos/{owner}/{repo}/releases", "--paginate", "--jq",
+        f".[] | {{{', '.join(field.name for field in fields(script['Release']))}}}"
+    ]
+    assert fp.calls[1][-4:] == [
+        "--raw-field", "tag_name=0.2.0", "--raw-field", "target_commitish=release/0.2"
+    ]
+    assert outputs.read_text(encoding="utf-8").startswith("state=refreshed\n")
+
+
 @mark.parametrize(
     "assets",
     [
@@ -837,45 +878,26 @@ def test_running_the_task_refreshes_the_draft_whatever_runs_it_attaches(
     )
 
 
-def test_running_the_task_reads_the_manifest_version_and_every_release(
-    checkout     : Callable[..., None],
-    fp           : FakeProcess,
-    outputs      : Path,
-    pytestconfig : Config
+def test_the_closing_line_counts_only_the_deletes_github_accepted(
+    capsys : CaptureFixture[str],
+    fp     : FakeProcess,
+    prune  : ModuleType
 ):
     """
-    Pins that running the task reads the version from the `pyproject.toml`
-    in the working directory and lists every page of releases, asking for
-    each field `Release` declares. It then refreshes the draft whose tag is
-    that version rather than one carrying another, against the branch that
-    draft targets.
+    Pins that the closing line counts only the deletes GitHub accepted, so a
+    refused delete frees no bytes.
     """
-    checkout({"pyproject.toml": '[project]\nversion = "0.2.0"\n'})
-    fp.register(
-        ["gh", "api", "repos/{owner}/{repo}/releases", fp.any()],
-        stdout = "".join(
-            f"{dumps(each)}\n"
-            for each in [
-                release("0.1.0", draft=False),
-                release("0.2.0", release_id=2) | {"target_commitish": "release/0.2"}
-            ]
-        )
-    )
-    refreshing(fp, 2)
+    fp.register(["gh", "cache", "delete", "1"], returncode=1, stderr="HTTP 404")
+    prune.Caches(
+        [
+            prune.Cache(**entry("mise-v1-zizmor-aaa", size_bytes=5)),
+            prune.Cache(**entry("mise-v1-zizmor-bbb", cache_id=2, created=LATER))
+        ]
+    ).prune()
 
-    script = run_path(
-        str(pytestconfig.rootpath / ".mise/tasks/gha/cut.py"),
-        run_name = "__main__"
+    assert capsys.readouterr().out.endswith(
+        "0 of 1 replaced entries deleted, 0 bytes freed\n"
     )
-
-    assert list(fp.calls)[0] == [
-        "gh", "api", "repos/{owner}/{repo}/releases", "--paginate", "--jq",
-        f".[] | {{{', '.join(field.name for field in fields(script['Release']))}}}"
-    ]
-    assert fp.calls[1][-4:] == [
-        "--raw-field", "tag_name=0.2.0", "--raw-field", "target_commitish=release/0.2"
-    ]
-    assert outputs.read_text(encoding="utf-8").startswith("state=refreshed\n")
 
 
 @mark.parametrize(
@@ -916,28 +938,6 @@ def test_the_draft_summary_names_the_path_beside_the_address(
     assert capsys.readouterr().out.endswith(closing)
 
 
-def test_the_closing_line_counts_only_the_deletes_github_accepted(
-    capsys : CaptureFixture[str],
-    fp     : FakeProcess,
-    prune  : ModuleType
-):
-    """
-    Pins that the closing line counts only the deletes GitHub accepted, so a
-    refused delete frees no bytes.
-    """
-    fp.register(["gh", "cache", "delete", "1"], returncode=1, stderr="HTTP 404")
-    prune.Caches(
-        [
-            prune.Cache(**entry("mise-v1-zizmor-aaa", size_bytes=5)),
-            prune.Cache(**entry("mise-v1-zizmor-bbb", cache_id=2, created=LATER))
-        ]
-    ).prune()
-
-    assert capsys.readouterr().out.endswith(
-        "0 of 1 replaced entries deleted, 0 bytes freed\n"
-    )
-
-
 def test_the_outputs_print_where_github_output_is_unset(
     capsys : CaptureFixture[str],
     draft  : Callable[..., object],
@@ -969,4 +969,49 @@ def test_the_summary_appends_to_the_step_summary_file(
 
     assert page.read_text(encoding="utf-8").startswith("earlier\n## 🕹️ ci\n")
     assert capsys.readouterr().out == ""
+
+
+def test_the_summary_lists_each_task_the_reports_hold(
+    capsys       : CaptureFixture[str],
+    gate         : Callable[..., object],
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    tmp_path     : Path
+):
+    """
+    Pins that the summary lists every task from each JSON report under
+    `.cache/reports`, in name order with its status and its duration in
+    seconds.
+    """
+    summaries = tmp_path / ".github/scripts/summaries"
+    reports   = tmp_path / ".cache/reports/1"
+
+    summaries.mkdir(parents=True)
+    reports.mkdir(parents=True)
+
+    (summaries / "base.md.j2").write_text(
+        (pytestconfig.rootpath / ".github/scripts/summaries/base.md.j2")
+        .read_text(encoding="utf-8"),
+        encoding = "utf-8"
+    )
+    (reports / "a.json").write_text(
+        dumps(
+            {
+                "tasks": [
+                    {"duration_ms": 1500, "name": "site:press", "status": "failed"},
+                    {"duration_ms": 300, "name": "lock:check", "status": "passed"}
+                ]
+            }
+        ),
+        encoding = "utf-8"
+    )
+
+    brief, _ = gate(), monkeypatch.chdir(tmp_path)
+
+    brief.write()
+
+    assert (
+        "| `lock:check` | passed | 0.3 |\n| `site:press` | failed | 1.5 |\n"
+        in capsys.readouterr().out
+    )
 
