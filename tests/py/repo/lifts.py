@@ -1292,7 +1292,8 @@ def test_a_site_package_named_for_the_deployer_takes_the_manifests_route(
     """
     fp.register(
         [
-            "bun", "add", "--dev", "--exact", "--lockfile-only", "wrangler@4.200.0"
+            "bun", "add", "--dev", "--exact",
+            "--lockfile-only", "--config=.mise/bunfig.toml", "wrangler@4.200.0"
         ]
     )
 
@@ -1429,8 +1430,9 @@ def test_a_site_write_pins_each_package_and_the_deploy_step(
     checkout({str(path): WORKFLOW})
     fp.register(
         [
-            "bun", "add", "--dev", "--exact",
-            "--lockfile-only", "oxlint@1.2.0", "vitepress@2.0.0-alpha.21"
+            "bun", "add", "--dev",
+            "--exact", "--lockfile-only", "--config=.mise/bunfig.toml",
+            "oxlint@1.2.0", "vitepress@2.0.0-alpha.21"
         ]
     )
 

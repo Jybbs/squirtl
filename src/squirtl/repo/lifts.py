@@ -932,6 +932,7 @@ class SiteLifts(Manager):
                 "--dev",
                 "--exact",
                 "--lockfile-only",
+                "--config=.mise/bunfig.toml",
                 *packages
             )
 

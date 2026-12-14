@@ -1,7 +1,8 @@
 """
-Pins what the `lock:check` task decides and prints from what `uv lock
---check`, `mise lock --check`, the dry run of `mise lock`, the locked
-dry-run install, and Bun's frozen dry-run install report, and which
+Pins what the `lock:check` task decides and prints from the 3-day release
+window each manifest holds in the table its tool reads, and from what
+`uv lock --check`, `mise lock --check`, the dry run of `mise lock`, the
+locked dry-run install, and Bun's frozen dry-run install report, and which
 lockfiles `lock:sync` re-resolves.
 
 Each case runs its task from `tmp_path`, which holds placeholder task
@@ -26,7 +27,7 @@ UV      = "uv lock --check"
 WINDOWS = {
     ".mise/bunfig.toml" : "[install]\nminimumReleaseAge = 259200\n",
     ".mise/config.toml" : '[settings]\nminimum_release_age = "3d"\n',
-    "pyproject.toml"    : 'exclude-newer = "3 days"\n'
+    "pyproject.toml"    : '[tool.uv]\nexclude-newer = "3 days"\n'
 }
 
 
@@ -259,7 +260,12 @@ def test_relock_re_resolves_every_lockfile(
 @mark.parametrize(
     ("name", "text"),
     [
-        param("pyproject.toml", 'exclude-newer = "7 days"\n', id="uv-wider"),
+        param("pyproject.toml", '[tool.uv]\nexclude-newer = "7 days"\n', id="uv-wider"),
+        param(
+            "pyproject.toml",
+            '[tool.uv.pip]\nexclude-newer = "3 days"\n',
+            id = "uv-in-the-pip-table"
+        ),
         param("pyproject.toml", None, id="uv-missing"),
         param(
             ".mise/bunfig.toml",
@@ -267,9 +273,19 @@ def test_relock_re_resolves_every_lockfile(
             id = "bun-shorter"
         ),
         param(
+            ".mise/bunfig.toml",
+            "minimumReleaseAge = 259200\n[install]\n",
+            id = "bun-above-its-table"
+        ),
+        param(
             ".mise/config.toml",
             '[settings]\nminimum_release_age = "1d"\n',
             id = "mise-shorter"
+        ),
+        param(
+            ".mise/config.toml",
+            '[env]\nminimum_release_age = "3d"\n',
+            id = "mise-in-the-env-table"
         ),
         param(".mise/tasks/gha/brief.py", "# /// script\n# ///\n", id="script-unset")
     ]
