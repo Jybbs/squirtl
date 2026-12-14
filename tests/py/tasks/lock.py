@@ -263,7 +263,7 @@ def test_relock_re_resolves_every_lockfile(
         param("pyproject.toml", '[tool.uv]\nexclude-newer = "7 days"\n', id="uv-wider"),
         param(
             "pyproject.toml",
-            '[tool.uv.pip]\nexclude-newer = "3 days"\n',
+            '[tool.uv]\n[tool.uv.pip]\nexclude-newer = "3 days"\n',
             id = "uv-in-the-pip-table"
         ),
         param("pyproject.toml", None, id="uv-missing"),

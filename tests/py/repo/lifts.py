@@ -2698,7 +2698,7 @@ def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
         }
     )
     fp.register(
-        ["bun", "outdated"],
+        ["bun", "outdated", "--config=.mise/bunfig.toml"],
         stdout = dedent(
             """\
             |--------------------------------------------------------|
@@ -2706,7 +2706,7 @@ def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
             |----------------------------|---------|--------|--------|
             | @types/node (dev)          | 26.6.5  | 26.6.5 | 26.7.0 |
             |----------------------------|---------|--------|--------|
-            | oxlint (dev)               | 1.0.0   | 1.0.0  | 1.2.0  |
+            | oxlint (dev)               | 1.0.0   | 1.0.0  | 1.2.0 * |
             |----------------------------|---------|--------|--------|
             | vitepress (dev)            | 2.0.0-alpha.20 | 2.0.0-alpha.20 | 1.6.4 |
             |----------------------------|---------|--------|--------|
