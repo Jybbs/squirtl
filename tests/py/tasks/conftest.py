@@ -33,9 +33,8 @@ def confine_mise(
     """
     def confine(root: Path, stand_ins: Path):
         """
-        Clears every `MISE_` variable, then points `MISE_CONFIG_DIR`
-        and `MISE_SYSTEM_CONFIG_DIR` at an empty directory,
-        sets `MISE_CEILING_PATHS` to the parent of `root`,
+        Clears every `MISE_` variable, then points `MISE_SYSTEM_CONFIG_DIR`
+        at an empty directory, sets `MISE_CEILING_PATHS` to the parent of `root`,
         `MISE_TRUSTED_CONFIG_PATHS` to `root`, and `PATH` to `stand_ins`
         followed by the directory holding `mise`, `/usr/bin`, and `/bin`.
         """
@@ -43,7 +42,6 @@ def confine_mise(
             monkeypatch.delenv(name)
 
         empty = str(tmp_path_factory.mktemp("mise"))
-        monkeypatch.setenv("MISE_CONFIG_DIR", empty)
         monkeypatch.setenv("MISE_SYSTEM_CONFIG_DIR", empty)
         monkeypatch.setenv("MISE_CEILING_PATHS", str(root.parent))
         monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(root))
