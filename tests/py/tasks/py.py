@@ -187,8 +187,8 @@ def test_affected_runs_the_modules_reaching_a_file_testmon_does_not_follow(
     modified, or untracked, after the arguments it forwards. A manifest, a
     fixture file, a task, the `conftest.py` of a subfolder, or a file a test
     module, helper, or conftest names reaches them by path, while any other
-    Python file reaches none, since `pytest-testmon` selects its tests by the
-    lines they ran.
+    Python file reaches none, since `pytest-testmon` selects its tests by
+    the lines they ran.
     """
     branch(committed, path)
 
