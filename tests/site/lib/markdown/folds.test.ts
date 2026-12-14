@@ -29,7 +29,7 @@ describe('foldCursors', () => {
     const md   = await createMarkdownRenderer(process.cwd(), { config: foldCursors })
     const html = await md.renderAsync(source)
 
-    expect(html.split('class="fold-cursor"')).toHaveLength(cursors + 1)
+    expect(html.split('fold-cursor')).toHaveLength(cursors + 1)
   })
 
   it('draws the ▶ and the ▼ pixel for pixel from the game\'s font', async () => {
