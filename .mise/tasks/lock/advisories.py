@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# MISE description = "Fail on an advisory against a tool `.mise/config.toml` pins"
+# MISE description = "Fail on an advisory or unchecked tool `.mise/config.toml` pins"
 """
 Looks up each tool `[tools]` in `.mise/config.toml` pins through `mise
 audit`, as the last step of `lock:check`, so a tool a reader's global mise
@@ -10,8 +10,8 @@ pin's line, its first two parts, still carries it, since `mise audit` lists
 no fixed version for a fix recorded as a commit, and fails each tool the
 audit reports as unchecked, since no advisory was looked up for it. The task
 prints a line per failure to standard error and exits 1 where any advisory
-or tool fails or where `mise` itself fails, as it does without the network or on a pin that
-resolves to no version.
+or tool fails or where `mise` itself fails, as it does without the network
+or on a pin that resolves to no version.
 """
 
 from dataclasses import dataclass, fields
@@ -156,7 +156,10 @@ class Audit:
             line
             for advisory in self.advisories
             if (line := advisory.failure(ignored))
-        ] + [f"{tool} is unchecked: no advisory was looked up" for tool in self.unchecked]
+        ] + [
+            f"{tool} is unchecked: no advisory was looked up"
+            for tool in self.unchecked
+        ]
 
         for line in failures:
             print(line, file=stderr)
