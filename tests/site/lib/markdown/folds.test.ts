@@ -3,26 +3,42 @@ import { describe, expect, it }   from 'vitest'
 
 import { foldCursors } from '../../../../docs/.vitepress/lib/markdown/folds.ts'
 
+const svg = (name: string, runs: string) =>
+  `<svg class="fold-${name}" viewBox="0 0 8 8" shape-rendering="crispEdges">${runs}</svg>`
+
 describe('foldCursors', () => {
-  it('draws both cursors ahead of each summary, hidden from assistive technology, and leaves the fold alone', async () => {
+  it('draws hidden cursors ahead of each summary and leaves the fold alone', async () => {
     const md   = await createMarkdownRenderer(process.cwd(), { config: foldCursors })
     const html = await md.renderAsync('<details>\n<summary>The colors</summary>\n\nBody.\n\n</details>\n')
 
-    expect(html).toMatch(/^<details>\n<summary><span class="fold-cursor" aria-hidden="true">/)
+    expect(html).toMatch(/^<details>\n<summary><span class="fold-cursor" aria-hidden="true">/u)
     expect(html).toContain('</span><span>The colors</span></summary>')
-    expect(html.match(/<svg class="fold-(shut|open)"/g)).toEqual(['<svg class="fold-shut"', '<svg class="fold-open"'])
+    expect(html.match(/<svg class="fold-(shut|open)"/gu)).toEqual([
+      '<svg class="fold-shut"',
+      '<svg class="fold-open"'
+    ])
     expect(html).toContain('<p>Body.</p>')
+  })
+
+  it.each([
+    ['one fold per block', '<details>\n<summary>A</summary>\n\nx\n\n</details>\n\n'.repeat(2), 2],
+    ['two summaries in one block', '<summary>A</summary>\n<summary>B</summary>\n', 2],
+    ['a block with no summary', '<details>\nA\n</details>\n', 0],
+    ['a summary shown in a code fence', '```html\n<summary>A</summary>\n```\n', 0]
+  ])('draws a cursor for %s', async (_, source, cursors) => {
+    const md   = await createMarkdownRenderer(process.cwd(), { config: foldCursors })
+    const html = await md.renderAsync(source)
+
+    expect(html.split('class="fold-cursor"')).toHaveLength(cursors + 1)
   })
 
   it('draws the ▶ and the ▼ pixel for pixel from the game\'s font', async () => {
     const md   = await createMarkdownRenderer(process.cwd(), { config: foldCursors })
     const html = await md.renderAsync('<details>\n<summary>A</summary>\n</details>\n')
 
-    expect(html).toMatchInlineSnapshot(`
-      "<details>
-      <summary><span class="fold-cursor" aria-hidden="true"><svg class="fold-shut" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="1" y="1" width="2" height="1"/><rect x="1" y="2" width="3" height="1"/><rect x="1" y="3" width="4" height="1"/><rect x="1" y="4" width="5" height="1"/><rect x="1" y="5" width="4" height="1"/><rect x="1" y="6" width="3" height="1"/><rect x="1" y="7" width="2" height="1"/></svg><svg class="fold-open" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="0" y="1" width="7" height="1"/><rect x="0" y="2" width="7" height="1"/><rect x="1" y="3" width="5" height="1"/><rect x="2" y="4" width="3" height="1"/><rect x="3" y="5" width="1" height="1"/></svg></span><span>A</span></summary>
-      </details>
-      "
-    `)
+    const rows = html.replaceAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="1"\/>/gu, '[$1 $2 $3]')
+
+    expect(rows).toContain(svg('shut', '[1 1 2][1 2 3][1 3 4][1 4 5][1 5 4][1 6 3][1 7 2]'))
+    expect(rows).toContain(svg('open', '[0 1 7][0 2 7][1 3 5][2 4 3][3 5 1]'))
   })
 })
