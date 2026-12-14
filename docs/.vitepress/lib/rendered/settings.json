@@ -64,6 +64,9 @@
     "open_window": false
   },
   "environment": {
+    "bedroom_buffer": 2000,
+    "bedroom_multiplier": 2.0,
+    "bedroom_smoothing": 0.9,
     "frame_shape": [
       72,
       80

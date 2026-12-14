@@ -430,7 +430,8 @@ def test_the_environment_is_made_through_its_spec_with_gymnasiums_wrappers(
         "squirtl/Overworld-v0", 10_240,
         [
             "ShrinkObservation", "FrameStackObservation", "ProgressObservation",
-            "RecordEpisodeStatistics", "RecordOutcome", "ReplayRecording"
+            "LimitBedroom", "RecordEpisodeStatistics",
+            "RecordOutcome", "ReplayRecording"
         ]
     )
 
