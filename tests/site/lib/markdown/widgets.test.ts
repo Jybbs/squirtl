@@ -3,7 +3,10 @@ import { describe, expect, it }   from 'vitest'
 
 import { SINGLES, placed, slugOf }                 from '../../../../docs/.vitepress/lib/config/sections.ts'
 import { type Placement, WIDGETS, sectionWidgets } from '../../../../docs/.vitepress/lib/markdown/widgets.ts'
+import { freshRenderer }                           from '../../common/markdown.ts'
 import { PAGES }                                   from '../../common/pages.ts'
+
+freshRenderer()
 
 /**
  * A part folding a table shut, the shape a command's page gives its settings.

@@ -1,7 +1,8 @@
 import { createMarkdownRenderer } from 'vitepress'
 import { describe, expect, it }   from 'vitest'
 
-import { footnotes } from '../../../../docs/.vitepress/lib/markdown/footnotes.ts'
+import { footnotes }     from '../../../../docs/.vitepress/lib/markdown/footnotes.ts'
+import { freshRenderer } from '../../common/markdown.ts'
 
 const MNIH = '[^mnih2015]: Mnih et al. 2015. "Human." *Nature* 518(7540): 529–533. '
            + '<https://doi.org/10.1038/nature14236>'
@@ -22,6 +23,8 @@ async function rendered(source: string): Promise<string> {
 function count(html: string, part: string): number {
   return html.split(part).length - 1
 }
+
+freshRenderer()
 
 describe('the markers', () => {
   it('anchors a footnote by its key and numbers every marker of one source alike', async () => {

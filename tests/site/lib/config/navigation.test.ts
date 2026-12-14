@@ -5,12 +5,15 @@ import { describe, expect }                           from 'vitest'
 
 import { buildNav, buildSidebar } from '../../../../docs/.vitepress/lib/config/navigation.ts'
 import { test }                   from '../../common/checkout.ts'
+import { freshRenderer }          from '../../common/markdown.ts'
 import { METHODS }                from '../../common/sections.ts'
 
 /**
  * One section a case declares.
  */
 const DECLARED = [METHODS]
+
+freshRenderer()
 
 describe('buildNav', () => {
   test('links each section in the bar to its overview', () => {

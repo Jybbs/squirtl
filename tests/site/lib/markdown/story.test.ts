@@ -2,6 +2,7 @@ import { createMarkdownRenderer } from 'vitepress'
 import { describe, expect, it }   from 'vitest'
 
 import { STORY, frontPage } from '../../../../docs/.vitepress/lib/markdown/story.ts'
+import { freshRenderer }    from '../../common/markdown.ts'
 
 /**
  * A front page in the shape `docs/pages/index.md` keeps, a heading, a tagline,
@@ -31,6 +32,8 @@ async function rendered(source: string, relativePath = 'index.md'): Promise<stri
   const md = await createMarkdownRenderer(process.cwd(), { config: frontPage })
   return md.renderAsync(source, { relativePath })
 }
+
+freshRenderer()
 
 describe('frontPage', () => {
   it('drops the heading and the tagline the hero shows and keeps the lead', async () => {
