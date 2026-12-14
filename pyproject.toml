@@ -44,6 +44,7 @@ dev = [
     "pytest-socket",
     "pytest-split",
     "pytest-subprocess",
+    "pytest-testmon",
     "pytest-xdist",
     "syrupy"
 ]
@@ -127,7 +128,7 @@ build-constraint-dependencies = [
 exclude-newer                 = "3 days"
 python-downloads              = "never"
 python-preference             = "only-system"
-required-version              = "==0.13.8"
+required-version              = "==0.13.14"
 
 [[tool.uv.index]]
 explicit = true
