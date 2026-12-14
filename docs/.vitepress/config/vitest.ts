@@ -1,32 +1,12 @@
 import vueJsx                           from '@vitejs/plugin-vue-jsx'
 import path                             from 'node:path'
 import { configDefaults, defineConfig } from 'vitest/config'
-import type { Reporter, Vitest }        from 'vitest/node'
 
 import { projectFacts }                 from '../lib/config/manifest.ts'
 import { cacheDir, docsDir, repoRoot }  from '../lib/config/paths.ts'
+import { failSkips }                    from '../lib/config/skips.ts'
 
 const { gate } = projectFacts(import.meta.url)
-
-/**
- * Fails a run over every case on a skipped or todo case, which a task skipping its next run would
- * hide, whereas a run narrowed by a name, a line, an id, or a tag skips the rest on purpose.
- */
-const failSkips = (): Reporter => {
-  let vitest  : Vitest
-  let partial = false
-  return {
-    onInit(context) { vitest = context },
-    onTestRunStart(specifications) {
-      partial = Boolean(vitest.getGlobalTestNamePattern()) || specifications.some(spec =>
-        spec.testLines?.length || spec.testNamePattern || spec.testIds?.length || spec.testNames?.length
-        || spec.testTagsFilter?.length)
-    },
-    onTestCaseResult(testCase) {
-      if (!partial && testCase.result().state === 'skipped') process.exitCode = 1
-    }
-  }
-}
 
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
