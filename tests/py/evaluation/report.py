@@ -177,7 +177,7 @@ def test_seeds_counted_to_clear_even_odds_grow_as_the_probability_nears_them():
 
     assert Estimate.seeds(array([4.0, 5.0, 6.0]), array([1.0, 2.0, 3.0])) == 2
     assert Estimate.seeds(middle, middle) is None
-    assert Estimate.seeds(array([1.0, 2.0, 3.0, 4.5, 6.5]), middle) > 2
+    assert Estimate.seeds(array([1.0, 2.0, 3.0, 4.5, 6.5]), middle) == 194
     assert Estimate.seeds(array([4.0]), middle) is None
 
 

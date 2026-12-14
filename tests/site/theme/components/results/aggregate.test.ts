@@ -121,8 +121,9 @@ describe('ResultsAggregate’s seeds', () => {
     expect([
       wrapper.get('span').text(),
       textsOf(wrapper)[3],
+      textsOf(wrapper)[7],
       runGroupsOf(wrapper).filter(run => run.find('.fill-quiet').exists()).length
-    ]).toStrictEqual(['Seeds kept, 4 runs each', 'Random presses 18% [13, 27]', 5])
+    ]).toStrictEqual(['Seeds kept, 4 runs each', 'Random presses 18% [13, 27]', '[0, 3]', 5])
   })
 
   it('keeps the last seed a reader would leave out', async () => {
