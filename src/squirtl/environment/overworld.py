@@ -17,8 +17,8 @@ from typing   import Any
 from squirtl.emulator.console     import GameBoy
 from squirtl.emulator.schemas     import Button, Cartridge, EmulatorSettings
 from squirtl.environment.schemas  import EnvironmentSettings, Recording
-from squirtl.environment.wrappers import FollowDemonstration, ProgressObservation, RecordOutcome, ReplayRecording
-from squirtl.environment.wrappers import ShrinkObservation
+from squirtl.environment.wrappers import FollowDemonstration, LimitBedroom, ProgressObservation, RecordOutcome
+from squirtl.environment.wrappers import ReplayRecording, ShrinkObservation
 from squirtl.reward.progress      import Progress
 from squirtl.reward.schemas       import RewardSettings, Term
 
@@ -79,6 +79,7 @@ class Overworld(Env):
         over from where it started along one.
         """
         return Recording(
+            limit     = self.limit,
             presses   = self.actions,
             takeover  = self.takeover,
             timer_div = self.timer_div
@@ -134,7 +135,9 @@ class Overworld(Env):
           holds no rendered screen, plays the presses the demonstration
           made before the recording's `takeover`, and starts the episode's
           progress
-        - Writes the takeover's DIV, where the recording holds one
+        - Writes the takeover's DIV, where the recording holds one, and
+          keeps the limit that `options` holds under `limit`, or that the
+          recording holds, in the episode's record
 
         Returns:
             The frame the start shows in gray beside an empty info dict.
@@ -146,6 +149,7 @@ class Overworld(Env):
 
         # DIV holds 8 bits, so its 256 values are every start a reset gives.
         recording = options.get("recording") or Recording(
+            limit     = options.get("limit"),
             presses   = b"",
             timer_div =
                 snapshot.timer_div if snapshot else int(
@@ -176,6 +180,7 @@ class Overworld(Env):
             self.reward,
             None if takeover or not snapshot else snapshot.tally
         )
+        self.limit     = recording.limit
         self.takeover  = takeover
         self.timer_div = recording.timer_div
 
@@ -200,6 +205,8 @@ class Overworld(Env):
         - `ShrinkObservation` to `frame_shape` and `FrameStackObservation`
           of `frame_stack` frames
         - `ProgressObservation`, setting the progress beside the frames
+        - `LimitBedroom`, truncating an episode from Blue's bedroom at the
+          limit the trainer sets
         - `FollowDemonstration`, starting each episode along `demonstration`
           under `tolerance`, where one is given
         - `RecordEpisodeStatistics`, recording each episode's return, length,
@@ -220,6 +227,7 @@ class Overworld(Env):
                 ShrinkObservation.wrapper_spec(shape=environment.frame_shape),
                 FrameStackObservation.wrapper_spec(stack_size=environment.frame_stack),
                 ProgressObservation.wrapper_spec(size=environment.grid_size),
+                LimitBedroom.wrapper_spec(),
                 *following,
                 RecordEpisodeStatistics.wrapper_spec(),
                 RecordOutcome.wrapper_spec(),

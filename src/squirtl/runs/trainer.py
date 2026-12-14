@@ -25,7 +25,7 @@ from squirtl.agent.learner         import DQN, Learner, RolloutAgent
 from squirtl.agent.schemas         import Algorithm, Measures, Update
 from squirtl.emulator.schemas      import Cartridge
 from squirtl.environment.overworld import Overworld
-from squirtl.environment.schemas   import Outcome, Recording
+from squirtl.environment.schemas   import Outcome, Pace, Recording
 from squirtl.environment.workers   import ignore_interrupts
 from squirtl.reward.schemas        import RewardSettings
 from squirtl.runs.benchmark        import Benchmark
@@ -518,6 +518,7 @@ class RolloutTrainer(Trainer):
         from the seed `seeds` draws for it, unless a checkpoint `handover`
         carries has already set each one back to its unfinished episode.
         """
+        self.pace  = Pace()
         self.tally = Tally(
             settings.agent.environments,
             settings.agent.algorithm.measures
@@ -543,6 +544,7 @@ class RolloutTrainer(Trainer):
             **dict(self.agent.checkpoint),
             episodes = self.finished,
             moments = Moments.model_validate(self.env.return_rms, from_attributes=True),
+            pace    = self.pace,
             slots   = [
                 Slot(
                     count     = count,
@@ -682,12 +684,20 @@ class RolloutTrainer(Trainer):
 
     def offer(self):
         """
-        Sets on every environment the starts the curriculum's windows give,
-        from which each of its next resets draws, where the run follows
-        a demonstration.
+        Sets on every environment the limit of the next bedroom episodes,
+        which `Pace` reads from the moving average of their successful
+        lengths, and the starts the curriculum's windows give, from
+        which each of its next resets draws, where the run follows a
+        demonstration.
         """
+        vector = self.env.unwrapped
+        vector.set_attr(
+            "bedroom_limit",
+            self.pace.limit(self.settings.environment)
+        )
+
         if self.curriculum:
-            self.env.unwrapped.set_attr("starts", self.curriculum.starts)
+            vector.set_attr("starts", self.curriculum.starts)
 
     def play(self) -> Iterator[int]:
         """
@@ -697,7 +707,8 @@ class RolloutTrainer(Trainer):
         of outcomes, then updates the agent on it. It records each episode
         an environment ends as that step returns, its measures averaged over
         the updates taken while it played, and has the curriculum take in
-        each one started along the demonstration.
+        each one started along the demonstration and the pace each bedroom
+        episode that reached the goal.
         """
         self.offer()
 
@@ -724,6 +735,11 @@ class RolloutTrainer(Trainer):
                         succeeded = final["succeeded"][slot].item(),
                         takeover  = takeover
                     )
+                elif outcome.terminated:
+                    self.pace = self.pace.took(
+                        outcome.length,
+                        self.settings.environment
+                    )
 
                 self.record(outcome, recording, self.tally.take(slot))
 
@@ -741,6 +757,8 @@ class RolloutTrainer(Trainer):
         unbroken one would.
         """
         super().restore(checkpoint)
+
+        self.pace = checkpoint.pace
 
         if checkpoint.syllabus:
             self.curriculum.restore(checkpoint.syllabus)
