@@ -6,6 +6,7 @@ reports.
 """
 
 from collections import deque
+from hashlib     import blake2b
 from itertools   import groupby, pairwise
 from time        import perf_counter
 from typing      import Self
@@ -239,7 +240,8 @@ class Shortener:
         `mark` describes and which differs from `marks[step]`, for presses
         reaching a mark of a step from `step` on that no battle is under way
         at, the latest such step where several share it, and expanding no
-        state with a mark already reached or a battle under way.
+        state already reached, so the search plays through a battle that
+        starts on the way.
 
         Returns:
             The presses and the step they rejoin, with the console on the
@@ -249,8 +251,9 @@ class Shortener:
             marks[later]: later
             for later in range(step, len(marks)) if not marks[later].battling
         }
-        frontier = deque([(self.console.state, b"")])
-        reached  = {mark}
+        state    = self.console.state
+        frontier = deque([(state, b"")])
+        reached  = {self.key(mark, state)}
 
         if mark in targets:
             return b"", targets[mark]
@@ -265,16 +268,29 @@ class Shortener:
                 self.console.load(state)
                 after = self.step(action)
 
-                if after.battling or after in reached:
-                    continue
-
                 if after in targets:
                     return path + bytes([action]), targets[after]
 
-                reached.add(after)
-                frontier.append((self.console.state, path + bytes([action])))
+                saved = self.console.state
+
+                if (key := self.key(after, saved)) in reached:
+                    continue
+
+                reached.add(key)
+                frontier.append((saved, path + bytes([action])))
 
         return None
+
+    @staticmethod
+    def key(mark: Mark, state: bytes) -> tuple[Mark, bytes]:
+        """
+        Names a state the search has reached by its mark alone outside a
+        battle, where the square and flags decide every later square, and by
+        a digest of the whole state within one, where the menus, the moves,
+        and the opponent's hit points that decide how it ends are not in the
+        mark.
+        """
+        return mark, blake2b(state, digest_size=16).digest() if mark.battling else b""
 
     def shorten(self, demonstration: Recording) -> Shortening:
         """

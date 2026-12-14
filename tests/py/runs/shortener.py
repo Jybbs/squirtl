@@ -183,20 +183,29 @@ def test_a_cut_changing_the_games_random_numbers_rejoins_or_is_dropped(
     )
 
 
-def test_a_cut_whose_later_press_starts_a_battle_is_dropped(
+def test_a_cut_whose_later_press_starts_a_battle_is_searched_through_it(
     cartridge : Cartridge,
     maze      : Callable[..., None]
 ):
     """
-    Asserts that the cut of three presses is left out where the presses
-    after it play a battle at a count the search's every first press
-    reaches, since the search expands no state with a battle under way.
+    Asserts that the cut of three presses is kept where the presses after
+    it play a battle at a count the search's every first press reaches,
+    since the search expands the states a battle holds, and that the
+    shortened presses still reach the goal with the flags in order.
     """
     maze(2, range(5, 6))
 
-    shortening, episode = shorten(16, cartridge, LOOP)
+    shortening, episode = shorten(64, cartridge, LOOP)
 
-    assert (shortening.recording.presses, episode.terminated) == (LOOP, True)
+    assert (
+        len(shortening.recording.presses) < len(LOOP),
+        list(episode.flags),
+        episode.terminated
+    ) == (
+        True,
+        [Event.EVENT_OAK_APPEARED_IN_PALLET, Event.EVENT_FOLLOWED_OAK_INTO_LAB],
+        True
+    )
 
 
 def test_each_cut_runs_to_the_last_step_sharing_its_mark_outside_a_battle():
