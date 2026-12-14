@@ -185,9 +185,10 @@ def test_affected_runs_the_modules_reaching_a_file_testmon_does_not_follow(
     Pins the test modules and folders `py:affected` hands pytest for one
     file changed since the merge base with `origin/main`, whether committed,
     modified, or untracked, after the arguments it forwards. A manifest, a
-    fixture file, a task, or a file a test module, helper, or conftest names
-    reaches them by path, while a Python file under test reaches none, since
-    `pytest-testmon` selects its tests by the lines they ran.
+    fixture file, a task, the `conftest.py` of a subfolder, or a file a test
+    module, helper, or conftest names reaches them by path, while any other
+    Python file reaches none, since `pytest-testmon` selects its tests by the
+    lines they ran.
     """
     branch(committed, path)
 
