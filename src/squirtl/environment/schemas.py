@@ -23,7 +23,7 @@ from typing           import Annotated, Self
 
 from squirtl.emulator.console import GameBoy
 from squirtl.emulator.schemas import Record, Symbol
-from squirtl.reward.schemas   import Event, Flag, Position, ProgressTally, Term
+from squirtl.reward.schemas   import Event, Flag, Map, Position, ProgressTally, Term
 
 type Compressed = Annotated[
     bytes,
@@ -94,9 +94,10 @@ class Ending(Record):
         Town or Oak's lab where the player stood in one, or `None` in a map
         with no scripted scene read.
         """
-        # `PALLET_TOWN` is map $00 and `OAKS_LAB` map $28 in pret/pokered's
-        # `constants/map_constants.asm`.
-        return {0x00: self.pallet_script, 0x28: self.lab_script}.get(self.position.map)
+        return {
+            Map.OAKS_LAB    : self.lab_script,
+            Map.PALLET_TOWN : self.pallet_script
+        }.get(self.position.map)
 
     @classmethod
     def read(cls, game_boy: GameBoy) -> Self:

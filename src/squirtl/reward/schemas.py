@@ -4,6 +4,7 @@ Defines the records the reward reads and writes:
 - `Term`, the terms a step's reward sums
 - `Event`, a flag in `wEventFlags` for each moment of the opening up to the Pokédex,
   which JSON holds as `Flag`, by name
+- `Map`, the maps the package tells apart
 - `Position`, the square of the map the player stands on
 - `RewardSettings`, what each term pays a step
 - `Score`, the reward one step earns, split by term
@@ -26,6 +27,16 @@ from squirtl.emulator.schemas import Record, Symbol, UnitInterval
 type Flag = Annotated[
     Event, PlainSerializer(attrgetter("name"), return_type=str, when_used="json")
 ]
+
+
+class Map(IntEnum):
+    """
+    The maps the package tells apart, each valued at its `wCurMap` constant
+    in pret/pokered's `constants/map_constants.asm`.
+    """
+
+    OAKS_LAB    = 0x28
+    PALLET_TOWN = 0x00
 
 
 class Position(Record):
