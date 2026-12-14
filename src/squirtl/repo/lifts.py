@@ -865,7 +865,7 @@ class SiteLifts(Manager):
         lagging its newest release.
         """
         # Matches a row from the package and its `(dev)` mark to the `Latest` cell,
-        # past the `*` Bun prints beside a version the release-age window holds back.
+        # past the `*` Bun prints where the release-age window holds back a newer one.
         latest = {
             row["name"]: row["latest"]
             for row in finditer(
