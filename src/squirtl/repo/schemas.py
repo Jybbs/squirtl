@@ -67,7 +67,8 @@ def command_lines(text: str) -> dict[int, tuple[str, ...]]:
     Splits the shell script `text` into the words of each command line,
     keyed by the line it opens on counting from 1, joining a line that ends
     in a backslash to the next, a line whose quote stays open to the line
-    closing it, and leaving out comments and blank lines. Each line splits as `shell_words` splits it.
+    closing it, and leaving out comments and blank lines. Each line splits
+    as `shell_words` splits it.
 
     Raises:
         ValueError: Where a quote opens and never closes.

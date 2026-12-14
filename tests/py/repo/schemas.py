@@ -371,7 +371,7 @@ def test_command_lines_join_continued_lines_and_drop_comments():
     }
 
 
-def test_command_lines_join_a_quote_open_across_lines():
+def test_command_lines_keep_a_quote_open_across_lines():
     """
     Pins that a quote left open at a line's end continues to the line
     closing it, the command keyed by the line it opens on, and that a quote
