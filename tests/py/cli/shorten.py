@@ -30,7 +30,7 @@ from squirtl.runs.settings         import RunSettings
 def source(
     accepted : None,
     clone    : Path,
-    maze     : Callable[[int], None],
+    maze     : Callable[..., None],
     rom      : Path
 ) -> Run:
     """

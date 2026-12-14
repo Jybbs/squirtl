@@ -10,12 +10,15 @@ Pins `Shortener` cutting the detours out of a demonstration, covering:
   dropped where the search's bound passes first
 - The shortened presses played from Blue's bedroom, reaching the goal with
   every flag in the order the demonstration sets them
+- Marks reading a battle under way from the console
+- Shortened presses refused where they set the flags in another order or end
+  short of the goal
 - The steps the curriculum would train, which grow with the square of a
   segment's end
 """
 
 from collections.abc import Callable
-from pytest          import approx, mark, param
+from pytest          import MonkeyPatch, approx, mark, param, raises
 
 from squirtl.emulator.schemas      import Cartridge
 from squirtl.environment.overworld import Overworld
@@ -50,6 +53,23 @@ def at(x: int, *, battling: bool = False) -> Mark:
     )
 
 
+def playing(cartridge: Cartridge) -> Overworld:
+    """
+    Builds the overworld of `cartridge` that plays toward
+    `EVENT_FOLLOWED_OAK_INTO_LAB`.
+    """
+    settings = RunSettings(
+        environment = EnvironmentSettings(goal=Event.EVENT_FOLLOWED_OAK_INTO_LAB)
+    )
+
+    return Overworld(
+        cartridge,
+        settings.emulator,
+        settings.environment,
+        settings.reward
+    )
+
+
 def shorten(
     bound         : int,
     cartridge     : Cartridge,
@@ -63,25 +83,34 @@ def shorten(
     Returns:
         The shortening beside the episode its presses record.
     """
-    settings = RunSettings(
-        environment = EnvironmentSettings(goal=Event.EVENT_FOLLOWED_OAK_INTO_LAB)
-    )
-
-    with Overworld(
-        cartridge,
-        settings.emulator,
-        settings.environment,
-        settings.reward
-    ) as overworld:
+    with playing(cartridge) as overworld:
         shortener  = Shortener(bound, overworld)
         shortening = shortener.shorten(Recording(presses=demonstration, timer_div=0))
 
         return shortening, shortener.episode(shortening.recording)
 
 
+def test_a_battle_under_way_is_read_into_the_mark_of_each_step(
+    cartridge : Cartridge,
+    maze      : Callable[..., None]
+):
+    """
+    Asserts that the marks of a demonstration are battling at each count of
+    presses the walk holds a battle at, and at no other.
+    """
+    maze(0, range(2, 4))
+
+    with playing(cartridge) as overworld:
+        marks = Shortener(1, overworld).trace(
+            Recording(presses=bytes([RIGHT] * 4), timer_div=0)
+        )
+
+    assert [mark.battling for mark in marks] == [False, True, True, False, False]
+
+
 def test_a_cut_leaving_the_later_presses_as_they_played_shortens_each_segment(
     cartridge : Cartridge,
-    maze      : Callable[[int], None]
+    maze      : Callable[..., None]
 ):
     """
     Asserts that the stretch of three presses leaving the player where it
@@ -99,18 +128,6 @@ def test_a_cut_leaving_the_later_presses_as_they_played_shortens_each_segment(
     ) == (bytes([RIGHT]) * 8, [6, 10], [3, 7], True)
 
 
-def test_each_cut_runs_to_the_last_step_sharing_its_mark_outside_a_battle():
-    """
-    Asserts that each cut runs from a step to the last that shares its mark
-    with none overlapping another, and that two steps sharing a mark under a
-    battle make no cut.
-    """
-    marks = [at(0), at(1), at(0), at(1), at(2), at(2)]
-    held  = [at(0, battling=True), at(0, battling=True)]
-
-    assert (Shortener.cuts(marks), Shortener.cuts(held)) == ([(0, 2), (4, 5)], [])
-
-
 @mark.parametrize(
     ("bound", "rows", "presses"),
     [
@@ -126,13 +143,20 @@ def test_each_cut_runs_to_the_last_step_sharing_its_mark_outside_a_battle():
             bytes([RIGHT] * 3 + [UP, UP] + [RIGHT] * 5),
             id = "a-rejoin-two-presses-away"
         ),
+        param(
+            5,
+            2,
+            bytes([RIGHT] * 3 + [UP, UP] + [RIGHT] * 5),
+            id = "a-rejoin-at-the-smallest-bound"
+        ),
+        param(4, 2, LOOP, id="a-cut-dropped-one-state-short-of-the-bound"),
         param(1, 2, LOOP, id="a-cut-dropped-at-the-bound")
     ]
 )
 def test_a_cut_changing_the_games_random_numbers_rejoins_or_is_dropped(
     bound     : int,
     cartridge : Cartridge,
-    maze      : Callable[[int], None],
+    maze      : Callable[..., None],
     presses   : bytes,
     rows      : int
 ):
@@ -157,6 +181,63 @@ def test_a_cut_changing_the_games_random_numbers_rejoins_or_is_dropped(
         [Event.EVENT_OAK_APPEARED_IN_PALLET, Event.EVENT_FOLLOWED_OAK_INTO_LAB],
         True
     )
+
+
+def test_a_cut_whose_later_press_starts_a_battle_is_dropped(
+    cartridge : Cartridge,
+    maze      : Callable[..., None]
+):
+    """
+    Asserts that the cut of three presses is left out where the presses
+    after it play a battle at a count the search's every first press
+    reaches, since the search expands no state with a battle under way.
+    """
+    maze(2, range(5, 6))
+
+    shortening, episode = shorten(16, cartridge, LOOP)
+
+    assert (shortening.recording.presses, episode.terminated) == (LOOP, True)
+
+
+def test_each_cut_runs_to_the_last_step_sharing_its_mark_outside_a_battle():
+    """
+    Asserts that each cut runs from a step to the last that shares its mark
+    with none overlapping another, and that two steps sharing a mark under a
+    battle make no cut.
+    """
+    marks = [at(0), at(1), at(0), at(1), at(2), at(2)]
+    held  = [at(0, battling=True), at(0, battling=True)]
+
+    assert (Shortener.cuts(marks), Shortener.cuts(held)) == ([(0, 2), (4, 5)], [])
+
+
+@mark.parametrize(
+    "demonstration",
+    [
+        param(bytes([RIGHT]) * 5, id="a-demonstration-short-of-the-goal"),
+        param(LOOP, id="presses-setting-the-flags-in-another-order")
+    ]
+)
+def test_shortened_presses_in_another_flag_order_or_short_of_the_goal_raise(
+    cartridge     : Cartridge,
+    demonstration : bytes,
+    maze          : Callable[..., None],
+    monkeypatch   : MonkeyPatch
+):
+    """
+    Asserts that presses which set the flags in another order than the
+    demonstration does, or end where the goal is unset, raise a `ValueError`
+    in place of a recording.
+    """
+    maze(0)
+    monkeypatch.setattr(
+        Shortener,
+        "apply",
+        lambda self, cuts, demonstration, marks: bytes([RIGHT]) * 5
+    )
+
+    with raises(ValueError, match="shortened presses"):
+        shorten(16, cartridge, demonstration)
 
 
 def test_the_steps_a_curriculum_trains_grow_with_the_square_of_a_segments_end():

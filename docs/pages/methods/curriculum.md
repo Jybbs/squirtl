@@ -27,17 +27,17 @@ A window moves back from each segment's end to Blue's bedroom, by 12.5 steps on 
 
 The shortened demonstration is a run of its own under `data/runs/`, whose record names the search it shortens and whose settings, the reward among them, are the search's. `--curriculum.demonstration` reads it and `squirtl watch` plays it as it plays any search. The command logs each segment's end before and after shortening, beside the steps the curriculum would train at the demonstration's pace.
 
-The search run `20261114T150123.008714Z` reaches `EVENT_GOT_POKEDEX` in 10,429 presses, and its seven segments end at the steps below, which at that pace train about 213 million steps.
+The search run `20261114T150123.008714Z` reaches `EVENT_GOT_POKEDEX` in 10,429 presses and its shortened demonstration in 2,060. The seven segments of each end at the steps below, which at that pace train about 213 million steps before shortening and 10.5 million after.
 
-| **Segment** | **Ends at Step** | **Steps Trained** |
-|---|---|---|
-| 0 | 392 | 202,962 |
-| 1 | 487 | 311,368 |
-| 2 | 613 | 490,792 |
-| 3 | 807 | 846,511 |
-| 4 | 1,355 | 2,371,792 |
-| 5 | 7,350 | 69,266,400 |
-| 6 | 10,429 | 139,384,836 |
+| **Segment** | **Ends at Step** | **Steps Trained** | **Ends Once Shortened** | **Steps Trained Once Shortened** |
+|---|---|---|---|---|
+| 0 | 391 | 201,944 | 126 | 22,337 |
+| 1 | 486 | 310,107 | 221 | 66,052 |
+| 2 | 612 | 489,208 | 347 | 159,676 |
+| 3 | 806 | 844,430 | 541 | 383,288 |
+| 4 | 1,354 | 2,368,308 | 1,089 | 1,535,403 |
+| 5 | 7,349 | 69,247,569 | 1,500 | 2,904,000 |
+| 6 | 10,428 | 139,358,124 | 2,059 | 5,459,480 |
 
 ## Playing Back a Start
 

@@ -55,6 +55,8 @@ def shorten(
     - A cartridge the emulator refuses, or one leaving a state of another
       digest than the run recorded
     - A demonstration whose own presses play other squares than it did
+    - Shortened presses that set the flags in another order than the
+      demonstration does or end short of the goal
     - A working directory no git clone holds
     """
     listen()
