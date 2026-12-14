@@ -49,12 +49,13 @@ describe('Key as a strip', () => {
   })
 
   it('keeps each entry within its column and lets its name wrap at any width', () => {
-    const key = mount(Key, { props: { entries: ENTRIES } })
+    const key     = mount(Key, { props: { entries: ENTRIES } })
+    const entries = key.findAll('ul > li')
+    const parts   = [...entries, ...key.findAll('ul > li > span:nth-child(2)')]
 
-    expect(key.findAll('ul > li').map(entry => entry.classes('max-w-full'))).toStrictEqual([true, true])
-    expect(key.findAll('ul > li > span:nth-child(2)').map(name => [
-      name.classes('whitespace-nowrap'), name.classes('@max-sm:whitespace-normal')
-    ])).toStrictEqual([[false, false], [false, false]])
+    expect(entries.map(entry => entry.classes('max-w-full'))).toStrictEqual([true, true])
+    expect(parts.flatMap(part => part.classes().filter(name => /nowrap|truncate|ellipsis/u.test(name))))
+      .toStrictEqual([])
   })
 
   it('dims no entry while none is lit', () => {
