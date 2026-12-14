@@ -7,7 +7,7 @@ lock_scripts() {
 
 lock_window() {
   awk -v table="$2" -v window="$3" '
-    { sub(/^# /, "") }
+    FILENAME !~ /\.toml$/ { sub(/^# /, "") }
     /^\[/ { current = $0 }
     current == table && $0 ~ window { found = 1 }
     END { exit !found }

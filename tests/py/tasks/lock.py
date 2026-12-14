@@ -268,9 +268,19 @@ def test_relock_re_resolves_every_lockfile(
         ),
         param("pyproject.toml", None, id="uv-missing"),
         param(
+            "pyproject.toml",
+            '[tool.uv]\n# exclude-newer = "3 days"\n',
+            id = "uv-commented"
+        ),
+        param(
             ".mise/bunfig.toml",
             "[install]\nminimumReleaseAge = 86400\n",
             id = "bun-shorter"
+        ),
+        param(
+            ".mise/bunfig.toml",
+            "[install]\nminimumReleaseAge = 2592000\n",
+            id = "bun-longer"
         ),
         param(
             ".mise/bunfig.toml",
