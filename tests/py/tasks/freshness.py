@@ -9,16 +9,19 @@ Each case reads the header of a task file, never starting mise or the task.
 """
 
 from collections.abc import Callable
+from pathlib         import PurePath
 from pytest          import Config, mark, param
 from re              import MULTILINE, search
 from tomllib         import loads
 
-SOURCED = [
+PYTEST_TASKS = ["py/coverage", "py/snapshots", "py/split", "py/test"]
+SITE_PATHS   = ["bun.lock", "docs/pages", "package.json", "tests/site/clock.test.ts"]
+SITE_TASKS   = ["site/coverage", "site/test"]
+SOURCED      = [
     "gha/lint", "lock/check", "py/coverage", "py/lint", "py/snapshots", "py/split",
     "py/test", "site/coverage", "site/cruft", "site/draw", "site/links",
     "site/lint", "site/press", "site/proof", "site/test", "site/typecheck"
 ]
-
 SOURCELESS = [
     "docs/write", "gha/brief.py", "gha/cut.py", "gha/prune.py", "lock/advisories.py",
     "lock/sync", "py/affected", "py/combine.py", "py/format",
@@ -26,6 +29,18 @@ SOURCELESS = [
     "repo/ci", "repo/labels.py", "repo/lift.py", "repo/rulesets.py",
     "repo/skim", "site/affected", "site/install", "site/serve"
 ]
+SUITE_PATHS = [
+    "pyproject.toml", "src/squirtl/cli/__init__.py",
+    "tests/py/common/agents.py", "uv.lock"
+]
+
+
+def coverage_config(pytestconfig: Config) -> dict:
+    """
+    Reads the `[tool.coverage]` table of `pyproject.toml`.
+    """
+    manifest = (pytestconfig.rootpath / "pyproject.toml").read_text()
+    return loads(manifest)["tool"]["coverage"]
 
 
 def declares(pytestconfig: Config, task: str) -> bool:
@@ -35,6 +50,19 @@ def declares(pytestconfig: Config, task: str) -> bool:
     """
     header = (pytestconfig.rootpath / ".mise/tasks" / task).read_text()
     return bool(search(r"^# ?MISE sources\s*=", header, MULTILINE))
+
+
+def header(pytestconfig: Config, task: str) -> dict:
+    """
+    Parses the `#MISE` lines opening the file of `task`, its path under
+    `.mise/tasks/`, as the TOML table mise reads them as.
+    """
+    lines = (pytestconfig.rootpath / ".mise/tasks" / task).read_text().splitlines()
+    return loads(
+        "\n".join(
+            line.removeprefix("#MISE") for line in lines if line.startswith("#MISE")
+        )
+    )
 
 
 @mark.parametrize("task", SOURCED)
@@ -70,16 +98,44 @@ def test_task_outputs_are_where_coverage_writes(
     `pyproject.toml` configures coverage to write, which the header can only
     restate, so a moved report leaves the task's skip stale.
     """
-    root   = pytestconfig.rootpath
-    lines  = (root / ".mise/tasks" / task).read_text().splitlines()
-    header = loads(
-        "\n".join(
-            line.removeprefix("#MISE") for line in lines if line.startswith("#MISE")
-        )
-    )
-    coverage = loads((root / "pyproject.toml").read_text())["tool"]["coverage"]
+    assert header(pytestconfig, task)["outputs"] == paths(coverage_config(pytestconfig))
 
-    assert header["outputs"] == paths(coverage)
+
+def test_every_run_loads_the_unskipped_plugin(pytestconfig: Config):
+    """
+    Pins that `pyproject.toml` loads the plugin that fails each skip on
+    every run, so no passing run prints a skip a later run would hide.
+    """
+    assert pytestconfig.pluginmanager.has_plugin("common.unskipped")
+
+
+@mark.parametrize(
+    ("task", "path"),
+    [
+        param(task, path, id=f"{task}-{path}")
+        for task in PYTEST_TASKS
+        for path in SUITE_PATHS
+    ] + [
+        param(task, path, id=f"{task}-{path}")
+        for task in SITE_TASKS
+        for path in SITE_PATHS
+    ]
+)
+def test_suite_task_sources_reach_the_files_it_reads(
+    path         : str,
+    pytestconfig : Config,
+    task         : str
+):
+    """
+    Pins that a path the suite reads matches a `sources` glob of each task
+    running it, so an edit to that path never leaves the task skipped.
+    """
+    sources = header(pytestconfig, task)["sources"]
+    skipped = [glob.removeprefix("!") for glob in sources if glob.startswith("!")]
+    reached = [glob for glob in sources if not glob.startswith("!")]
+
+    assert any(PurePath(path).full_match(glob) for glob in reached)
+    assert not any(PurePath(path).full_match(glob) for glob in skipped)
 
 
 def test_every_task_is_listed_once(pytestconfig: Config):
@@ -95,6 +151,16 @@ def test_every_task_is_listed_once(pytestconfig: Config):
     }
 
     assert sorted(SOURCED + SOURCELESS) == sorted(files)
+
+
+def test_press_rebuilds_on_the_coverage_report(pytestconfig: Config):
+    """
+    Pins that `site/press` lists the JSON report coverage writes among its
+    sources, so a new report rebuilds the figure the site serves from it.
+    """
+    report = coverage_config(pytestconfig)["json"]["output"]
+
+    assert report in header(pytestconfig, "site/press")["sources"]
 
 
 @mark.parametrize("task", SOURCELESS)
