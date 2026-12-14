@@ -124,6 +124,25 @@ def test_a_run_following_a_demonstration_at_an_absolute_path_is_refused(
         Trained.read(folder)
 
 
+def test_a_run_groups_the_truncated_episodes_of_its_last_evaluation_alone(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that a run's stops come from its last evaluation, holding one for a
+    last evaluation of truncated episodes and none where its last evaluation
+    reaches the goal, whatever the evaluations before it held.
+    """
+    truncated = Trained.read(recorded(checkout, [0.75, 0.25], 1))
+    reached   = Trained.read(recorded(checkout, [0.25, 0.75], 2))
+
+    assert truncated is not None
+    assert reached is not None
+    assert (
+        [(stop.count, stop.map) for stop in truncated.stops],
+        reached.stops
+    ) == ([(1, None)], ())
+
+
 def test_a_run_holding_no_baseline_is_refused(
     checkout: Callable[[Mapping[str, str]], None]
 ):
@@ -228,35 +247,6 @@ def test_comparisons_follow_the_agents_name_and_then_the_curriculum(
     ] == [(Algorithm.PPO, False), (Algorithm.PQN, False), (Algorithm.PQN, True)]
 
 
-def test_each_score_carries_ppos_share_at_its_most_likely_action(
-    checkout: Callable[[Mapping[str, str]], None]
-):
-    """
-    Pins that a score reads the share of PPO's episodes at its most likely
-    action reaching the goal beside the sampled share each comparison reads,
-    and `None` for an evaluation holding no such episodes, the baseline's
-    among them.
-    """
-    folder = recorded(
-        checkout = checkout,
-        rewards  = [0.25],
-        second   = 1,
-        settings = RunSettings(agent=AgentSettings(algorithm=Algorithm.PPO))
-    )
-    evaluation = Evaluation.model_validate_json(
-        (folder / "evaluations.jsonl").read_text()
-    ).model_copy(update={"argmax": [outcome(0.75, terminated=True)]})
-    (folder / "evaluations.jsonl").write_text(evaluation.model_dump_json() + "\n")
-
-    run = Trained.read(folder)
-
-    assert run is not None
-    assert [(score.argmax, score.reached) for score in (*run.scores, run.baseline)] == [
-        (1.0, 0.0),
-        (None, 0.0)
-    ]
-
-
 @mark.parametrize(
     ("algorithm", "argmax"),
     [
@@ -288,6 +278,35 @@ def test_an_evaluation_whose_argmax_episodes_do_not_match_its_agent_is_refused(
 
     with raises(ValueError, match=rf"of {algorithm.name} whose episodes"):
         Trained.read(folder)
+
+
+def test_each_score_carries_ppos_share_at_its_most_likely_action(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that a score reads the share of PPO's episodes at its most likely
+    action reaching the goal beside the sampled share each comparison reads,
+    and `None` for an evaluation holding no such episodes, the baseline's
+    among them.
+    """
+    folder = recorded(
+        checkout = checkout,
+        rewards  = [0.25],
+        second   = 1,
+        settings = RunSettings(agent=AgentSettings(algorithm=Algorithm.PPO))
+    )
+    evaluation = Evaluation.model_validate_json(
+        (folder / "evaluations.jsonl").read_text()
+    ).model_copy(update={"argmax": [outcome(0.75, terminated=True)]})
+    (folder / "evaluations.jsonl").write_text(evaluation.model_dump_json() + "\n")
+
+    run = Trained.read(folder)
+
+    assert run is not None
+    assert [(score.argmax, score.reached) for score in (*run.scores, run.baseline)] == [
+        (1.0, 0.0),
+        (None, 0.0)
+    ]
 
 
 def test_estimates_hold_whatever_order_the_runs_names_list_in(

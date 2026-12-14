@@ -261,6 +261,21 @@ def test_an_outcome_written_without_an_ending_reads_it_as_absent():
     assert Outcome(**line).ending is None
 
 
+def test_an_outcomes_last_flag_is_the_one_first_set_latest():
+    """
+    Asserts that an outcome names as its last flag the one whose first
+    setting came at the latest step, whatever order the flags are held in,
+    and none where its steps set none.
+    """
+    flags = {Event.EVENT_GOT_STARTER: 9, Event.EVENT_OAK_ASKED_TO_CHOOSE_MON: 4}
+
+    assert [
+        outcome(flags=flags).last_flag,
+        outcome(flags=dict(reversed(flags.items()))).last_flag,
+        outcome().last_flag
+    ] == [Event.EVENT_GOT_STARTER, Event.EVENT_GOT_STARTER, None]
+
+
 def test_the_settings_read_the_screen_and_the_clock_pyboy_declares():
     """
     Asserts that the settings keep a frame shape of PyBoy's `ROWS`
