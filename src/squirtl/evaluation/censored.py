@@ -134,13 +134,14 @@ class Times(Record):
         Estimates the probability that a seed of these times sets the flag
         sooner than a seed of `other`, and its exact one-sided p-value over
         every division of the pooled seeds between the two settings. A seed
-        ranks ahead of another only where it set the flag at a lower count,
-        so a pair of equal counts and a pair whose earlier seed never set
-        the flag count as ties.
+        ranks ahead of another where it set the flag at a lower count, or at
+        the count at which the other's run ended without setting it, so two
+        seeds setting the flag at one count and a pair whose earlier seed
+        never set it count as ties.
         """
         counts  = array(self.counts + other.counts)
         reached = array(self.reached + other.reached)
-        ahead   = reached[:, None] & (counts[:, None] < counts)
+        ahead   = reached[:, None] & (counts[:, None] <= counts)
         margin  = ahead.astype(int) - ahead.T
         first   = arange(len(self.counts))
         second  = arange(len(self.counts), len(counts))

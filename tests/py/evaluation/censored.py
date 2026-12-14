@@ -44,6 +44,13 @@ def times(*counts: int, unreached: int = 0) -> Times:
             id = "a-seed-censored-after-the-others"
         ),
         param(
+            Times(counts=(2, 3, 5, 6), reached=(True, False, True, True)),
+            (2, 5, 6),
+            (0.25, 0.625, 1.0),
+            5,
+            id = "a-seed-censored-before-the-others"
+        ),
+        param(
             times(2, unreached=3),
             (2,),
             (0.25,),
@@ -132,6 +139,20 @@ def test_the_curve_is_the_kaplan_meier_share_of_seeds_holding_the_flag(
             id = "a-censored-seed-never-ahead"
         ),
         param(
+            times(100, 100, 100, 100, 100),
+            times(unreached=5),
+            1.0,
+            1 / 252,
+            id = "setting-it-at-a-censored-end-is-sooner"
+        ),
+        param(
+            Times(counts=(1, 1, 1, 1, 1), reached=(False,) * 5),
+            times(2, 3, 4, 5, 6),
+            0.5,
+            152 / 252,
+            id = "a-seed-censored-sooner-never-ahead"
+        ),
+        param(
             times(1, 2, 3),
             times(4, 5),
             1.0,
@@ -156,10 +177,11 @@ def test_the_probability_counts_a_pair_censoring_leaves_unordered_as_a_tie(
     """
     Asserts that a setting's probability of setting the flag sooner counts
     each pair of seeds one way where the earlier seed set the flag at a
-    lower count, and a pair of equal counts or one whose earlier seed never
-    set it as a tie worth half, and that the exact one-sided p-value is the
-    share of divisions of the pooled seeds, the observed one included, at
-    least as favorable, reaching 0.05 at 21 of 25 pairs and missing it at
+    lower count or at the count the other's run ended at, and a pair of
+    seeds setting it at one count or one whose earlier seed never set it as
+    a tie worth half, and that the exact one-sided p-value is the share of
+    divisions of the pooled seeds, the observed one included, at least as
+    favorable, reaching 0.05 at 21 of 25 pairs and missing it at
     20.
     """
     result = first.sooner(second)
