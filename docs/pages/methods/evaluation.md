@@ -50,6 +50,12 @@ Successive halving, which Li et al.[^li2018] define as dropping the worst half a
 
 Five seeds per group bound how small a correlation these tests can tell from none. Where a signal ties no seeds, the pooled correlation over four groups must reach 0.50 in either direction for its p-value to fall below 0.05 and 0.79 to clear the correction, and over PPO's two groups it must reach 0.75 and 1.00. A run's ranking is therefore read from its last evaluation alone.
 
+## Comparing Two Settings
+
+Two settings of a search are compared on the presses or steps each seed took to set a flag, read as a time censored at the run's end where the seed never sets it. A setting's Kaplan-Meier estimate[^kaplan1958] is the share of its seeds holding the flag by each count, with its median where half of the seeds set it. The probability that a seed of one setting sets the flag sooner than a seed of the other counts a pair that censoring leaves unordered as a tie, as Gehan[^gehan1965] orders censored pairs, and its one-sided p-value is the share of divisions of the pooled seeds between the two settings, the observed one included, whose probability is at least the observed one, every division counted.
+
+Over five seeds per setting, 252 divisions are possible. Where no pair ties, the p-value falls to 0.05 or below only where one setting sets the flag sooner in at least 21 of the 25 pairs, which is 12 of 252 divisions, 0.048, whereas 20 pairs leave 19 of 252, 0.075. A signed-rank test on five paired seeds cannot fall below a two-sided 0.0625.
+
 ## The Released Runs
 
 A release may attach the runs the [Results](../results/index.md) section measures, each holding its settings, its recorded episodes, and the weights of its last checkpoint, with no optimizer state and no replay memory. A search committed beside them is attached as a demonstration, holding its settings and the episode reaching the goal with no checkpoint, so `squirtl watch` plays it and no selection of the trained runs matches it. On a release that attaches them, `squirtl fetch` unpacks its runs under `data/runs/`, and `squirtl evaluate --release <tag>` measures again the runs `--agent`, `--start`, and `--seed` select, or every seed of the recommended run's agent and start without them, on a cartridge at `data/rom.gb`, refusing one whose intro leaves the console in another state than the run recorded. A fetched run holds no evaluation, so every episode plays afresh.
@@ -77,3 +83,7 @@ The table below is written from the help `squirtl train` prints for each `--eval
 [^agarwal2021]: Agarwal et al. 2021. "Deep Reinforcement Learning at the Edge of the Statistical Precipice." *Advances in Neural Information Processing Systems* 34: 29304–29320. <https://proceedings.neurips.cc/paper/2021/hash/f514cec81cb148559cf475e7426eed5e-Abstract.html>
 
 [^li2018]: Li et al. 2018. "Hyperband: A Novel Bandit-Based Approach to Hyperparameter Optimization." *Journal of Machine Learning Research* 18(185): 1–52. <https://jmlr.org/papers/v18/16-558.html>
+
+[^kaplan1958]: Kaplan and Meier 1958. "Nonparametric Estimation from Incomplete Observations." *Journal of the American Statistical Association* 53(282): 457–481. <https://doi.org/10.1080/01621459.1958.10501452>
+
+[^gehan1965]: Gehan 1965. "A Generalized Wilcoxon Test for Comparing Arbitrarily Singly-Censored Samples." *Biometrika* 52(1–2): 203–224. <https://doi.org/10.1093/biomet/52.1-2.203>
