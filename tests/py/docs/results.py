@@ -555,8 +555,8 @@ def test_truncated_episodes_group_by_their_last_flag_map_and_scene():
     """
     def ended(joy_ignore: int, map: int) -> Finale:
         """
-        Builds the ending of an episode standing on `map` in the first
-        scene.
+        Builds the ending of an episode standing on `map`, its Pallet Town
+        script 5 and its lab's 3.
         """
         return Finale(
             battle        = 0,
