@@ -12,7 +12,7 @@ lock_window() {
 lock_windows() {
   local script status=0
   lock_window pyproject.toml '^exclude-newer +=  *"3 days"$' || status=1
-  lock_window bunfig.toml '^minimumReleaseAge +=  *259200$' || status=1
+  lock_window .mise/bunfig.toml '^minimumReleaseAge +=  *259200$' || status=1
   lock_window .mise/config.toml '^minimum_release_age +=  *"3d"$' || status=1
   while IFS= read -r script; do
     lock_window "$script" '^# exclude-newer +=  *"3 days"$' || status=1

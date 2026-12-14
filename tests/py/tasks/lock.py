@@ -17,11 +17,17 @@ from pathlib         import Path
 from pytest          import Config, MonkeyPatch, fixture, mark, param
 from subprocess      import CompletedProcess, run
 
-BUN     = "bun install --dry-run --frozen-lockfile"
+BUN     = "bun install --config=.mise/bunfig.toml --dry-run --frozen-lockfile"
 CHECK   = "mise lock --check"
 DRY_RUN = "mise lock --dry-run --json --quiet"
 INSTALL = "mise install --dry-run --force"
+SCRIPT  = '# /// script\n# [tool.uv]\n# exclude-newer = "3 days"\n# ///\n'
 UV      = "uv lock --check"
+WINDOWS = {
+    ".mise/bunfig.toml" : "[install]\nminimumReleaseAge = 259200\n",
+    ".mise/config.toml" : '[settings]\nminimum_release_age = "3d"\n',
+    "pyproject.toml"    : 'exclude-newer = "3 days"\n'
+}
 
 
 @fixture
@@ -60,10 +66,21 @@ def scripts(tmp_path: Path) -> str:
     tasks = tmp_path / ".mise/tasks/gha"
 
     tasks.mkdir(parents=True)
-    (tasks / "brief.py").write_text("# /// script\n# ///\n", encoding="utf-8")
+    (tasks / "brief.py").write_text(SCRIPT, encoding="utf-8")
     (tasks / "prune.py").write_text("print()\n", encoding="utf-8")
 
     return ".mise/tasks/gha/brief.py"
+
+
+@fixture(autouse=True)
+def windows(tmp_path: Path):
+    """
+    Writes the three manifests `lock:check` holds to a 3-day release-age
+    window under `tmp_path`, each carrying the window its tool reads.
+    """
+    for name, text in WINDOWS.items():
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
 
 
 @fixture(autouse=True)
@@ -235,5 +252,51 @@ def test_relock_re_resolves_every_lockfile(
     assert calls() == [
         "mise lock", "uv lock --no-locked",
         f"uv lock --no-locked --script {scripts}",
-        "bun install --lockfile-only"
+        "bun install --config=.mise/bunfig.toml --lockfile-only"
     ]
+
+
+@mark.parametrize(
+    ("name", "text"),
+    [
+        param("pyproject.toml", 'exclude-newer = "7 days"\n', id="uv-wider"),
+        param("pyproject.toml", None, id="uv-missing"),
+        param(
+            ".mise/bunfig.toml",
+            "[install]\nminimumReleaseAge = 86400\n",
+            id = "bun-shorter"
+        ),
+        param(
+            ".mise/config.toml",
+            '[settings]\nminimum_release_age = "1d"\n',
+            id = "mise-shorter"
+        ),
+        param(".mise/tasks/gha/brief.py", "# /// script\n# ///\n", id="script-unset")
+    ]
+)
+def test_a_manifest_off_the_three_day_window_fails_the_task_before_any_step(
+    checked   : Callable[[], CompletedProcess[str]],
+    name      : str,
+    scripts   : str,
+    stand_ins : Path,
+    text      : str | None,
+    tmp_path  : Path
+):
+    """
+    Pins that the task exits 1 naming the manifest, and runs no step, where
+    `pyproject.toml`, `.mise/bunfig.toml`, `.mise/config.toml`, or a task
+    script declaring its own dependencies sets a window other than 3 days or
+    none, or where a manifest is missing.
+    """
+    path = tmp_path / name
+
+    if text is None:
+        path.unlink()
+    else:
+        path.write_text(text, encoding="utf-8")
+
+    result = checked()
+
+    assert result.returncode == 1
+    assert f"{name} does not match" in result.stderr
+    assert not stand_ins.exists()

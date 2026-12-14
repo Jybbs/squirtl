@@ -2281,26 +2281,34 @@ def test_site_pushes_read_a_pages_workflow_with_no_paths_filter(
 @mark.parametrize(
     ("paths", "found"),
     [
-        param("[bun.lock, bunfig.toml, package.json, tests/**]", [], id="clean"),
+        param("[bun.lock, .mise/bunfig.toml, package.json, tests/**]", [], id="clean"),
         param(
-            "[bun.lock, bunfig.toml, tests/**]",
+            "[bun.lock, .mise/bunfig.toml, tests/**]",
             [("package.json", "`package.json`")],
             id = "manifest"
         ),
-        param("[bunfig.toml, package.json, tests/**]", [("bun.lock", "`bun.lock`")], id="lockfile"),
-        param("[bun.lock, package.json, tests/**]", [("bunfig.toml", "`bunfig.toml`")], id="bunfig"),
         param(
-            "[bun.lock, bunfig.toml, package.json]",
+            "[.mise/bunfig.toml, package.json, tests/**]",
+            [("bun.lock", "`bun.lock`")],
+            id = "lockfile"
+        ),
+        param(
+            "[bun.lock, package.json, tests/**]",
+            [(".mise/bunfig.toml", "`.mise/bunfig.toml`")],
+            id = "bunfig"
+        ),
+        param(
+            "[bun.lock, .mise/bunfig.toml, package.json]",
             [("tests/**", "`tests/py/a.py` and 1 more")],
             id = "suites"
         ),
         param(
-            "[bun.lock, bunfig.toml, package.json, tests/**, '!tests/site/**']",
+            "[bun.lock, .mise/bunfig.toml, package.json, tests/**, '!tests/site/**']",
             [("tests/**", "`tests/site/a.test.ts`")],
             id = "negated"
         ),
         param(
-            "[bun.lock, bunfig.toml, package.json, tests/py/**, tests/site/**]",
+            "[bun.lock, .mise/bunfig.toml, package.json, tests/py/**, tests/site/**]",
             [],
             id = "each-suite"
         )
@@ -2312,11 +2320,12 @@ def test_site_pushes_report_each_pattern_the_pages_filter_leaves_out(
     scan  : Scan
 ):
     """
-    Pins that the site's pushes check reports each of the root manifest,
-    the root lockfile, `bunfig.toml`, and the files under `tests/` that a
-    push can touch without running `🕹️ Pages`, on the line of its push
-    filter, naming the first file left out and counting the rest, whereas
-    `docs/package.json` and another workflow's filter are not held to it.
+    Pins that the site's pushes check reports, on the line of the push
+    filter of `🕹️ Pages`, each of the root manifest, the root lockfile,
+    `.mise/bunfig.toml`, and the files under `tests/` that a push can touch
+    without running it, naming the first file left out and counting the
+    rest, whereas `docs/package.json` and another workflow's filter are not
+    held to it.
     """
     findings = scan(
         SitePushes,
@@ -2327,7 +2336,7 @@ def test_site_pushes_report_each_pattern_the_pages_filter_leaves_out(
         Tree(
             files = [
                 Path("bun.lock"),
-                Path("bunfig.toml"),
+                Path(".mise/bunfig.toml"),
                 Path("docs/package.json"),
                 Path("package.json"),
                 Path("tests/py/a.py"),

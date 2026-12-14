@@ -10,13 +10,13 @@ on:
     paths:
       - .github/actions/provision/action.yml
       - .github/workflows/pages.yml
-      - .mise/config.toml
       - .mise/bin/pytest
+      - .mise/bunfig.toml
+      - .mise/config.toml
       - .mise/mise.lock
       - .mise/tasks/py/coverage
       - .mise/tasks/site/**
       - bun.lock
-      - bunfig.toml
       - docs/**
       - package.json
       - pyproject.toml

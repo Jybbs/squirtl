@@ -87,7 +87,9 @@ def test_install_installs_from_the_lockfile_then_prunes(
     Pins that `site:install` installs from the lockfile and then prunes each
     package the lockfile no longer names.
     """
-    assert printed("site/install") == ["install", "--frozen-lockfile", "prune"]
+    assert printed("site/install") == [
+        "install", "--config=.mise/bunfig.toml", "--frozen-lockfile", "prune"
+    ]
 
 
 def test_install_stops_on_an_install_left_under_docs(
