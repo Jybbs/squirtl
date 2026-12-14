@@ -1,12 +1,12 @@
 import { disposeMdItInstance } from 'vitepress'
-import { afterAll, beforeAll } from 'vitest'
+import { afterAll }            from 'vitest'
 
 /**
- * Clears VitePress's one Markdown renderer before and after a test file, so
- * the file's first `createMarkdownRenderer` call builds from its own options
- * and the next file in the same worker finds none left behind.
+ * Clears VitePress's one Markdown renderer once a test file ends, so the next
+ * file in the same worker builds its own from its own options. Only these files
+ * and `buildSidebar`, which disposes its own, build one, so none stands before
+ * a file begins.
  */
 export function freshRenderer(): void {
-  beforeAll(disposeMdItInstance)
   afterAll(disposeMdItInstance)
 }

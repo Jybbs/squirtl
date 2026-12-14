@@ -10,7 +10,7 @@ const PARDO = '[^pardo2018]: Pardo et al. 2018. "Time." arXiv:1. <https://arxiv.
 
 /**
  * Renders `source` through a renderer built the way the site's configuration
- * builds it, with the bundled footnote plugin and the site's rules over it.
+ * builds it, with the bundled footnote plugin and the footnote rule over it.
  */
 async function rendered(source: string): Promise<string> {
   const md = await createMarkdownRenderer(process.cwd(), { config: footnotes })
@@ -70,7 +70,6 @@ describe('the markers', () => {
 
     expect(count(html, 'class="footnote-run"')).toBe(2)
   })
-
 })
 
 describe('the definitions', () => {
