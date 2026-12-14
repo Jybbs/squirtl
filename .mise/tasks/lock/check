@@ -1,14 +1,15 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify `uv.lock`, each task script's lockfile, `.mise/mise.lock`, and `bun.lock` against their manifests, that every tool the project pins installs from `.mise/mise.lock`, and that no advisory names a pinned tool beyond one `AUDIT_IGNORE` lists while `mise audit` names no fix for it and still finds it in the newest release of the pin's line"
+#MISE description = "Verify the 3-day release window of every manifest, and `uv.lock`, each task script's lockfile, `.mise/mise.lock`, and `bun.lock` against their manifests, that every tool the project pins installs from `.mise/mise.lock`, and that no advisory names a pinned tool beyond one `AUDIT_IGNORE` lists while `mise audit` names no fix for it and still finds it in the newest release of the pin's line"
 
 source "$MISE_PROJECT_ROOT/.mise/lib/lock.sh"
 
+lock_windows
 uv lock --check
 lock_scripts --check
 mise lock --check > /dev/null
 stale=$(mise lock --dry-run --json --quiet)
 [[ "$stale" == "[]" ]] || { echo "$stale" >&2; exit 1; }
 mise install --dry-run --force
-bun install --dry-run --frozen-lockfile
+bun install --config=.mise/bunfig.toml --dry-run --frozen-lockfile
 mise run lock:advisories

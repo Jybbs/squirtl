@@ -66,8 +66,9 @@ def command_lines(text: str) -> dict[int, tuple[str, ...]]:
     """
     Splits the shell script `text` into the words of each command line,
     keyed by the line it opens on counting from 1, joining a line that ends
-    in a backslash to the next and leaving out comments and blank lines.
-    Each line splits as `shell_words` splits it.
+    in a backslash to the next, a line whose quote stays open to the line
+    closing it, and leaving out comments and blank lines. Each line splits
+    as `shell_words` splits it.
 
     Raises:
         ValueError: Where a quote opens and never closes.
@@ -83,10 +84,19 @@ def command_lines(text: str) -> dict[int, tuple[str, ...]]:
             pending += line.removesuffix("\\") + " "
             continue
 
-        if words := tuple(shell_words(pending + line)):
+        try:
+            words = tuple(shell_words(pending + line))
+        except ValueError:
+            pending += line + "\n"
+            continue
+
+        if words:
             lines[opening] = words
 
         opening, pending = None, ""
+
+    if pending:
+        tuple(shell_words(pending))
 
     return lines
 
