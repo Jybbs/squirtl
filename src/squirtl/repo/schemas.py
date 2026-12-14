@@ -1329,10 +1329,10 @@ class WorkflowStep(Block):
     @property
     def tasks(self) -> list[str]:
         """
-        Names the task each `mise run` in the step's script starts, past the
-        file `--report-file` names, every task of a chain it joins with `:::`
-        among them, a `$NAME` it starts read as the value the step's `env`
-        gives `NAME`.
+        Names the task each `mise run` in the step's script starts, past
+        the file `--report-file` names, every task of a chain it joins with
+        `:::` among them, a `$NAME` it starts read as the value the step's
+        `env` gives `NAME`.
         """
         env   = {name: str(block.value) for name, block in self.fields("env").items()}
         named = (
