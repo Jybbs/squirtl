@@ -277,6 +277,34 @@ class Takeover(Record):
     """
 
 
+class Window(Record):
+    """
+    The steps of a demonstration an episode may start from to reach the end
+    of one segment.
+    """
+
+    earliest: NonNegativeInt
+    """
+    The first step a start may be drawn at.
+    """
+
+    latest: NonNegativeInt
+    """
+    The last step a start may be drawn at.
+    """
+
+    segment: NonNegativeInt
+    """
+    The segment whose end an episode from the window aims for.
+    """
+
+    moves: NonNegativeInt = 0
+    """
+    The moves the segment's window has taken, which each start drawn from it
+    carries in its takeover.
+    """
+
+
 class Recording(Record, ser_json_bytes="base64", val_json_bytes="base64"):
     """
     One episode as the `timer_div` its reset wrote into DIV and the action
@@ -317,34 +345,6 @@ class Recording(Record, ser_json_bytes="base64", val_json_bytes="base64"):
         Slices the presses the episode's own steps made.
         """
         return self.presses[len(self.demonstrated) :]
-
-
-class Window(Record):
-    """
-    The steps of a demonstration an episode may start from to reach the end
-    of one segment.
-    """
-
-    earliest: NonNegativeInt
-    """
-    The first step a start may be drawn at.
-    """
-
-    latest: NonNegativeInt
-    """
-    The last step a start may be drawn at.
-    """
-
-    segment: NonNegativeInt
-    """
-    The segment whose end an episode from the window aims for.
-    """
-
-    moves: NonNegativeInt = 0
-    """
-    The moves the segment's window has taken, which each start drawn from it
-    carries in its takeover.
-    """
 
 
 class Outcome(Record):

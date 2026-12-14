@@ -164,27 +164,6 @@ def test_a_pair_of_symbols_markers_takes_the_table_of_the_addresses():
     )
 
 
-def test_each_pair_takes_its_subjects_table_in_place_of_what_it_held():
-    """
-    Asserts that each pair of markers holds its subject's table once
-    written, whatever it held before, and that the text around each pair
-    stays as it was.
-    """
-    region = Region(
-        path = Path("page.md"),
-        text = (
-            "Before\n<!-- settings:reward -->\nstale\n<!-- /settings:reward -->\n"
-            "Between\n<!-- settings:seed -->\n<!-- /settings:seed -->\nAfter\n"
-        )
-    )
-
-    assert region.written(TRAIN) == (
-        "Before\n<!-- settings:reward -->\n\n" + TRAIN.table("--reward.")
-        + "\n\n<!-- /settings:reward -->\nBetween\n<!-- settings:seed -->\n\n"
-        + TRAIN.table("--seed.") + "\n\n<!-- /settings:seed -->\nAfter\n"
-    )
-
-
 @mark.parametrize(
     ("text", "line"),
     [
@@ -223,25 +202,25 @@ def test_an_unpaired_marker_names_its_page_and_line(text: str, line: int):
     assert (raised.value.filename, raised.value.lineno) == ("page.md", line)
 
 
-def test_only_a_page_holding_a_marker_is_a_region(
-    checkout: Callable[[Mapping[str, str]], None]
-):
+def test_each_pair_takes_its_subjects_table_in_place_of_what_it_held():
     """
-    Pins that the pages under `docs/pages/` holding a marker are read, in
-    the order of their paths, and a page holding none is left out.
+    Asserts that each pair of markers holds its subject's table once
+    written, whatever it held before, and that the text around each pair
+    stays as it was.
     """
-    checkout(
-        {
-            "docs/pages/a/a.md"   : "<!-- settings:seed -->\n<!-- /settings:seed -->\n",
-            "docs/pages/b.md"     : "<!-- events -->\n<!-- /events -->\n",
-            "docs/pages/plain.md" : "# Plain\n"
-        }
+    region = Region(
+        path = Path("page.md"),
+        text = (
+            "Before\n<!-- settings:reward -->\nstale\n<!-- /settings:reward -->\n"
+            "Between\n<!-- settings:seed -->\n<!-- /settings:seed -->\nAfter\n"
+        )
     )
 
-    assert [region.path for region in Region.every()] == [
-        Path("docs/pages/a/a.md"),
-        Path("docs/pages/b.md")
-    ]
+    assert region.written(TRAIN) == (
+        "Before\n<!-- settings:reward -->\n\n" + TRAIN.table("--reward.")
+        + "\n\n<!-- /settings:reward -->\nBetween\n<!-- settings:seed -->\n\n"
+        + TRAIN.table("--seed.") + "\n\n<!-- /settings:seed -->\nAfter\n"
+    )
 
 
 @mark.parametrize(
@@ -318,6 +297,27 @@ def test_each_identity_table_rows_its_part_of_the_identity(field: str, row: str)
     ground among them.
     """
     assert row in identity_table(field, IDENTITY).splitlines()
+
+
+def test_only_a_page_holding_a_marker_is_a_region(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that the pages under `docs/pages/` holding a marker are read, in
+    the order of their paths, and a page holding none is left out.
+    """
+    checkout(
+        {
+            "docs/pages/a/a.md"   : "<!-- settings:seed -->\n<!-- /settings:seed -->\n",
+            "docs/pages/b.md"     : "<!-- events -->\n<!-- /events -->\n",
+            "docs/pages/plain.md" : "# Plain\n"
+        }
+    )
+
+    assert [region.path for region in Region.every()] == [
+        Path("docs/pages/a/a.md"),
+        Path("docs/pages/b.md")
+    ]
 
 
 def test_the_endings_table_rows_each_state_a_run_ended_in():
