@@ -50,6 +50,13 @@ def times(*counts: int, unreached: int = 0) -> Times:
             None,
             id = "fewer-than-half-set-it"
         ),
+        param(
+            times(2, 2, 5),
+            (2, 5),
+            (2 / 3, 1.0),
+            2,
+            id = "seeds-setting-it-at-one-count"
+        ),
         param(times(unreached=2), (), (), None, id="no-seed-sets-it")
     ]
 )
@@ -123,6 +130,13 @@ def test_the_curve_is_the_kaplan_meier_share_of_seeds_holding_the_flag(
             0.0,
             1.0,
             id = "a-censored-seed-never-ahead"
+        ),
+        param(
+            times(1, 2, 3),
+            times(4, 5),
+            1.0,
+            1 / 10,
+            id = "settings-of-unequal-seeds"
         ),
         param(
             times(1, 1, 1),

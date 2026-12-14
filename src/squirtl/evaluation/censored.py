@@ -10,7 +10,7 @@ sets it:
 """
 
 from numpy       import arange, array, inf, ix_
-from pydantic    import Field, NonNegativeInt, PositiveInt, model_validator
+from pydantic    import Field, PositiveInt, model_validator
 from scipy.stats import CensoredData, ecdf, permutation_test
 from typing      import Annotated, Self
 
@@ -74,7 +74,7 @@ class Times(Record):
     as a time censored at the run's end where the seed never sets it.
     """
 
-    counts: Annotated[tuple[NonNegativeInt, ...], Field(min_length=1)]
+    counts: Annotated[tuple[PositiveInt, ...], Field(min_length=1)]
     """
     Each seed's count at which it set the flag, or where it never set it,
     the count its run ended at.
@@ -102,15 +102,14 @@ class Times(Record):
             )
         ).cdf
 
-        sets = {count for count, each in zip(self.counts, self.reached) if each}
-        held = [(int(count), float(share)) for count, share in zip(
-            cdf.quantiles,
-            cdf.probabilities
-        ) if count in sets]
+        share  = dict(zip(cdf.quantiles, cdf.probabilities))
+        counts = sorted(
+            {count for count, each in zip(self.counts, self.reached) if each}
+        )
 
         return Curve(
-            counts = tuple(count for count, _ in held),
-            shares = tuple(share for _, share in held)
+            counts = tuple(counts),
+            shares = tuple(float(share[count]) for count in counts)
         )
 
     @model_validator(mode="after")
@@ -145,6 +144,7 @@ class Times(Record):
         margin  = ahead.astype(int) - ahead.T
         first   = arange(len(self.counts))
         second  = arange(len(self.counts), len(counts))
+        pairs   = len(first) * len(second)
 
         return Sooner(
             p_value = permutation_test(
@@ -154,7 +154,5 @@ class Times(Record):
                 n_resamples      = inf,
                 permutation_type = "independent"
             ).pvalue,
-            probability = 0.5 + margin[ix_(first, second)].sum() / (2 * len(
-                first
-            ) * len(second))
+            probability = 0.5 + margin[ix_(first, second)].sum() / (2 * pairs)
         )
