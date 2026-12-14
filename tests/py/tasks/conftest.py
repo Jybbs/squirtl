@@ -10,28 +10,41 @@ Defines the fixtures the task tests share, covering:
 
 from collections.abc import Callable
 from importlib.util  import module_from_spec, spec_from_file_location
-from os              import pathsep
+from os              import environ, pathsep
 from pathlib         import Path
-from pytest          import Config, FixtureRequest, MonkeyPatch, fixture
+from pytest          import Config, FixtureRequest, MonkeyPatch, TempPathFactory, fixture
 from shutil          import which
 from subprocess      import run
 from types           import ModuleType
 
 
 @fixture
-def confine_mise(monkeypatch: MonkeyPatch) -> Callable[[Path, Path], None]:
+def confine_mise(
+    monkeypatch       : MonkeyPatch,
+    tmp_path_factory  : TempPathFactory
+) -> Callable[[Path, Path], None]:
     """
     Builds a function that confines the real `mise` to the checkout at
     `root` and leaves only `stand_ins`, `mise`, and the system directories
-    on the path. Confined there, mise reads no config above the checkout and
-    trusts it under the `HOME` the `environment` fixture moves.
+    on the path. Confined there, mise reads no config above the checkout,
+    none from the global or system directory, whatever `MISE_` variables
+    the shell running the suite sets, and trusts it under the `HOME` the
+    `environment` fixture moves.
     """
     def confine(root: Path, stand_ins: Path):
         """
-        Sets `MISE_CEILING_PATHS` to the parent of `root`,
+        Clears every `MISE_` variable, then points `MISE_CONFIG_DIR` and
+        `MISE_SYSTEM_CONFIG_DIR` at an empty directory, sets
+        `MISE_CEILING_PATHS` to the parent of `root`,
         `MISE_TRUSTED_CONFIG_PATHS` to `root`, and `PATH` to `stand_ins`
         followed by the directory holding `mise`, `/usr/bin`, and `/bin`.
         """
+        for name in [name for name in environ if name.startswith("MISE_")]:
+            monkeypatch.delenv(name)
+
+        empty = str(tmp_path_factory.mktemp("mise"))
+        monkeypatch.setenv("MISE_CONFIG_DIR", empty)
+        monkeypatch.setenv("MISE_SYSTEM_CONFIG_DIR", empty)
         monkeypatch.setenv("MISE_CEILING_PATHS", str(root.parent))
         monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(root))
         monkeypatch.setenv(
