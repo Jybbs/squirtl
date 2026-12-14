@@ -226,8 +226,8 @@ def test_shortened_presses_in_another_flag_order_or_short_of_the_goal_raise(
 ):
     """
     Asserts that presses which set fewer of the flags than the demonstration
-    does, or end where the goal is unset, raise a `ValueError` in place of a
-    recording.
+    does, or end where the goal is unset, raise a `ValueError` in place of
+    a recording.
     """
     maze(0)
     monkeypatch.setattr(
