@@ -46,6 +46,8 @@ reach() {
         echo "tests/py/tasks/${rest%%/*}.py" ;;
       .mise/bin/*)
         echo tests/py/tasks/bin.py ;;
+      tests/py/*/conftest.py)
+        echo "${path%/*}" ;;
       *.py)
         ;;
       src/squirtl/*/*)

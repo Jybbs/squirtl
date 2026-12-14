@@ -170,6 +170,7 @@ def test_each_task_hands_its_program_its_flags_and_arguments(
             ["tests/py/agent/memory.py"],
             id = "snapshot"
         ),
+        param("tests/py/agent/conftest.py", ["tests/py/agent"], id="conftest"),
         param("tests/py/agent/memory.py", [], id="test")
     ]
 )
@@ -195,6 +196,45 @@ def test_affected_runs_the_modules_reaching_a_file_testmon_does_not_follow(
         *(["--diff", *modules] if modules else []),
         "--testmon-forceselect", "--testmon-nocollect", "--diff"
     ]
+
+
+def stand_in_pytest(body: str, monkeypatch: MonkeyPatch, tmp_path: Path):
+    """
+    Puts a `pytest` running the shell `body` ahead of the echo stand-in on
+    the path.
+    """
+    folder = tmp_path / "stand-in"
+    script = folder / "pytest"
+
+    folder.mkdir()
+    script.write_text(f"#!/bin/sh\n{body}\n")
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", str(folder), prepend=pathsep)
+
+
+def test_affected_fails_where_the_modules_it_names_fail(
+    branch       : Callable[[bool, str], None],
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    tmp_path     : Path
+):
+    """
+    Pins that `py:affected` exits nonzero where the run of the test modules
+    reaching a changed file fails, though the run `pytest-testmon` selects
+    passes.
+    """
+    stand_in_pytest(
+        body        = 'case "$*" in *--testmon*) ;; *) exit 1 ;; esac',
+        monkeypatch = monkeypatch,
+        tmp_path    = tmp_path
+    )
+    branch(False, "docs/notes/readme.md")
+
+    assert run(
+        [pytestconfig.rootpath / ".mise/tasks/py/affected"],
+        capture_output = True,
+        text           = True
+    ).returncode == 1
 
 
 def test_affected_hands_pytest_no_module_the_branch_deleted(
@@ -225,6 +265,23 @@ def test_affected_reaches_the_modules_naming_the_old_path_of_a_renamed_file(
     git("commit", "--message", "Rename")
 
     assert "tests/py/repo/checks.py" in printed("py/affected")
+
+
+def test_affected_reads_each_changed_file_past_one_no_test_module_names(
+    branch  : Callable[[bool, str], None],
+    printed : Callable[..., list[str]]
+):
+    """
+    Pins that `py:affected` keeps reading the changed files past one no test
+    module names, running the module the file after it reaches.
+    """
+    branch(True, "docs/glossary.md")
+    branch(True, "src/squirtl/docs/references.bib")
+
+    assert printed("py/affected") == [
+        "--testmon-noselect", "tests/py/repo/checks.py",
+        "--testmon-forceselect", "--testmon-nocollect"
+    ]
 
 
 def test_affected_reads_no_file_main_changed_past_the_merge_base(
@@ -268,6 +325,42 @@ def test_affected_records_each_merge_base_once(
     assert recorded == [True, False, True]
 
 
+def test_affected_records_the_merge_base_into_the_database_it_selects_from(
+    branch      : Callable[[bool, str], None],
+    clone       : Path,
+    monkeypatch : MonkeyPatch,
+    printed     : Callable[..., list[str]],
+    tmp_path    : Path
+):
+    """
+    Pins that `py:affected` records the export of the merge base, whose
+    `src/` leads the import path, into `.cache/testmon/data` of the
+    checkout, and selects from that same file, by printing the database,
+    the import path, and the last line of a file the branch changed from
+    each run.
+    """
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    monkeypatch.delenv("TESTMON_DATAFILE", raising=False)
+    stand_in_pytest(
+        body = 'printf \'%s\\n\' "$1" "$TESTMON_DATAFILE" "$PYTHONPATH" '
+        '"$(tail -n 1 src/squirtl/docs/references.bib)"',
+        monkeypatch = monkeypatch,
+        tmp_path    = tmp_path
+    )
+    branch(True, "src/squirtl/docs/references.bib")
+    database = str(clone / ".cache/testmon/data")
+
+    lines = printed("py/affected")
+    record, modules, selected = lines[:4], lines[4:8], lines[8:]
+
+    assert record[:2] == ["--testmon-noselect", database]
+    assert record[2].endswith("/src")
+    assert record[2] != str(clone / "src")
+    assert record[3] == "@misc{sutton2018}"
+    assert modules == ["tests/py/repo/checks.py", "", "", "changed"]
+    assert selected == ["--testmon-forceselect", database, "", "changed"]
+
+
 def test_affected_reports_a_selection_testmon_leaves_empty(
     branch      : Callable[[bool, str], None],
     monkeypatch : MonkeyPatch,
@@ -278,16 +371,12 @@ def test_affected_reports_a_selection_testmon_leaves_empty(
     Pins that `py:affected` exits 0 with a line naming the merge base where
     `pytest-testmon` selects no test, which pytest reports as exit status 5.
     """
-    folder = tmp_path / "exits-five"
-    script = folder / "pytest"
-
-    folder.mkdir()
-    script.write_text(
-        "#!/bin/sh\nprintf '%s\\n' \"$@\"\n"
-        'case "$*" in *--testmon-forceselect*) exit 5 ;; esac\n'
+    stand_in_pytest(
+        body = "printf '%s\\n' \"$@\"\n"
+        'case "$*" in *--testmon-forceselect*) exit 5 ;; esac',
+        monkeypatch = monkeypatch,
+        tmp_path    = tmp_path
     )
-    script.chmod(0o755)
-    monkeypatch.setenv("PATH", str(folder), prepend=pathsep)
     branch(False, "docs/glossary.md")
 
     assert printed("py/affected")[-1].startswith("No test runs a line changed since ")
