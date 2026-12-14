@@ -20,8 +20,8 @@ from types           import ModuleType
 
 @fixture
 def confine_mise(
-    monkeypatch       : MonkeyPatch,
-    tmp_path_factory  : TempPathFactory
+    monkeypatch      : MonkeyPatch,
+    tmp_path_factory : TempPathFactory
 ) -> Callable[[Path, Path], None]:
     """
     Builds a function that confines the real `mise` to the checkout at
@@ -33,9 +33,9 @@ def confine_mise(
     """
     def confine(root: Path, stand_ins: Path):
         """
-        Clears every `MISE_` variable, then points `MISE_CONFIG_DIR` and
-        `MISE_SYSTEM_CONFIG_DIR` at an empty directory, sets
-        `MISE_CEILING_PATHS` to the parent of `root`,
+        Clears every `MISE_` variable, then points `MISE_CONFIG_DIR`
+        and `MISE_SYSTEM_CONFIG_DIR` at an empty directory,
+        sets `MISE_CEILING_PATHS` to the parent of `root`,
         `MISE_TRUSTED_CONFIG_PATHS` to `root`, and `PATH` to `stand_ins`
         followed by the directory holding `mise`, `/usr/bin`, and `/bin`.
         """
