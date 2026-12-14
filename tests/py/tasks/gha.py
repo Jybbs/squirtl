@@ -982,8 +982,8 @@ def test_the_summary_lists_each_task_the_reports_hold(
     """
     Pins that the summary lists every task from each JSON report under
     `.cache/reports`, merged across reports in name order with its status
-    and its duration in seconds to one decimal, and skips a file that is not
-    a report.
+    and its duration in seconds to one decimal, leaving the duration blank
+    for a task that never ran, and skips a file that is not a report.
     """
     (reports := tmp_path / ".cache/reports/1").mkdir(parents=True)
     (other := tmp_path / ".cache/reports/2").mkdir()
@@ -1005,7 +1005,12 @@ def test_the_summary_lists_each_task_the_reports_hold(
     )
     (other / "b.json").write_text(
         dumps(
-            {"tasks": [{"duration_ms": 300, "name": "gha:lint", "status": "passed"}]}
+            {
+                "tasks": [
+                    {"duration_ms": 300, "name": "gha:lint", "status": "passed"},
+                    {"duration_ms": None, "name": "site:typecheck", "status": "not_run"}
+                ]
+            }
         ),
         encoding = "utf-8"
     )
@@ -1015,9 +1020,10 @@ def test_the_summary_lists_each_task_the_reports_hold(
 
     assert (
         "| Task | Status | Seconds |\n|---|---|---:|\n"
-            "| `gha:lint` | passed | 0.3 |\n"
-            "| `lock:check` | passed | 1.2 |\n"
-            "| `site:press` | failed | 1.5 |\n"
+                "| `gha:lint` | passed | 0.3 |\n"
+                "| `lock:check` | passed | 1.2 |\n"
+                "| `site:press` | failed | 1.5 |\n"
+            "| `site:typecheck` | not_run |  |\n"
         in capsys.readouterr().out
     )
 

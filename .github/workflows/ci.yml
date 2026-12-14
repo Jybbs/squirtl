@@ -82,7 +82,7 @@ jobs:
 
       - name : mise run ${{ matrix.task }}
         env  : { MISE_GITHUB_TOKEN: "${{ matrix.token && github.token || '' }}", REPORT: ".cache/reports/${{ strategy.job-index }}.json", TASK: "${{ matrix.task }}" }
-        run  : mise run --report-file "$REPORT" "$TASK"
+        run  : mkdir -p .cache/reports && mise run --report-file "$REPORT" "$TASK"
 
       - name : Attach the task report
         if   : ${{ !cancelled() }}
@@ -116,7 +116,7 @@ jobs:
 
       - name : mise run py:split
         env  : { GROUP: "${{ matrix.group }}", REPORT: ".cache/reports/${{ matrix.group }}.json", SEED: "${{ github.run_id }}", SPLITS: "${{ strategy.job-total }}" }
-        run  : mise run --report-file "$REPORT" py:split --group "$GROUP" --randomly-seed "$SEED" --splits "$SPLITS"
+        run  : mkdir -p .cache/reports && mise run --report-file "$REPORT" py:split --group "$GROUP" --randomly-seed "$SEED" --splits "$SPLITS"
 
       - name : Attach the task report
         if   : ${{ !cancelled() }}

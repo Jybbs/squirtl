@@ -10,6 +10,6 @@ The workflow run attached {% for name, url in reports | dictsort %}[`{{ name }}`
 | Task | Status | Seconds |
 |---|---|---:|
 {% for task in tasks %}
-| `{{ task.name }}` | {{ task.status }} | {{ (task.duration_ms / 1000) | round(1) }} |
+| `{{ task.name }}` | {{ task.status }} | {{ (task.duration_ms / 1000) | round(1) if task.duration_ms is not none else "" }} |
 {% endfor %}
 {% endif %}
