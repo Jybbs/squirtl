@@ -15,9 +15,12 @@ from re              import MULTILINE, search
 from tomllib         import loads
 
 PYTEST_TASKS = ["py/coverage", "py/snapshots", "py/split", "py/test"]
-SITE_PATHS   = ["bun.lock", "docs/pages", "package.json", "tests/site/clock.test.ts"]
-SITE_TASKS   = ["site/coverage", "site/test"]
-SOURCED      = [
+SITE_PATHS   = [
+    "bun.lock", "docs/pages/index.md", "package.json",
+    "pyproject.toml", "tests/site/clock.test.ts"
+]
+SITE_TASKS = ["site/coverage", "site/test"]
+SOURCED    = [
     "gha/lint", "lock/check", "py/coverage", "py/lint", "py/snapshots", "py/split",
     "py/test", "site/coverage", "site/cruft", "site/draw", "site/links",
     "site/lint", "site/press", "site/proof", "site/test", "site/typecheck"
@@ -30,6 +33,7 @@ SOURCELESS = [
     "repo/skim", "site/affected", "site/install", "site/serve"
 ]
 SUITE_PATHS = [
+    ".github/workflows/ci.yml", ".mise/tasks/py/test", "docs/pages/index.md",
     "pyproject.toml", "src/squirtl/cli/__init__.py",
     "tests/py/common/agents.py", "uv.lock"
 ]

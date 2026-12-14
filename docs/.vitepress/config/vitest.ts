@@ -1,23 +1,39 @@
 import vueJsx                           from '@vitejs/plugin-vue-jsx'
 import path                             from 'node:path'
 import { configDefaults, defineConfig } from 'vitest/config'
-import type { Reporter }                from 'vitest/node'
+import type { Reporter, Vitest }        from 'vitest/node'
 
 import { projectFacts }                 from '../lib/config/manifest.ts'
 import { cacheDir, docsDir, repoRoot }  from '../lib/config/paths.ts'
 
 const { gate } = projectFacts(import.meta.url)
 
-/** Fails the run on a skipped or todo test, which a task skipping its next run would hide. */
-const failSkips: Reporter = {
-  onTestCaseResult(testCase) {
-    if (testCase.result().state === 'skipped') process.exitCode = 1
+/**
+ * Fails a run over every case on a skipped or todo case, which a task skipping its next run would
+ * hide, whereas a run narrowed by a name, a line, an id, or a tag skips the rest on purpose.
+ */
+const failSkips = (): Reporter => {
+  let vitest  : Vitest
+  let partial = false
+  return {
+    onInit(context) { vitest = context },
+    onTestRunStart(specifications) {
+      partial = Boolean(vitest.getGlobalTestNamePattern()) || specifications.some(spec =>
+        spec.testLines?.length || spec.testNamePattern || spec.testIds?.length || spec.testNames?.length
+        || spec.testTagsFilter?.length)
+    },
+    onTestCaseResult(testCase) {
+      if (!partial && testCase.result().state === 'skipped') process.exitCode = 1
+    }
   }
 }
 
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
-  plugins  : [vueJsx()],
+  plugins  : [
+    vueJsx(),
+    { name: 'fail-skips', configureVitest: ({ vitest }) => { vitest.config.reporters.push(failSkips()) } }
+  ],
   server   : { fs: { allow: [repoRoot(import.meta.url)] } },
   test     : {
     css                 : { include: [/\?raw$/u] },
@@ -49,8 +65,8 @@ export default defineConfig({
     ],
 
     reporters: process.env.GITHUB_ACTIONS
-             ? ['default', ['github-actions', { jobSummary: { enabled: false } }], failSkips]
-             : ['default', failSkips],
+             ? ['default', ['github-actions', { jobSummary: { enabled: false } }]]
+             : ['default'],
 
     setupFiles: [
       '../tests/site/common/browser.ts', '../tests/site/common/clock.ts', '../tests/site/common/matchers.ts'
