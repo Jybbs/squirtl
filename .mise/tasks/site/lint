@@ -1,6 +1,15 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["site:install"]
 #MISE description = "Lint the site's TypeScript and its suite with Oxlint, as annotations under GitHub Actions, and fail on a line past 110 characters"
+#MISE sources     = [
+#MISE   "bun.lock",
+#MISE   "docs/**/*.ts",
+#MISE   "docs/**/*.tsx",
+#MISE   "docs/.vitepress/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "package.json",
+#MISE   "tests/site/**"
+#MISE ]
 
 format=default
 [[ -z "${GITHUB_ACTIONS:-}" ]] || format=github

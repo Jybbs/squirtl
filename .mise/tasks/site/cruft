@@ -2,5 +2,12 @@
 #MISE alias       = "cruft"
 #MISE depends     = ["site:install"]
 #MISE description = "Report every unused file, export, and dependency in the site, and every import cycle, through knip"
+#MISE sources     = [
+#MISE   "bun.lock",
+#MISE   "docs/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "package.json",
+#MISE   "tests/site/**"
+#MISE ]
 
 node_modules/.bin/knip "$@"

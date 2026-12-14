@@ -3,6 +3,15 @@
 #MISE depends     = ["site:press"]
 #MISE description = "Check every link, asset, and heading fragment in the built site, the README, and the contributing guide, with no network"
 #MISE dir         = "docs"
+#MISE sources     = [
+#MISE   ".vitepress/dist/**",
+#MISE   "../.github/CONTRIBUTING.md",
+#MISE   "../.github/README.md",
+#MISE   "../.mise/config.toml",
+#MISE   "../.mise/mise.lock",
+#MISE   "../pyproject.toml",
+#MISE   "assets/**"
+#MISE ]
 
 dist="$PWD/.vitepress/dist"
 read -r homepage base < <(node --input-type=module <<'NODE'

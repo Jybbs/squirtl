@@ -93,6 +93,8 @@ addopts                  = [
     "-m",
     "not network",
     "--numprocesses=auto",
+    "-p",
+    "common.unskipped",
     "-ra",
     "--snapshot-default-extension=common.snapshots.PlainFile",
     "--snapshot-dirname=fixtures"

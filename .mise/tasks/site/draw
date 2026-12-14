@@ -2,6 +2,23 @@
 #MISE alias       = "draw"
 #MISE depends     = ["site:install"]
 #MISE description = "Rewrite every mark the site's `MARKS` registry lists from the drawing it names, then the README's preview of the front page's walks"
+#MISE outputs     = [
+#MISE   "docs/assets/logo-dark.svg",
+#MISE   "docs/assets/logo-light.svg",
+#MISE   "docs/assets/readme/*",
+#MISE   "docs/public/favicon.svg",
+#MISE   "docs/public/mark-dark.svg",
+#MISE   "docs/public/mark-light.svg"
+#MISE ]
+#MISE sources     = [
+#MISE   "bun.lock",
+#MISE   "docs/.vitepress/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "package.json",
+#MISE   "pyproject.toml",
+#MISE   "tests/site/common/**",
+#MISE   "tests/site/lib/config/marks.test.ts"
+#MISE ]
 
 node_modules/.bin/vitest run \
   --config docs/.vitepress/config/vitest.ts \
