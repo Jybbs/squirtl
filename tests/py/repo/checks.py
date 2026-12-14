@@ -1581,59 +1581,77 @@ def test_drafts_report_each_job_of_a_pull_request_workflow_a_draft_runs(
 
 
 @mark.parametrize(
-    ("concurrency", "found"),
+    ("concurrency", "event", "found"),
     [
         param(
             "cancel-in-progress : ${{ github.event_name == 'pull_request' }}",
+            "pull_request",
             True,
             id = "a-draft-run-cancels"
         ),
-        param("cancel-in-progress : true", True, id="every-run-cancels"),
+        param(
+            "cancel-in-progress : true",
+            "pull_request",
+            True,
+            id = "every-run-cancels"
+        ),
         param(
             "cancel-in-progress : ${{ !github.event.pull_request.draft }}",
+            "pull_request",
             False,
             id = "a-draft-run-cancels-none"
         ),
         param(
             "cancel-in-progress : ${{ github.event_name == 'pull_request' && "
             "!github.event.pull_request.draft }}",
+            "pull_request",
             False,
             id = "a-draft-guard-beside-another-term"
         ),
         param(
             "cancel-in-progress : ${{ !github.event.pull_request.draft || "
             "github.actor == 'a' }}",
+            "pull_request",
             True,
             id = "a-draft-guard-beside-either-term"
         ),
-        param("cancel-in-progress : false", False, id="no-run-cancels"),
-        param("queue : max", False, id="no-cancel-setting")
+        param(
+            "cancel-in-progress : ${{ (!github.event.pull_request.draft) }}",
+            "pull_request",
+            True,
+            id = "a-draft-guard-inside-a-group"
+        ),
+        param("cancel-in-progress : false", "pull_request", False, id="no-run-cancels"),
+        param("queue : max", "pull_request", False, id="no-cancel-setting"),
+        param("cancel-in-progress : true", "push", False, id="no-pull-request-runs")
     ]
 )
 def test_drafts_report_a_pull_request_workflow_whose_draft_run_cancels_another(
     concurrency : str,
+    event       : str,
     found       : bool,
     scan        : Scan,
     workflow    : str
 ):
     """
-    Pins that the draft check reports the `cancel-in-progress` of a
-    pull-request workflow's concurrency when it is `true` or an expression
-    lacking the draft guard as a term its `&&` joins, so a draft's run,
-    which skips every job, cancels none in progress, and reports none that
-    sets it `false` or sets no such key.
+    Pins that the draft check reports a pull-request workflow whose
+    `cancel-in-progress` is `true` or an expression lacking the draft guard
+    as a term its `&&` joins, and reports none that sets it `false` or sets
+    no such key, nor any workflow a pull request does not run.
     """
-    text = dedent(workflow).replace(
-        "jobs:",
-        f"concurrency:\n  group : ${{{{ github.workflow }}}}\n  {concurrency}\n\njobs:",
-        1
+    text = (
+        dedent(workflow).replace("  pull_request:", f"  {event}:")
+                        .replace(
+                            "jobs:",
+                            f"concurrency:\n  group : ${{{{ github.workflow }}}}\n"
+                            f"  {concurrency}\n\njobs:",
+                            1
+                        )
     )
-
-    findings = scan(Drafts, {".github/workflows/ci.yml": text})
 
     assert [
         (line, message)
-        for _, line, message in findings
+        for _, line, message in scan(Drafts, {".github/workflows/ci.yml": text})
         if "cancel-in-progress" in message
     ] == (
         [

@@ -98,7 +98,11 @@ def conjuncts(condition: str) -> list[str]:
     that wraps a group as one term and a condition holding `||` at that
     level as one term, since `&&` binds tighter.
     """
-    condition = condition.removeprefix("${{").removesuffix("}}").strip()
+    condition = (
+        condition.removeprefix("${{")
+                 .removesuffix("}}")
+                 .strip()
+    )
     depth, start, terms = 0, 0, []
 
     for token in finditer(r"'(?:[^']|'')*'|[()]|&&|\|\|", condition):
@@ -2381,6 +2385,18 @@ class Workflow(StepFile):
     directory: ClassVar[Path] = Path(".github/workflows")
 
     @property
+    def cancels_drafts(self) -> bool:
+        """
+        Tells whether a run of the workflow cancels the runs in its
+        concurrency group on a draft pull request, which holds where
+        `cancel-in-progress` is set to other than `false` and none of its
+        terms is `WorkflowJob.draft`.
+        """
+        cancel = self.root.get("concurrency", "cancel-in-progress", default=False)
+
+        return cancel is not False and WorkflowJob.draft not in conjuncts(str(cancel))
+
+    @property
     def filter_line(self) -> int:
         """
         Numbers the line a finding on the push filter opens on, meaning the
@@ -2402,18 +2418,6 @@ class Workflow(StepFile):
             WorkflowJob(inherited=self.root.get("cache-mode"), key=key, node=job.node)
             for key, job in self.root.fields("jobs").items()
         ]
-
-    @property
-    def cancels_drafts(self) -> bool:
-        """
-        Tells whether a run of the workflow cancels the runs in its
-        concurrency group on a draft pull request, which holds where
-        `cancel-in-progress` is set to other than `false` and none of its
-        terms is `WorkflowJob.draft`.
-        """
-        cancel = self.root.get("concurrency", "cancel-in-progress", default=False)
-
-        return cancel is not False and WorkflowJob.draft not in conjuncts(str(cancel))
 
     @property
     def pulls(self) -> bool:
