@@ -353,7 +353,7 @@ def test_the_endings_table_rows_each_state_a_run_ended_in():
         stops      = (
             Stop(
                 count    = 3,
-                flag     = Event.EVENT_GOT_STARTER,
+                flag     = Event.EVENT_FOLLOWED_OAK_INTO_LAB,
                 ignoring = 2,
                 map      = 0x28,
                 scene    = 4
@@ -396,8 +396,9 @@ def test_the_endings_table_rows_each_state_a_run_ended_in():
     ]
     assert list(ending_rows([run])) == [
         (
-            "`run`", "PPO, curriculum, seed 4", "`EVENT_GOT_STARTER`", "`0x28`",
-            "`0x04`", "3", "2"
+            "`run`", "PPO, curriculum, seed 4", "`EVENT_FOLLOWED_OAK_INTO_LAB`",
+            "`0x28`", "`0x04`",
+            "3", "2"
         ),
         ("`run`", "PPO, curriculum, seed 4", "none", "`0x01`", "none", "2", "0"),
         (

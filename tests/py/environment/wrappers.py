@@ -137,6 +137,7 @@ def test_a_truncated_episode_reports_its_outcome_at_its_last_step_alone(recorded
     joypad it ignores.
     """
     memory = recorded.get_wrapper_attr("game_boy").emulator.memory
+    memory[Symbol.W_IS_IN_BATTLE]           = 1
     memory[Symbol.W_JOY_IGNORE]             = 0xFF
     memory[Symbol.W_OAKS_LAB_CUR_SCRIPT]    = 4
     memory[Symbol.W_PALLET_TOWN_CUR_SCRIPT] = 7
@@ -152,7 +153,7 @@ def test_a_truncated_episode_reports_its_outcome_at_its_last_step_alone(recorded
     )
     assert infos[-1]["outcome"] == Outcome(
         ending = Finale(
-            battle        = 0,
+            battle        = 1,
             joy_ignore    = 0xFF,
             lab_script    = 4,
             pallet_script = 7,

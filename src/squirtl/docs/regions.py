@@ -245,7 +245,7 @@ def ending_rows(runs: Iterable[Trained]) -> Iterator[tuple[str, ...]]:
                 f"`{run.name}`",
                 f"{run.agent.name}, {'curriculum' if run.curriculum else 'bedroom'}, "
                 f"seed {run.seed}",
-                f"`{stop.flag.name}`" if stop.flag else "none",
+                f"`{stop.flag.name}`" if stop.flag is not None else "none",
                 f"`0x{stop.map:02X}`" if recorded else "not recorded",
                 f"`0x{stop.scene:02X}`" if stop.scene is not None else
                     "none" if recorded else "not recorded",
