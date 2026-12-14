@@ -3,7 +3,8 @@ Pins what each `gha` task decides from its inputs, covering:
 
 - The output format `gha:lint` hands zizmor for the shell it runs in,
   beside the further arguments it forwards
-- The verdict and summary `gha:brief` writes for the jobs a gate waited on
+- The verdict and summary `gha:brief` writes for the jobs a gate waited on,
+  task table included
 - Which cache entries `gha:prune` treats as replaced, and how it deletes one
 - Which path `gha:cut` takes for the releases GitHub holds and what it
   sends on each, whatever runs the draft attaches
@@ -974,44 +975,68 @@ def test_the_summary_appends_to_the_step_summary_file(
 def test_the_summary_lists_each_task_the_reports_hold(
     capsys       : CaptureFixture[str],
     gate         : Callable[..., object],
-    monkeypatch  : MonkeyPatch,
     pytestconfig : Config,
+    templates    : Callable[..., None],
     tmp_path     : Path
 ):
     """
     Pins that the summary lists every task from each JSON report under
-    `.cache/reports`, in name order with its status and its duration in
-    seconds.
+    `.cache/reports`, merged across reports in name order with its status
+    and its duration in seconds to one decimal, and skips a file that is not
+    a report.
     """
-    summaries = tmp_path / ".github/scripts/summaries"
-    reports   = tmp_path / ".cache/reports/1"
+    (reports := tmp_path / ".cache/reports/1").mkdir(parents=True)
+    (other := tmp_path / ".cache/reports/2").mkdir()
 
-    summaries.mkdir(parents=True)
-    reports.mkdir(parents=True)
-
-    (summaries / "base.md.j2").write_text(
-        (pytestconfig.rootpath / ".github/scripts/summaries/base.md.j2")
-        .read_text(encoding="utf-8"),
-        encoding = "utf-8"
+    templates(
+        base = (pytestconfig.rootpath / ".github/scripts/summaries/base.md.j2")
+        .read_text(encoding="utf-8")
     )
     (reports / "a.json").write_text(
         dumps(
             {
                 "tasks": [
                     {"duration_ms": 1500, "name": "site:press", "status": "failed"},
-                    {"duration_ms": 300, "name": "lock:check", "status": "passed"}
+                    {"duration_ms": 1234, "name": "lock:check", "status": "passed"}
                 ]
             }
         ),
         encoding = "utf-8"
     )
+    (other / "b.json").write_text(
+        dumps(
+            {"tasks": [{"duration_ms": 300, "name": "gha:lint", "status": "passed"}]}
+        ),
+        encoding = "utf-8"
+    )
+    (other / "notes.txt").write_text("not json", encoding="utf-8")
 
-    brief, _ = gate(), monkeypatch.chdir(tmp_path)
-
-    brief.write()
+    gate().write()
 
     assert (
-        "| `lock:check` | passed | 0.3 |\n| `site:press` | failed | 1.5 |\n"
+        "| Task | Status | Seconds |\n|---|---|---:|\n"
+            "| `gha:lint` | passed | 0.3 |\n"
+            "| `lock:check` | passed | 1.2 |\n"
+            "| `site:press` | failed | 1.5 |\n"
         in capsys.readouterr().out
     )
+
+
+def test_the_summary_omits_the_table_where_no_report_exists(
+    capsys       : CaptureFixture[str],
+    gate         : Callable[..., object],
+    pytestconfig : Config,
+    templates    : Callable[..., None]
+):
+    """
+    Pins that the summary holds no task table where `.cache/reports` does
+    not exist.
+    """
+    templates(
+        base = (pytestconfig.rootpath / ".github/scripts/summaries/base.md.j2")
+        .read_text(encoding="utf-8")
+    )
+    gate().write()
+
+    assert "| Task" not in capsys.readouterr().out
 
