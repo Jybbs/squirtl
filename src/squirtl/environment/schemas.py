@@ -1,9 +1,9 @@
 """
 Defines the records the environment reads and writes:
 
-- `Ending`, the game's state at an episode's last step, which `Outcome` holds
 - `Entry`, the entries of the observation the environment makes
 - `EnvironmentSettings`, the settings it reads
+- `Finale`, the game's state at an episode's last step, which `Outcome` holds
 - `Outcome`, what one episode reached, which its last step reports
 - `Recording`, the `timer_div` and the presses of one episode, which the emulator
   plays to the same frames again, beside the `Takeover` of an episode starting
@@ -41,77 +41,6 @@ def validate_compressed(value: bytes, info: ValidationInfo, /) -> bytes:
     so a record built in Python holds the bytes it was given.
     """
     return decompress(value) if info.mode == "json" else value
-
-
-class Ending(Record):
-    """
-    What the game's memory holds about the scene an episode ended in, read
-    at its last step.
-    """
-
-    battle: int
-    """
-    The battle, as `wIsInBattle` holds it.
-    """
-
-    joy_ignore: int
-    """
-    Nonzero while the game ignores the joypad, as `wJoyIgnore` holds it, which
-    a scene sets while it holds the player's buttons.
-    """
-
-    lab_script: int
-    """
-    The scene Oak's lab plays, as `wOaksLabCurScript` holds it.
-    """
-
-    pallet_script: int
-    """
-    The scene Pallet Town plays, as `wPalletTownCurScript` holds it.
-    """
-
-    party: int
-    """
-    The Pokémon in the party, as `wPartyCount` holds it.
-    """
-
-    position: Position
-    """
-    The map and the square the player stood on.
-    """
-
-    @property
-    def ignoring(self) -> bool:
-        """
-        Reads whether the game was ignoring the joypad.
-        """
-        return self.joy_ignore != 0
-
-    @property
-    def scene(self) -> int | None:
-        """
-        Names the scene the player's map was playing, the script of Pallet
-        Town or Oak's lab where the player stood in one, or `None` in a map
-        with no scripted scene read.
-        """
-        return {
-            Map.OAKS_LAB    : self.lab_script,
-            Map.PALLET_TOWN : self.pallet_script
-        }.get(self.position.map)
-
-    @classmethod
-    def read(cls, game_boy: GameBoy) -> Self:
-        """
-        Reads the state the game is in from its memory.
-        """
-        return cls(
-            battle        = game_boy.read(Symbol.W_IS_IN_BATTLE),
-            joy_ignore    = game_boy.read(Symbol.W_JOY_IGNORE),
-            lab_script    = game_boy.read(Symbol.W_OAKS_LAB_CUR_SCRIPT),
-            pallet_script = game_boy.read(Symbol.W_PALLET_TOWN_CUR_SCRIPT),
-            party         = game_boy.read(Symbol.W_PARTY_COUNT),
-            position      = Position.read(game_boy)
-        )
 
 
 class Entry(StrEnum):
@@ -201,6 +130,77 @@ class EnvironmentSettings(Record):
             )
 
         return self
+
+
+class Finale(Record):
+    """
+    What the game's memory holds about the scene an episode ended in, read
+    at its last step.
+    """
+
+    battle: int
+    """
+    The battle, as `wIsInBattle` holds it.
+    """
+
+    joy_ignore: int
+    """
+    Nonzero while the game ignores the joypad, as `wJoyIgnore` holds it, which
+    a scene sets while it holds the player's buttons.
+    """
+
+    lab_script: int
+    """
+    The scene Oak's lab plays, as `wOaksLabCurScript` holds it.
+    """
+
+    pallet_script: int
+    """
+    The scene Pallet Town plays, as `wPalletTownCurScript` holds it.
+    """
+
+    party: int
+    """
+    The Pokémon in the party, as `wPartyCount` holds it.
+    """
+
+    position: Position
+    """
+    The map and the square the player stood on.
+    """
+
+    @property
+    def ignoring(self) -> bool:
+        """
+        Reads whether the game was ignoring the joypad.
+        """
+        return self.joy_ignore != 0
+
+    @property
+    def scene(self) -> int | None:
+        """
+        Names the scene the player's map was playing, the script of Pallet
+        Town or Oak's lab where the player stood in one, or `None` in a map
+        with no scripted scene read.
+        """
+        return {
+            Map.OAKS_LAB    : self.lab_script,
+            Map.PALLET_TOWN : self.pallet_script
+        }.get(self.position.map)
+
+    @classmethod
+    def read(cls, game_boy: GameBoy) -> Self:
+        """
+        Reads the state the game is in from its memory.
+        """
+        return cls(
+            battle        = game_boy.read(Symbol.W_IS_IN_BATTLE),
+            joy_ignore    = game_boy.read(Symbol.W_JOY_IGNORE),
+            lab_script    = game_boy.read(Symbol.W_OAKS_LAB_CUR_SCRIPT),
+            pallet_script = game_boy.read(Symbol.W_PALLET_TOWN_CUR_SCRIPT),
+            party         = game_boy.read(Symbol.W_PARTY_COUNT),
+            position      = Position.read(game_boy)
+        )
 
 
 class Snapshot(Record, ser_json_bytes="base64", val_json_bytes="base64"):
@@ -386,7 +386,7 @@ class Outcome(Record):
     or, along a demonstration, `FollowDemonstration` truncated it.
     """
 
-    ending: Ending | None = None
+    ending: Finale | None = None
     """
     The game's state at the episode's last step, `None` for an outcome
     recorded without it.

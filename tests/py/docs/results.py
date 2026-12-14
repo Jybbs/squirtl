@@ -32,7 +32,7 @@ from pytest            import approx, mark, param, raises
 from squirtl.agent.schemas       import AgentSettings, Algorithm
 from squirtl.docs.results        import ReleaseSettings, Results, Stop, Trained
 from squirtl.emulator.schemas    import EmulatorSettings
-from squirtl.environment.schemas import Ending, EnvironmentSettings, Outcome
+from squirtl.environment.schemas import EnvironmentSettings, Finale, Outcome
 from squirtl.evaluation.schemas  import Evaluation
 from squirtl.reward.schemas      import Event, Position
 from squirtl.runs.schemas        import Revision, Run
@@ -553,12 +553,12 @@ def test_truncated_episodes_group_by_their_last_flag_map_and_scene():
     outcome without an ending groups apart with no map or scene, and that an
     episode reaching the goal counts in none.
     """
-    def ended(joy_ignore: int, map: int) -> Ending:
+    def ended(joy_ignore: int, map: int) -> Finale:
         """
         Builds the ending of an episode standing on `map` in the first
         scene.
         """
-        return Ending(
+        return Finale(
             battle        = 0,
             joy_ignore    = joy_ignore,
             lab_script    = 3,
@@ -572,12 +572,12 @@ def test_truncated_episodes_group_by_their_last_flag_map_and_scene():
 
     assert Stop.of(
         [
-            outcome(ending=ended(1, 0x00), flags=chosen),
+            outcome(ending=ended(0xFC, 0x00), flags=chosen),
             outcome(ending=ended(0, 0x00), flags=chosen),
             outcome(ending=ended(0, 0x28), flags=chosen),
             outcome(flags=chosen),
             outcome(),
-            outcome(ending=ended(1, 0x28), flags=starter, terminated=True)
+            outcome(ending=ended(0xFF, 0x28), flags=starter, terminated=True)
         ]
     ) == (
         Stop(

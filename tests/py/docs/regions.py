@@ -134,6 +134,23 @@ def test_a_page_not_yet_written_holds_each_part_of_its_command(
     )
 
 
+def test_a_pair_of_endings_markers_takes_the_table_of_the_states_runs_ended_in():
+    """
+    Asserts that a page's pair of `endings` markers holds the table of the
+    states the committed runs' truncated episodes ended in once written,
+    under its seven headings.
+    """
+    region = Region(path=Path("page.md"), text="<!-- endings -->\n<!-- /endings -->\n")
+
+    assert region.written(TRAIN) == (
+        "<!-- endings -->\n\n" + table("endings", TRAIN) + "\n\n<!-- /endings -->\n"
+    )
+    assert table("endings", TRAIN).splitlines()[0] == (
+        "| **Run** | **Agent** | **Last flag** | **Map** | **Scene** "
+        "| **Episodes** | **Ignoring the joypad** |"
+    )
+
+
 def test_a_pair_of_identity_markers_takes_the_table_of_its_field():
     """
     Asserts that a page's pair of `identity:<field>` markers holds the table
@@ -358,6 +375,25 @@ def test_the_endings_table_rows_each_state_a_run_ended_in():
         )
     )
 
+    bedroom = SimpleNamespace(
+        agent      = Algorithm.PPO,
+        curriculum = False,
+        name       = "other",
+        seed       = 4,
+        stops      = (
+            Stop(
+                count    = 1,
+                flag     = None,
+                ignoring = 0,
+                map      = 0x01,
+                scene    = None
+            ),
+        )
+    )
+
+    assert list(ending_rows([bedroom])) == [
+        ("`other`", "PPO, bedroom, seed 4", "none", "`0x01`", "none", "1", "0")
+    ]
     assert list(ending_rows([run])) == [
         (
             "`run`", "PPO, curriculum, seed 4", "`EVENT_GOT_STARTER`", "`0x28`",

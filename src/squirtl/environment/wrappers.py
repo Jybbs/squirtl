@@ -17,7 +17,7 @@ from itertools        import pairwise
 from numpy            import full, ndarray, ndindex, stack, uint32, uint8
 from typing           import Any
 
-from squirtl.environment.schemas import Ending, Entry, Outcome, Recording, Snapshot, Starts, Takeover
+from squirtl.environment.schemas import Entry, Finale, Outcome, Recording, Snapshot, Starts, Takeover
 from squirtl.reward.schemas      import Event, Term
 
 
@@ -314,7 +314,7 @@ class RecordOutcome(Wrapper, RecordConstructorArgs):
             progress        = self.get_wrapper_attr("progress")
             statistics      = info["episode"]
             info["outcome"] = Outcome(
-                ending     = Ending.read(self.get_wrapper_attr("game_boy")),
+                ending     = Finale.read(self.get_wrapper_attr("game_boy")),
                 flags      = progress.firsts,
                 length     = statistics["l"],
                 positions  = len(progress.positions),

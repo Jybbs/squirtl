@@ -39,7 +39,7 @@ from types              import SimpleNamespace
 
 from squirtl.emulator.schemas      import Symbol
 from squirtl.environment.overworld import Overworld
-from squirtl.environment.schemas   import Ending, Entry, EnvironmentSettings, Outcome, Recording, Snapshot, Starts
+from squirtl.environment.schemas   import Entry, EnvironmentSettings, Finale, Outcome, Recording, Snapshot, Starts
 from squirtl.environment.schemas   import Takeover, Window
 from squirtl.environment.wrappers  import FollowDemonstration, RecordOutcome, ShrinkObservation
 from squirtl.reward.schemas        import Event, Position, Term
@@ -151,7 +151,7 @@ def test_a_truncated_episode_reports_its_outcome_at_its_last_step_alone(recorded
         recorded.get_wrapper_attr("recording").timer_div
     )
     assert infos[-1]["outcome"] == Outcome(
-        ending = Ending(
+        ending = Finale(
             battle        = 0,
             joy_ignore    = 0xFF,
             lab_script    = 4,

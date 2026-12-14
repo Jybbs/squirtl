@@ -30,7 +30,7 @@ from pydantic            import ValidationError
 from pytest              import mark, param, raises
 from re import escape
 
-from squirtl.environment.schemas import Ending, EnvironmentSettings, Outcome, Recording, Snapshot, Takeover
+from squirtl.environment.schemas import EnvironmentSettings, Finale, Outcome, Recording, Snapshot, Takeover
 from squirtl.reward.schemas      import Event, Position, ProgressTally, Term
 
 
@@ -238,9 +238,9 @@ def test_an_ending_names_the_scene_of_its_map_and_whether_the_joypad_was_ignored
     as its scene where the player stood in one and no scene elsewhere, and
     reads a nonzero `wJoyIgnore` as ignoring the joypad.
     """
-    ending = Ending(
+    ending = Finale(
         battle        = 0,
-        joy_ignore    = 1,
+        joy_ignore    = 0xFC,
         lab_script    = 4,
         pallet_script = 7,
         party         = 0,

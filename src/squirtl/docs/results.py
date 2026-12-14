@@ -126,7 +126,7 @@ class Stop(Record):
 
     scene: int | None
     """
-    The scene the map played, as `Ending.scene` reads it.
+    The scene the map played, as `Finale.scene` reads it.
     """
 
     @classmethod

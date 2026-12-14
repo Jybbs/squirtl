@@ -6,7 +6,7 @@ The widget below draws that aggregate for each agent beside random presses under
 
 ## The Comparisons
 
-Each comparison sits on a page of its own, closing on the chart it draws:
+Each comparison sits on a page of its own, closing on the chart or the table it draws:
 
 - [Learning Curves](./curves.md) follows each agent's share of evaluation episodes reaching the goal across training, beside the share random presses reach
 - [Against Random Presses](./comparison.md) sets each run's last evaluation beside random presses under its seed, with each agent's verdict against them

@@ -2,7 +2,7 @@
 
 An episode `TimeLimit` truncates before it reaches the goal leaves its last flag, the map and square it stands on, and what the game's memory holds about the scene, so a failure groups by the state it ended in. Each outcome records, at its episode's last step, the map in `wCurMap`, the scene of Pallet Town in `wPalletTownCurScript` and of Oak's lab in `wOaksLabCurScript`, the party's size in `wPartyCount`, the battle in `wIsInBattle`, and `wJoyIgnore`, which a scene sets nonzero while it holds the player's buttons, as Oak's walk to the player in Pallet Town does. A map other than those two has no scene read. Recording them changes nothing in the reward.
 
-The table below counts each run's truncated episodes at its last evaluation by the flag they set last and the map and scene they ended in, beside the episodes among them that ended while the game ignored the joypad. Outcomes written before these values were recorded hold none, so their rows read `not recorded`. `mise write` rewrites the table from the runs under `docs/runs/`.
+The table below counts each run's truncated episodes at its last evaluation, PPO's sampled episodes alone, by the flag they set last and the map and scene they ended in, beside the episodes among them that ended while the game ignored the joypad. Outcomes written before these values were recorded hold none, so their rows read `not recorded`. `mise write` rewrites the table from the runs under `docs/runs/`.
 
 <!-- endings -->
 
