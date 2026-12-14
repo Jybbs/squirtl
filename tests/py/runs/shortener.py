@@ -149,7 +149,7 @@ def test_a_cut_leaving_the_later_presses_as_they_played_shortens_each_segment(
             bytes([RIGHT] * 3 + [UP, UP] + [RIGHT] * 5),
             id = "a-rejoin-at-the-smallest-bound"
         ),
-        param(4, 2, LOOP, id="a-cut-dropped-one-state-short-of-the-bound"),
+        param(4, 2, LOOP, id="a-cut-dropped-at-a-bound-one-state-too-small"),
         param(1, 2, LOOP, id="a-cut-dropped-at-the-bound")
     ]
 )
@@ -215,7 +215,7 @@ def test_each_cut_runs_to_the_last_step_sharing_its_mark_outside_a_battle():
     "demonstration",
     [
         param(bytes([RIGHT]) * 5, id="a-demonstration-short-of-the-goal"),
-        param(LOOP, id="presses-setting-the-flags-in-another-order")
+        param(LOOP, id="presses-setting-fewer-flags-than-the-demonstration")
     ]
 )
 def test_shortened_presses_in_another_flag_order_or_short_of_the_goal_raise(
@@ -225,9 +225,9 @@ def test_shortened_presses_in_another_flag_order_or_short_of_the_goal_raise(
     monkeypatch   : MonkeyPatch
 ):
     """
-    Asserts that presses which set the flags in another order than the
-    demonstration does, or end where the goal is unset, raise a `ValueError`
-    in place of a recording.
+    Asserts that presses which set fewer of the flags than the demonstration
+    does, or end where the goal is unset, raise a `ValueError` in place of a
+    recording.
     """
     maze(0)
     monkeypatch.setattr(
