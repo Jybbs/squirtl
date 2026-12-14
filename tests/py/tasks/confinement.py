@@ -6,16 +6,16 @@ confined run.
 
 from collections.abc import Callable
 from pathlib         import Path
-from pytest          import MonkeyPatch, mark
+from pytest          import MonkeyPatch, mark, param
 from subprocess      import run
 
 
 @mark.parametrize(
     "name, location",
     [
-        ("MISE_CONFIG_DIR", "config.toml"),
-        ("MISE_GLOBAL_CONFIG_FILE", "global.toml"),
-        ("MISE_SYSTEM_CONFIG_DIR", "config.toml")
+        param("MISE_CONFIG_DIR", "config.toml", id="config-dir"),
+        param("MISE_GLOBAL_CONFIG_FILE", "global.toml", id="global-file"),
+        param("MISE_SYSTEM_CONFIG_DIR", "config.toml", id="system-dir")
     ]
 )
 def test_confined_mise_ignores_the_config_a_shell_variable_names(
