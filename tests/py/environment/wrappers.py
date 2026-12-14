@@ -141,7 +141,7 @@ def test_a_truncated_episode_reports_its_outcome_at_its_last_step_alone(recorded
     memory[Symbol.W_JOY_IGNORE]             = 0xFF
     memory[Symbol.W_OAKS_LAB_CUR_SCRIPT]    = 4
     memory[Symbol.W_PALLET_TOWN_CUR_SCRIPT] = 7
-    memory[Symbol.W_PARTY_COUNT]            = 1
+    memory[Symbol.W_PARTY_COUNT]            = 2
     stand(memory, Position(map=0x00, x=5, y=6))
     infos = [recorded.step(0)[4] for _ in range(3)]
 
@@ -157,7 +157,7 @@ def test_a_truncated_episode_reports_its_outcome_at_its_last_step_alone(recorded
             joy_ignore    = 0xFF,
             lab_script    = 4,
             pallet_script = 7,
-            party         = 1,
+            party         = 2,
             position      = Position(map=0x00, x=8, y=6)
         ),
         length     = 3,
