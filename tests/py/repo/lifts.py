@@ -655,10 +655,11 @@ def test_a_held_package_a_new_script_pin_moves_puts_back_the_script_and_its_lock
     )
 
     managers = {
-        PackageLifts     : PackageLifts(
+        PackageLifts: PackageLifts(
             lifts = (lift_of("c 1.0.0 2.0.0", home=home),)
         ).holding({"c"}),
-        RequirementLifts : RequirementLifts(
+
+        RequirementLifts: RequirementLifts(
             lifts = (lift_of("b 1.0.0 2.0.0", home=script),)
         )
     }
@@ -670,9 +671,7 @@ def test_a_held_package_a_new_script_pin_moves_puts_back_the_script_and_its_lock
             )
         ).write(Checkout(root=tmp_path))
 
-    assert {
-        file: (tmp_path / file).read_text(encoding="utf-8") for file in before
-    } == before
+    assert {file: (tmp_path / file).read_text(encoding="utf-8") for file in before} == before
 
 
 @mark.parametrize(
@@ -794,9 +793,7 @@ def test_a_held_package_moving_in_a_script_lockfile_puts_every_lockfile_back(
         "`uv lock` moved c in .mise/tasks/repo/tool.py.lock from the 1.0.0 it is "
         "held at to 2.0.0, so hold each lift depending on it as well: b"
     )
-    assert {
-        file: (tmp_path / file).read_text(encoding="utf-8") for file in before
-    } == before
+    assert {file: (tmp_path / file).read_text(encoding="utf-8") for file in before} == before
 
 
 def test_a_held_package_moving_stops_the_write_before_any_other_manager(
@@ -1110,10 +1107,7 @@ def test_a_lock_write_upgrades_each_lifted_package_alone(
     )
 
     PackageLifts(
-        lifts = (
-            lift_of("setuptools 84.0.0 84.2.1"),
-            lift_of("torch 2.14.1 2.15.0")
-        )
+        lifts = (lift_of("setuptools 84.0.0 84.2.1"), lift_of("torch 2.14.1 2.15.0"))
     ).write(Checkout(root=tmp_path))
 
     assert fp.call_count(["uv", "lock", fp.any()]) == 1
@@ -1199,10 +1193,7 @@ def test_a_manager_names_every_alert_each_lift_clears():
     manager's own ecosystem, and leaves any other lift naming none.
     """
     cleared = Reporting(
-        lifts = (
-            lift_of("setuptools 84.0.0 84.2.1"),
-            lift_of("hatchling 1.0.0 1.1.0")
-        )
+        lifts = (lift_of("setuptools 84.0.0 84.2.1"), lift_of("hatchling 1.0.0 1.1.0"))
     ).clearing([Alert.model_validate(alert_of())])
 
     assert [lift.clears for lift in cleared.lifts] == [("GHSA-xmj3-9gf7-h52w",), ()]
@@ -1477,8 +1468,9 @@ def test_a_site_write_pins_each_package_and_the_deploy_step(
     )
     fp.register(
         [
-            "bun", "add", "--dev", "--exact",
-            "--lockfile-only", "--config=.mise/bunfig.toml", "vitepress@2.0.0-alpha.21"
+            "bun", "add", "--dev",
+            "--exact", "--lockfile-only",
+            "--config=.mise/bunfig.toml", "vitepress@2.0.0-alpha.21"
         ]
     )
 
@@ -1659,6 +1651,32 @@ def test_an_action_at_its_latest_release_reads_as_no_lift(
     assert ActionLifts.read().lifts == ()
 
 
+def test_holding_every_action_skips_pinact_while_other_lifts_still_write(
+    fp       : FakeProcess,
+    tmp_path : Path
+):
+    """
+    Pins that holding the last action leaves another manager free to write
+    without running an unfiltered `pinact`, which would move the held pin.
+    """
+    action = ActionLift(
+        current = "v4",
+        home    = Path(".github"),
+        name    = "actions/checkout",
+        newest  = "v5",
+        pinned  = PINNED,
+        target  = TARGET
+    )
+    fp.register(["mise", "run", "lock:sync"])
+
+    Lifts(
+        found = (ActionLifts(lifts=(action,)), Reporting.read())
+    ).holding({action.name}).write(Checkout(root=tmp_path))
+
+    assert (tmp_path / "lifted.txt").read_text(encoding="utf-8") == "setuptools"
+    assert [list(call) for call in fp.calls] == [["mise", "run", "lock:sync"]]
+
+
 def test_an_action_write_moves_the_commit_in_every_file_naming_it(
     checkout : Callable[[Mapping[str, str]], None],
     pinact   : None,
@@ -1818,9 +1836,9 @@ def test_an_empty_holds_table_reads_as_no_hold_and_leaves_every_lift_to_run(
     monkeypatch : MonkeyPatch
 ):
     """
-    Pins that the `[holds]` table holding no entry reads as no pin held,
-    so the table lists the lift, no line leaves it where it stands, and no
-    name exits 2.
+    Pins that the `[holds]` table holding no entry reads as no pin held, so
+    the table lists the lift, no line leaves it where it stands, and no name
+    exits 2.
     """
     checkout({".mise/holds.toml": "[holds]\n"})
     fp.register(ALERTS, stdout=dumps([[]]))
@@ -2778,10 +2796,7 @@ def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
     report dates each lift.
     """
     checkout(
-        {
-            ".github/workflows/pages.yml" : WORKFLOW,
-            "package.json"                : SITE
-        }
+        {".github/workflows/pages.yml": WORKFLOW, "package.json": SITE}
     )
     fp.register(
         ["bun", "outdated", "--config=.mise/bunfig.toml"],
@@ -3035,10 +3050,7 @@ def test_the_tools_upgrade_through_one_mise_command(
     fp.register(["mise", "upgrade", "--bump", "node", "zizmor"])
 
     ToolLifts(
-        lifts = (
-            lift_of("node 26.12.1 26.13.0"),
-            lift_of("zizmor 1.31.0 1.32.0")
-        )
+        lifts = (lift_of("node 26.12.1 26.13.0"), lift_of("zizmor 1.31.0 1.32.0"))
     ).write(Checkout(root=tmp_path))
 
     assert fp.call_count(["mise", "upgrade", fp.any()]) == 1

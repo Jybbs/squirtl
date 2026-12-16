@@ -200,90 +200,21 @@ class Checkout(Record):
         )
 
 
-def version_of(text: str) -> Version | None:
+def table_text(table: Table) -> str:
     """
-    Parses `text` as a version, a leading `v` and an npm prerelease suffix
-    PEP 440 can read, such as `-alpha.21`, included, or returns `None` where
-    it names no version, as a commit, a tag such as `latest`, or a suffix
-    such as `-next.3` does.
+    Renders `table` as plain text at whatever width its widest row takes.
     """
-    try:
-        return Version(text)
-    except InvalidVersion:
-        return None
-
-
-class Alert(Record, extra="ignore"):
-    """
-    One open alert Dependabot raises on a vulnerable release of a package
-    the repository pins, read for the advisory it names and the first
-    release past the vulnerability.
-    """
-
-    advisory: str = Field(validation_alias=AliasPath("security_advisory", "ghsa_id"))
-    """
-    The GitHub Security Advisory ID the alert names.
-    """
-
-    ecosystem: str = Field(
-        validation_alias = AliasPath("dependency", "package", "ecosystem")
+    console = Console(
+        emoji     = False,
+        highlight = False,
+        markup    = False,
+        width     = 1_000_000
     )
-    """
-    The name Dependabot gives the package's manager, such as `pip`, `npm`,
-    or `actions`.
-    """
 
-    package: str = Field(validation_alias=AliasPath("dependency", "package", "name"))
-    """
-    The name of the vulnerable package.
-    """
+    with console.capture() as captured:
+        console.print(table)
 
-    patched: VersionNumber | None = Field(
-        None,
-        validation_alias = AliasPath(
-            "security_vulnerability",
-            "first_patched_version",
-            "identifier"
-        )
-    )
-    """
-    The first release past the vulnerability, or `None` where none is
-    published yet.
-    """
-
-    def clears(self, ecosystem: str | None, lift: Lift) -> bool:
-        """
-        Tells whether `lift`, of a pin in `ecosystem`, moves the package the
-        alert names from below the first release past the vulnerability to
-        that release or later.
-        """
-        return (
-            (self.ecosystem, canonicalize_name(self.package))
-                == (ecosystem, canonicalize_name(lift.name))
-            and (span := lift.span) is not None
-            and self.patched        is not None
-            and span[0]                  < self.patched <= span[1]
-        )
-
-    @classmethod
-    def listed(cls) -> list[Self]:
-        """
-        Reads every open alert through Dependabot's alerts endpoint, one
-        page of a hundred at a time.
-        """
-        return list(
-            chain.from_iterable(
-                Command.api(
-                    "dependabot/alerts",
-                    "--paginate",
-                    "--slurp",
-                    "-f",
-                    "per_page=100",
-                    "-f",
-                    "state=open"
-                ).parsed(list[list[cls]])
-            )
-        )
+    return "\n".join(line.rstrip() for line in captured.get().splitlines())
 
 
 class HeldPackageMoved(ValueError):
@@ -305,24 +236,6 @@ class Holds(TomlFile):
     """
     The reason each pin stays, under the pin's name as the table names it,
     written as the clause following `because`.
-    """
-
-
-class MiseRelease(Record, extra="ignore"):
-    """
-    One release of a tool `mise ls-remote` lists, read for its version and
-    when it was published.
-    """
-
-    version: str
-    """
-    The version, as mise writes it.
-    """
-
-    created: datetime | None = Field(None, alias="created_at")
-    """
-    When the release was published, or `None` where the backend names no
-    time.
     """
 
 
@@ -440,6 +353,53 @@ class Lift(Record):
         return (before, after) if before and after else None
 
 
+class MiseRelease(Record, extra="ignore"):
+    """
+    One release of a tool `mise ls-remote` lists, read for its version and
+    when it was published.
+    """
+
+    version: str
+    """
+    The version, as mise writes it.
+    """
+
+    created: datetime | None = Field(None, alias="created_at")
+    """
+    When the release was published, or `None` where the backend names no
+    time.
+    """
+
+
+class OutdatedTool(Record, extra="ignore"):
+    """
+    One tool `mise outdated --bump` reports, read for the version the config
+    requests and the newest release past it.
+    """
+
+    requested: str
+    """
+    The version the config requests.
+    """
+
+    bump: str | None = None
+    """
+    The newest release, or `None` where the request already names it.
+    """
+
+
+class PylockFile(Record, extra="ignore"):
+    """
+    One file a lockfile in the format PEP 751 sets out names for a package,
+    read for when it was uploaded.
+    """
+
+    uploaded: datetime | None = Field(None, alias="upload-time")
+    """
+    When the file was uploaded, or `None` where the index names no time.
+    """
+
+
 class Waiting(Record):
     """
     One release the window holds back from a pin, beside the instant it ages
@@ -518,6 +478,147 @@ class ActionLift(Lift):
     """
 
 
+class Alert(Record, extra="ignore"):
+    """
+    One open alert Dependabot raises on a vulnerable release of a package
+    the repository pins, read for the advisory it names and the first
+    release past the vulnerability.
+    """
+
+    advisory: str = Field(validation_alias=AliasPath("security_advisory", "ghsa_id"))
+    """
+    The GitHub Security Advisory ID the alert names.
+    """
+
+    ecosystem: str = Field(
+        validation_alias = AliasPath("dependency", "package", "ecosystem")
+    )
+    """
+    The name Dependabot gives the package's manager, such as `pip`, `npm`,
+    or `actions`.
+    """
+
+    package: str = Field(validation_alias=AliasPath("dependency", "package", "name"))
+    """
+    The name of the vulnerable package.
+    """
+
+    patched: VersionNumber | None = Field(
+        None,
+        validation_alias = AliasPath(
+            "security_vulnerability",
+            "first_patched_version",
+            "identifier"
+        )
+    )
+    """
+    The first release past the vulnerability, or `None` where none is
+    published yet.
+    """
+
+    def clears(self, ecosystem: str | None, lift: Lift) -> bool:
+        """
+        Tells whether `lift`, of a pin in `ecosystem`, moves the package the
+        alert names from below the first release past the vulnerability to
+        that release or later.
+        """
+        return (
+            (self.ecosystem, canonicalize_name(self.package))
+                == (ecosystem, canonicalize_name(lift.name))
+            and (span := lift.span) is not None
+            and self.patched        is not None
+            and span[0]                  < self.patched <= span[1]
+        )
+
+    @classmethod
+    def listed(cls) -> list[Self]:
+        """
+        Reads every open alert through Dependabot's alerts endpoint, one
+        page of a hundred at a time.
+        """
+        return list(
+            chain.from_iterable(
+                Command.api(
+                    "dependabot/alerts",
+                    "--paginate",
+                    "--slurp",
+                    "-f",
+                    "per_page=100",
+                    "-f",
+                    "state=open"
+                ).parsed(list[list[cls]])
+            )
+        )
+
+
+class Attempt(Record):
+    """
+    One lift tried in a scratch clone, beside the lifts it held back,
+    whether `mise ci` passed there, and the log holding what every step
+    printed.
+    """
+
+    held: tuple[Lift, ...]
+    """
+    The lifts held back as one, none for the whole lift.
+    """
+
+    log: Path
+    """
+    The log holding what every step printed.
+    """
+
+    passed: bool
+    """
+    Whether every step and `mise ci` passed.
+    """
+
+    @property
+    def sentence(self) -> str:
+        """
+        Writes what the attempt found, in a sentence naming its log.
+        """
+        held = " and ".join(f"{lift.name} at {lift.current}" for lift in self.held)
+        lift = f"The lift holding {held}" if held else "The whole lift"
+
+        return (
+            f"{lift} {'passes' if self.passed else 'fails'} mise ci, "
+            f"as {self.log} records"
+        )
+
+
+class PylockPackage(LockedPackage):
+    """
+    One package a lockfile in the format PEP 751 sets out pins, read beside
+    the files it names.
+    """
+
+    sdist: PylockFile | None = None
+    """
+    The source distribution, or `None` where the release ships none.
+    """
+
+    wheels: list[PylockFile] = []
+    """
+    Each wheel the release ships.
+    """
+
+    @property
+    def released(self) -> datetime | None:
+        """
+        Reads when the release's first file was uploaded, or `None` where
+        the index names no time for any file.
+        """
+        return min(
+            (
+                file.uploaded
+                for file in (self.sdist, *self.wheels)
+                if file and file.uploaded
+            ),
+            default = None
+        )
+
+
 class Manager(Record, ABC):
     """
     The base of the pins one tool resolves that lag their newest release, as
@@ -588,67 +689,6 @@ class Manager(Record, ABC):
         """
 
 
-class OutdatedTool(Record, extra="ignore"):
-    """
-    One tool `mise outdated --bump` reports, read for the version the config
-    requests and the newest release past it.
-    """
-
-    requested: str
-    """
-    The version the config requests.
-    """
-
-    bump: str | None = None
-    """
-    The newest release, or `None` where the request already names it.
-    """
-
-
-class PylockFile(Record, extra="ignore"):
-    """
-    One file a lockfile in the format PEP 751 sets out names for a package,
-    read for when it was uploaded.
-    """
-
-    uploaded: datetime | None = Field(None, alias="upload-time")
-    """
-    When the file was uploaded, or `None` where the index names no time.
-    """
-
-
-class PylockPackage(LockedPackage):
-    """
-    One package a lockfile in the format PEP 751 sets out pins, read beside
-    the files it names.
-    """
-
-    sdist: PylockFile | None = None
-    """
-    The source distribution, or `None` where the release ships none.
-    """
-
-    wheels: list[PylockFile] = []
-    """
-    Each wheel the release ships.
-    """
-
-    @property
-    def released(self) -> datetime | None:
-        """
-        Reads when the release's first file was uploaded, or `None` where
-        the index names no time for any file.
-        """
-        return min(
-            (
-                file.uploaded
-                for file in (self.sdist, *self.wheels)
-                if file and file.uploaded
-            ),
-            default = None
-        )
-
-
 class Pylock(Record, extra="ignore"):
     """
     The packages a lockfile in the format PEP 751 sets out pins, as `uv pip
@@ -689,6 +729,50 @@ class Pylock(Record, extra="ignore"):
         )
 
 
+class Trial(Record):
+    """
+    Every attempt one `--try` runs, the whole lift first and then, where it
+    fails, the lift holding back each major lift in turn and, where none of
+    those passes, each remaining pin in turn.
+    """
+
+    attempts: tuple[Attempt, ...]
+    """
+    Each attempt, in the order it ran.
+    """
+
+    @property
+    def status(self) -> int:
+        """
+        Reads the exit status the trial ends on, which is 1 where the whole
+        lift fails and 0 otherwise.
+        """
+        return int(not self.attempts[0].passed)
+
+    @property
+    def verdict(self) -> str:
+        """
+        Names each lift that breaks the tree, meaning `mise ci` fails on the
+        whole lift and passes once that lift alone is held back, a paired
+        group counting as one lift, or says that no one pin does.
+        """
+        whole, *held = self.attempts
+
+        if whole.passed:
+            return "Every lift not held passes mise ci"
+
+        breaking = [
+            " and ".join(f"{lift.name} {lift.newest}" for lift in attempt.held)
+            for attempt in held
+            if attempt.passed
+        ]
+
+        if not breaking:
+            return "No one pin held back lets mise ci pass"
+
+        return f"The lift breaking the tree is {', '.join(breaking)}"
+
+
 class ActionLifts(Manager):
     """
     The third-party actions each workflow and the composite action pin by
@@ -711,14 +795,14 @@ class ActionLifts(Manager):
         r"@(?P<commit>[0-9a-f]{40})(?: *# *(?P<tag>\S+))?$"
     )
     """
-    The command that lifts every pin, which `-i` narrows to the repositories
-    a write moves.
+    Matches one step pinning an action by commit, with the version comment
+    `pinact` writes after it.
     """
 
     pinact: ClassVar[tuple[str, ...]] = ("pinact", "run", "--update", "--min-age", "3")
     """
-    Matches one step pinning an action by commit, with the version comment
-    `pinact` writes after it.
+    The command that lifts every pin, which `-i` narrows to the repositories
+    a write moves.
     """
 
     @classmethod
@@ -780,13 +864,234 @@ class ActionLifts(Manager):
         """
         Runs `pinact` over the files of each repository the lifts name,
         moving every pin of theirs to the newest release the window allows.
+        With every action held, it skips `pinact`, since a command without
+        an `-i` filter would move every pin.
         """
+        if not self.lifts:
+            return
+
         checkout.run(
             *self.pinact,
             *chain.from_iterable(
                 ("-i", f"^{escape(lift.name)}(/|@)") for lift in self.lifts
             )
         )
+
+
+class PackageLifts(Manager):
+    """
+    The packages `uv.lock` and each task script's lockfile resolve, read
+    through `uv lock --upgrade --dry-run`, which names each package an
+    upgrade would move, and each newest release dated through the lockfile
+    `uv pip compile` writes for it. Each lift is homed in the lockfile
+    resolving it, and each `uv lock` runs under `--no-locked`, which
+    overrides the `UV_LOCKED` the `[env]` block of `.mise/config.toml` sets.
+    """
+
+    ecosystem: ClassVar[str | None] = "pip"
+
+    held: tuple[Lift, ...] = ()
+    """
+    Each lift `holding` left out, whose package `write` checks its lockfile
+    still resolves at its current release.
+    """
+
+    def check(self, root: Path):
+        """
+        Compares each package of `held` with the lockfile under `root` it is
+        homed in, reading its highest public version as `highest` does.
+
+        Raises:
+            HeldPackageMoved: Where a lockfile leaves any of them off its
+                              current release, with a sentence on each that
+                              names each lift of that lockfile depending
+                              on the package, since only a lift can be held
+                              beside it.
+        """
+        lifted    = {(lift.home, lift.name) for lift in self.lifts}
+        lockfiles = {
+            lift.home: Lockfile.from_path(root / lift.home) for lift in self.held
+        }
+        moved = []
+
+        for lift in self.held:
+            lockfile = lockfiles[lift.home]
+            resolved = lockfile.resolved(lift.name)
+            release  = resolved[-1].public if resolved else "no release"
+
+            if release != lift.current:
+                beside = ", ".join(
+                    sorted(
+                        name
+                        for name in lockfile.dependents(lift.name)
+                        if (lift.home, name) in lifted
+                    )
+                )
+
+                moved.append(
+                    f"`uv lock` moved {lift.name} in {lift.home} from the "
+                    f"{lift.current} it is held at to {release}"
+                    + (
+                        f", so hold each lift depending on it as well: {beside}"
+                        if beside
+                        else ""
+                    )
+                )
+
+        if moved:
+            raise HeldPackageMoved("\n".join(moved))
+
+    @staticmethod
+    def highest(versions: str) -> str:
+        """
+        Picks the highest public version among `versions`, which the dry run
+        lists joined by `, ` where the resolution forks across platforms,
+        each opening on `v`.
+        """
+        return max(map(Version, versions.split(", "))).public
+
+    def holding(self, names: Collection[str]) -> Self:
+        """
+        Copies the manager with the lift of each package `names` lists moved
+        from `lifts` to `held`.
+        """
+        return super().holding(names).model_copy(
+            update = {
+                "held": (
+                    *self.held,
+                    *(lift for lift in self.lifts if lift.name in names)
+                )
+            }
+        )
+
+    @staticmethod
+    def locking(lockfile: Path) -> tuple[str, ...]:
+        """
+        Names the options pointing `uv lock` at `lockfile`, none for
+        `uv.lock` and `--script` beside the script for a script's lockfile.
+        """
+        return (
+            ()
+            if lockfile == Lockfile.file
+            else ("--script", str(lockfile.with_suffix("")))
+        )
+
+    @classmethod
+    def read(cls) -> Self:
+        """
+        Reads `uv.lock` and the lockfile beside each task script keeping
+        one, all at once, since each dry run waits on the index.
+        """
+        return cls(
+            lifts = tuple(
+                chain.from_iterable(
+                    concurrently(
+                        items = [
+                            Lockfile.file,
+                            *(
+                                script.lockfile
+                                for script in Scripts.read().scripts
+                                if script.lockfile.exists()
+                            )
+                        ],
+                        work = cls.updated
+                    )
+                )
+            )
+        )
+
+    @classmethod
+    def updated(cls, lockfile: Path) -> list[Lift]:
+        """
+        Reads each `Update` line of the dry run upgrading `lockfile`,
+        leaving out each package an upgrade only adds or drops, then dates
+        each newest release.
+        """
+        moved = [
+            (line["name"], cls.highest(line["current"]), cls.highest(line["newest"]))
+            for line in finditer(
+                r"(?m)^Update (?P<name>\S+) (?P<current>v\S+(?:, v\S+)*)"
+                r" -> (?P<newest>v\S+(?:, v\S+)*)$",
+                run(
+                    [
+                        "uv", "lock", "--color", "never",
+                        "--dry-run", "--no-locked", "--upgrade",
+                        *cls.locking(lockfile)
+                    ],
+                    capture_output = True,
+                    check          = True,
+                    text           = True
+                ).stderr
+            )
+        ]
+        released = Pylock.compiled(
+            (f"{name}=={newest}" for name, _, newest in moved),
+            "--no-deps"
+        ).named if moved else {}
+
+        return [
+            Lift(
+                current  = current,
+                home     = lockfile,
+                name     = name,
+                newest   = newest,
+                released = released[canonicalize_name(name)].released
+            )
+            for name, current, newest in moved
+        ]
+
+    def write(self, checkout: Checkout):
+        """
+        Moves each package of `lifts` to its newest release in the lockfile
+        it is homed in, and locks each lockfile a package of `held` is homed
+        in again, so it resolves against the script pins `RequirementLifts`
+        rewrote. The resolver treats every other locked version as a
+        preference, so a new release requiring a newer held package moves
+        that package too, and the write then puts each lockfile back as
+        it stood.
+
+        Raises:
+            HeldPackageMoved: Where a lockfile leaves a package of `held`
+                              off its current release.
+        """
+        locked = {
+            lift.home: (checkout.root / lift.home).read_bytes()
+            for lift in (*self.lifts, *self.held)
+        }
+
+        for lockfile in locked:
+            checkout.run(
+                "uv",
+                "lock",
+                "--no-locked",
+                *self.locking(lockfile),
+                *chain.from_iterable(
+                    ("--upgrade-package", lift.name)
+                    for lift in self.lifts
+                    if lift.home == lockfile
+                )
+            )
+
+        try:
+            self.check(checkout.root)
+        except HeldPackageMoved:
+            for lockfile, text in locked.items():
+                (checkout.root / lockfile).write_bytes(text)
+
+            raise
+
+
+def version_of(text: str) -> Version | None:
+    """
+    Parses `text` as a version, a leading `v` and an npm prerelease suffix
+    PEP 440 can read, such as `-alpha.21`, included, or returns `None` where
+    it names no version, as a commit, a tag such as `latest`, or a suffix
+    such as `-next.3` does.
+    """
+    try:
+        return Version(text)
+    except InvalidVersion:
+        return None
 
 
 class RequirementLifts(Manager):
@@ -1049,226 +1354,6 @@ class SiteLifts(Manager):
                 )
 
 
-class PackageLifts(Manager):
-    """
-    The packages `uv.lock` and each task script's lockfile resolve, read
-    through `uv lock --upgrade --dry-run`, which names each package an
-    upgrade would move, and each newest release dated through the lockfile
-    `uv pip compile` writes for it. Each lift is homed in the lockfile
-    resolving it, and each `uv lock` runs under `--no-locked`, which
-    overrides the `UV_LOCKED` the `[env]` block of `.mise/config.toml` sets.
-    """
-
-    ecosystem: ClassVar[str | None] = "pip"
-
-    held: tuple[Lift, ...] = ()
-    """
-    Each lift `holding` left out, whose package `write` checks its lockfile
-    still resolves at its current release.
-    """
-
-    def check(self, root: Path):
-        """
-        Compares each package of `held` with the lockfile under `root` it is
-        homed in, reading its highest public version as `highest` does.
-
-        Raises:
-            HeldPackageMoved: Where a lockfile leaves any of them off its
-                              current release, with a sentence on each that
-                              names each lift of that lockfile depending
-                              on the package, since only a lift can be held
-                              beside it.
-        """
-        lifted    = {(lift.home, lift.name) for lift in self.lifts}
-        lockfiles = {
-            lift.home: Lockfile.from_path(root / lift.home) for lift in self.held
-        }
-        moved = []
-
-        for lift in self.held:
-            lockfile = lockfiles[lift.home]
-            resolved = lockfile.resolved(lift.name)
-            release  = resolved[-1].public if resolved else "no release"
-
-            if release != lift.current:
-                beside = ", ".join(
-                    sorted(
-                        name
-                        for name in lockfile.dependents(lift.name)
-                        if (lift.home, name) in lifted
-                    )
-                )
-
-                moved.append(
-                    f"`uv lock` moved {lift.name} in {lift.home} from the "
-                    f"{lift.current} it is held at to {release}"
-                    + (
-                        f", so hold each lift depending on it as well: {beside}"
-                        if beside
-                        else ""
-                    )
-                )
-
-        if moved:
-            raise HeldPackageMoved("\n".join(moved))
-
-    @staticmethod
-    def highest(versions: str) -> str:
-        """
-        Picks the highest public version among `versions`, which the dry run
-        lists joined by `, ` where the resolution forks across platforms,
-        each opening on `v`.
-        """
-        return max(map(Version, versions.split(", "))).public
-
-    def holding(self, names: Collection[str]) -> Self:
-        """
-        Copies the manager with the lift of each package `names` lists moved
-        from `lifts` to `held`.
-        """
-        return super().holding(names).model_copy(
-            update = {
-                "held": (
-                    *self.held,
-                    *(lift for lift in self.lifts if lift.name in names)
-                )
-            }
-        )
-
-    @staticmethod
-    def locking(lockfile: Path) -> tuple[str, ...]:
-        """
-        Names the options pointing `uv lock` at `lockfile`, none for
-        `uv.lock` and `--script` beside the script for a script's lockfile.
-        """
-        return (
-            ()
-            if lockfile == Lockfile.file
-            else ("--script", str(lockfile.with_suffix("")))
-        )
-
-    @classmethod
-    def read(cls) -> Self:
-        """
-        Reads `uv.lock` and the lockfile beside each task script keeping
-        one, all at once, since each dry run waits on the index.
-        """
-        return cls(
-            lifts = tuple(
-                chain.from_iterable(
-                    concurrently(
-                        items = [
-                            Lockfile.file,
-                            *(
-                                script.lockfile
-                                for script in Scripts.read().scripts
-                                if script.lockfile.exists()
-                            )
-                        ],
-                        work = cls.updated
-                    )
-                )
-            )
-        )
-
-    @classmethod
-    def updated(cls, lockfile: Path) -> list[Lift]:
-        """
-        Reads each `Update` line of the dry run upgrading `lockfile`,
-        leaving out each package an upgrade only adds or drops, then dates
-        each newest release.
-        """
-        moved = [
-            (line["name"], cls.highest(line["current"]), cls.highest(line["newest"]))
-            for line in finditer(
-                r"(?m)^Update (?P<name>\S+) (?P<current>v\S+(?:, v\S+)*)"
-                r" -> (?P<newest>v\S+(?:, v\S+)*)$",
-                run(
-                    [
-                        "uv", "lock", "--color", "never",
-                        "--dry-run", "--no-locked", "--upgrade",
-                        *cls.locking(lockfile)
-                    ],
-                    capture_output = True,
-                    check          = True,
-                    text           = True
-                ).stderr
-            )
-        ]
-        released = Pylock.compiled(
-            (f"{name}=={newest}" for name, _, newest in moved),
-            "--no-deps"
-        ).named if moved else {}
-
-        return [
-            Lift(
-                current  = current,
-                home     = lockfile,
-                name     = name,
-                newest   = newest,
-                released = released[canonicalize_name(name)].released
-            )
-            for name, current, newest in moved
-        ]
-
-    def write(self, checkout: Checkout):
-        """
-        Moves each package of `lifts` to its newest release in the lockfile
-        it is homed in, and locks each lockfile a package of `held` is homed
-        in again, so it resolves against the script pins `RequirementLifts`
-        rewrote. The resolver treats every other locked version as a
-        preference, so a new release requiring a newer held package moves
-        that package too, and the write then puts each lockfile back as
-        it stood.
-
-        Raises:
-            HeldPackageMoved: Where a lockfile leaves a package of `held`
-                              off its current release.
-        """
-        locked = {
-            lift.home: (checkout.root / lift.home).read_bytes()
-            for lift in (*self.lifts, *self.held)
-        }
-
-        for lockfile in locked:
-            checkout.run(
-                "uv",
-                "lock",
-                "--no-locked",
-                *self.locking(lockfile),
-                *chain.from_iterable(
-                    ("--upgrade-package", lift.name)
-                    for lift in self.lifts
-                    if lift.home == lockfile
-                )
-            )
-
-        try:
-            self.check(checkout.root)
-        except HeldPackageMoved:
-            for lockfile, text in locked.items():
-                (checkout.root / lockfile).write_bytes(text)
-
-            raise
-
-
-def table_text(table: Table) -> str:
-    """
-    Renders `table` as plain text at whatever width its widest row takes.
-    """
-    console = Console(
-        emoji     = False,
-        highlight = False,
-        markup    = False,
-        width     = 1_000_000
-    )
-
-    with console.capture() as captured:
-        console.print(table)
-
-    return "\n".join(line.rstrip() for line in captured.get().splitlines())
-
-
 class ToolLifts(Manager):
     """
     The tools `.mise/config.toml` pins under `[tools]` and the mise
@@ -1422,86 +1507,6 @@ class ToolLifts(Manager):
                         checkout.assigned(before, key, prefix),
                         after
                     )
-
-
-class Attempt(Record):
-    """
-    One lift tried in a scratch clone, beside the lifts it held back,
-    whether `mise ci` passed there, and the log holding what every step
-    printed.
-    """
-
-    held: tuple[Lift, ...]
-    """
-    The lifts held back as one, none for the whole lift.
-    """
-
-    log: Path
-    """
-    The log holding what every step printed.
-    """
-
-    passed: bool
-    """
-    Whether every step and `mise ci` passed.
-    """
-
-    @property
-    def sentence(self) -> str:
-        """
-        Writes what the attempt found, in a sentence naming its log.
-        """
-        held = " and ".join(f"{lift.name} at {lift.current}" for lift in self.held)
-        lift = f"The lift holding {held}" if held else "The whole lift"
-
-        return (
-            f"{lift} {'passes' if self.passed else 'fails'} mise ci, "
-            f"as {self.log} records"
-        )
-
-
-class Trial(Record):
-    """
-    Every attempt one `--try` runs, the whole lift first and then, where it
-    fails, the lift holding back each major lift in turn and, where none of
-    those passes, each remaining pin in turn.
-    """
-
-    attempts: tuple[Attempt, ...]
-    """
-    Each attempt, in the order it ran.
-    """
-
-    @property
-    def status(self) -> int:
-        """
-        Reads the exit status the trial ends on, which is 1 where the whole
-        lift fails and 0 otherwise.
-        """
-        return int(not self.attempts[0].passed)
-
-    @property
-    def verdict(self) -> str:
-        """
-        Names each lift that breaks the tree, meaning `mise ci` fails on the
-        whole lift and passes once that lift alone is held back, a paired
-        group counting as one lift, or says that no one pin does.
-        """
-        whole, *held = self.attempts
-
-        if whole.passed:
-            return "Every lift not held passes mise ci"
-
-        breaking = [
-            " and ".join(f"{lift.name} {lift.newest}" for lift in attempt.held)
-            for attempt in held
-            if attempt.passed
-        ]
-
-        if not breaking:
-            return "No one pin held back lets mise ci pass"
-
-        return f"The lift breaking the tree is {', '.join(breaking)}"
 
 
 class Lifts(Record):
