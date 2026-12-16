@@ -149,8 +149,12 @@ def pinact(monkeypatch: MonkeyPatch):
 
                 def move(line):
                     found = re.search(r"uses *: *(\\S+?)@[0-9a-f]{{40}}", line)
-                    if found and any(re.search(pattern, found[1] + "@") for pattern in only):
-                        return re.sub(r"@[0-9a-f]{{40}}( *#.*)?$", "@{TARGET} # v5.0.0", line)
+                    if found and any(
+                        re.search(pattern, found[1] + "@") for pattern in only
+                    ):
+                        return re.sub(
+                            r"@[0-9a-f]{{40}}( *#.*)?$", "@{TARGET} # v5.0.0", line
+                        )
                     return line
 
                 for file in Path(".github").rglob("*.yml"):
@@ -671,7 +675,7 @@ def test_a_held_package_a_new_script_pin_moves_puts_back_the_script_and_its_lock
             )
         ).write(Checkout(root=tmp_path))
 
-    assert {file: (tmp_path / file).read_text(encoding="utf-8") for file in before} == before
+    assert {p: (tmp_path / p).read_text(encoding="utf-8") for p in before} == before
 
 
 @mark.parametrize(
@@ -793,7 +797,7 @@ def test_a_held_package_moving_in_a_script_lockfile_puts_every_lockfile_back(
         "`uv lock` moved c in .mise/tasks/repo/tool.py.lock from the 1.0.0 it is "
         "held at to 2.0.0, so hold each lift depending on it as well: b"
     )
-    assert {file: (tmp_path / file).read_text(encoding="utf-8") for file in before} == before
+    assert {p: (tmp_path / p).read_text(encoding="utf-8") for p in before} == before
 
 
 def test_a_held_package_moving_stops_the_write_before_any_other_manager(
@@ -983,9 +987,7 @@ def test_a_lift_prints_each_release_the_window_holds_back_beside_when_it_clears(
         trying  = False,
         writing = False
     )
-    printed = capsys.readouterr().out
-
-    assert " uv  | 0.13.1  | 2026-10-04 08:30 UTC" in printed
+    assert " uv  | 0.13.1  | 2026-10-04 08:30 UTC" in capsys.readouterr().out
 
     Lifts(found=(Reporting(lifts=()),)).lift(held=(), trying=False, writing=False)
 
@@ -1236,11 +1238,11 @@ def test_a_prerelease_pin_follows_the_highest_dist_tag_at_or_above_it(
     checked = datetime(2026, 10, 4, tzinfo=UTC)
 
     assert SiteLifts.followed(
+        checked,
         "vitepress",
         "2.0.0-alpha.20",
-        tags.values(),
         dict.fromkeys(tags.values(), checked - timedelta(days=3)),
-        checked
+        tags.values()
     ) == (followed, ())
 
 
@@ -1258,8 +1260,8 @@ def test_a_prerelease_pin_follows_only_tags_past_the_window(
     waiting : bool
 ):
     """
-    Pins the first second at which the newest tag clears the window and
-    the older eligible tag a younger or undated release leaves in place.
+    Pins the first second at which the newest tag clears the window and the
+    older eligible tag a younger or undated release leaves in place.
     """
     checked  = datetime(2026, 10, 4, tzinfo=UTC)
     released = {"2.0.0-alpha.21": checked - timedelta(days=4)}
@@ -1268,11 +1270,11 @@ def test_a_prerelease_pin_follows_only_tags_past_the_window(
         released["2.0.0-alpha.22"] = checked - timedelta(seconds=age)
 
     chosen, held = SiteLifts.followed(
+        checked,
         "vitepress",
         "2.0.0-alpha.20",
-        ("2.0.0-alpha.21", "2.0.0-alpha.22"),
         released,
-        checked
+        ("2.0.0-alpha.21", "2.0.0-alpha.22")
     )
 
     assert chosen == newest
@@ -1513,9 +1515,8 @@ def test_a_site_write_pins_each_package_and_the_deploy_step(
     )
     fp.register(
         [
-            "bun", "add", "--dev",
-            "--exact", "--lockfile-only",
-            "--config=.mise/bunfig.toml", "vitepress@2.0.0-alpha.21"
+            "bun", "add", "--dev", "--exact",
+            "--lockfile-only", "--config=.mise/bunfig.toml", "vitepress@2.0.0-alpha.21"
         ]
     )
 
@@ -1696,32 +1697,6 @@ def test_an_action_at_its_latest_release_reads_as_no_lift(
     assert ActionLifts.read().lifts == ()
 
 
-def test_holding_every_action_skips_pinact_while_other_lifts_still_write(
-    fp       : FakeProcess,
-    tmp_path : Path
-):
-    """
-    Pins that holding the last action leaves another manager free to write
-    without running an unfiltered `pinact`, which would move the held pin.
-    """
-    action = ActionLift(
-        current = "v4",
-        home    = Path(".github"),
-        name    = "actions/checkout",
-        newest  = "v5",
-        pinned  = PINNED,
-        target  = TARGET
-    )
-    fp.register(["mise", "run", "lock:sync"])
-
-    Lifts(
-        found = (ActionLifts(lifts=(action,)), Reporting.read())
-    ).holding({action.name}).write(Checkout(root=tmp_path))
-
-    assert (tmp_path / "lifted.txt").read_text(encoding="utf-8") == "setuptools"
-    assert [list(call) for call in fp.calls] == [["mise", "run", "lock:sync"]]
-
-
 def test_an_action_write_moves_the_commit_in_every_file_naming_it(
     checkout : Callable[[Mapping[str, str]], None],
     pinact   : None,
@@ -1801,6 +1776,31 @@ def test_an_alert_list_reads_every_page_of_open_alerts(fp: FakeProcess):
     assert second.patched is None
 
 
+def test_an_empty_holds_table_reads_as_no_hold_and_leaves_every_lift_to_run(
+    capsys      : CaptureFixture[str],
+    checkout    : Callable[[Mapping[str, str]], None],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that the `[holds]` table holding no entry reads as no pin held,
+    so the table lists the lift, no line leaves it where it stands, and no
+    name exits 2.
+    """
+    checkout({".mise/holds.toml": "[holds]\n"})
+    fp.register(ALERTS, stdout=dumps([[]]))
+    monkeypatch.setattr(Lifts, "managers", (Reporting,))
+
+    lifts = Lifts.read()
+
+    assert lifts.holds == {}
+    assert lifts.lift(held=(), trying=False, writing=False) == 0
+
+    printed = capsys.readouterr().out
+
+    assert "setuptools" in printed and "Leaving" not in printed
+
+
 @mark.parametrize(
     ("lift", "lines"),
     [
@@ -1874,29 +1874,23 @@ def test_a_tool_write_reaches_every_home_audit_holds_the_pin_to(
         assert (tmp_path / script).read_text(encoding="utf-8") == written
 
 
-def test_an_empty_holds_table_reads_as_no_hold_and_leaves_every_lift_to_run(
-    capsys      : CaptureFixture[str],
-    checkout    : Callable[[Mapping[str, str]], None],
-    fp          : FakeProcess,
-    monkeypatch : MonkeyPatch
+def test_an_exact_pin_lift_writes_only_the_pin_it_names(
+    checkout : Callable[[Mapping[str, str]], None],
+    tmp_path : Path
 ):
     """
-    Pins that the `[holds]` table holding no entry reads as no pin held, so
-    the table lists the lift, no line leaves it where it stands, and no name
-    exits 2.
+    Pins that a lift writes over the exact pin in the file declaring it,
+    leaving a pin of another package with the same version as it stands.
     """
-    checkout({".mise/holds.toml": "[holds]\n"})
-    fp.register(ALERTS, stdout=dumps([[]]))
-    monkeypatch.setattr(Lifts, "managers", (Reporting,))
+    checkout({"file": '["a==1.0.0", "b==1.0.0"]\n'})
 
-    lifts = Lifts.read()
+    RequirementLifts(
+        lifts = (lift_of("a 1.0.0 2.0.0", home=Path("file")),)
+    ).write(Checkout(root=tmp_path))
 
-    assert lifts.holds == {}
-    assert lifts.lift(held=(), trying=False, writing=False) == 0
-
-    printed = capsys.readouterr().out
-
-    assert "setuptools" in printed and "Leaving" not in printed
+    assert (tmp_path / "file").read_text(
+        encoding = "utf-8"
+    ) == '["a==2.0.0", "b==1.0.0"]\n'
 
 
 @mark.parametrize(
@@ -2028,23 +2022,12 @@ def test_a_write_syncs_the_lockfiles_after_every_manager_writes(
     assert [list(call) for call in fp.calls] == [*commands, *rebuilt]
 
 
-def test_an_exact_pin_lift_writes_only_the_pin_it_names(
-    checkout : Callable[[Mapping[str, str]], None],
-    tmp_path : Path
-):
+def test_concurrently_returns_each_result_in_the_order_of_its_items():
     """
-    Pins that a lift writes over the exact pin in the file declaring it,
-    leaving a pin of another package with the same version as it stands.
+    Pins that the pool's results follow the items rather than the order the
+    threads finish in.
     """
-    checkout({"file": '["a==1.0.0", "b==1.0.0"]\n'})
-
-    RequirementLifts(
-        lifts = (lift_of("a 1.0.0 2.0.0", home=Path("file")),)
-    ).write(Checkout(root=tmp_path))
-
-    assert (tmp_path / "file").read_text(
-        encoding = "utf-8"
-    ) == '["a==2.0.0", "b==1.0.0"]\n'
+    assert concurrently([3, 1, 2], str) == ["3", "1", "2"]
 
 
 @mark.parametrize(
@@ -2462,14 +2445,6 @@ def test_a_lock_write_keeps_the_new_lock_where_every_held_package_stays(
     assert file.read_text(encoding="utf-8") == locked
 
 
-def test_concurrently_returns_each_result_in_the_order_of_its_items():
-    """
-    Pins that the pool's results follow the items rather than the order the
-    threads finish in.
-    """
-    assert concurrently([3, 1, 2], str) == ["3", "1", "2"]
-
-
 def test_each_action_repository_reads_once_across_every_workflow_and_manifest(
     checkout : Callable[[Mapping[str, str]], None],
     pinact   : None
@@ -2511,6 +2486,32 @@ def test_each_action_repository_reads_once_across_every_workflow_and_manifest(
     assert [lift.name for lift in ActionLifts.read().lifts] == [
         "actions/checkout", "github/codeql-action"
     ]
+
+
+def test_holding_every_action_skips_pinact_while_other_lifts_still_write(
+    fp       : FakeProcess,
+    tmp_path : Path
+):
+    """
+    Pins that holding the last action leaves another manager free to write
+    without running an unfiltered `pinact`, which would move the held pin.
+    """
+    action = ActionLift(
+        current = "v4",
+        home    = Path(".github"),
+        name    = "actions/checkout",
+        newest  = "v5",
+        pinned  = PINNED,
+        target  = TARGET
+    )
+    fp.register(["mise", "run", "lock:sync"])
+
+    Lifts(
+        found = (ActionLifts(lifts=(action,)), Reporting.read())
+    ).holding({action.name}).write(Checkout(root=tmp_path))
+
+    assert (tmp_path / "lifted.txt").read_text(encoding="utf-8") == "setuptools"
+    assert [list(call) for call in fp.calls] == [["mise", "run", "lock:sync"]]
 
 
 def test_holding_leaves_out_only_the_lifts_it_names():
@@ -2830,40 +2831,6 @@ def test_a_lift_tries_and_writes_as_its_flags_ask(
     ]
 
 
-def test_the_site_lists_young_tags_as_waiting_when_no_lift_qualifies(
-    checkout : Callable[[Mapping[str, str]], None],
-    fp       : FakeProcess
-):
-    """
-    Pins that a prerelease tag and the deployer's latest tag both wait for
-    the window even when neither appears in the report from `bun outdated`.
-    """
-    checkout({".github/workflows/pages.yml": WORKFLOW, "package.json": SITE})
-    fp.register(["bun", "outdated", "--config=.mise/bunfig.toml"], stdout="")
-    fresh = datetime.now(UTC) - timedelta(hours=1)
-
-    for name, tag, version in (
-        ("vitepress", "next", "2.0.0-alpha.21"),
-        ("wrangler", "latest", "4.200.0")
-    ):
-        fp.register(
-            ["bun", "info", name, "dist-tags", "--json"],
-            stdout = dumps({tag: version})
-        )
-        fp.register(
-            ["bun", "info", name, "time", "--json"],
-            stdout = dumps({version: fresh.isoformat()})
-        )
-
-    site = SiteLifts.read()
-
-    assert site.lifts == ()
-    assert [(row.name, row.version, row.released) for row in site.waiting] == [
-        ("vitepress", "2.0.0-alpha.21", fresh),
-        ("wrangler", "4.200.0", fresh)
-    ]
-
-
 def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
     checkout : Callable[[Mapping[str, str]], None],
     fp       : FakeProcess
@@ -2939,6 +2906,40 @@ def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
         (Path(".github/workflows/pages.yml"), "wrangler", "4.151.3", "4.200.0")
     ]
     assert {lift.released for lift in lifts} == {datetime(2026, 10, 1, tzinfo=UTC)}
+
+
+def test_the_site_lists_young_tags_as_waiting_when_no_lift_qualifies(
+    checkout : Callable[[Mapping[str, str]], None],
+    fp       : FakeProcess
+):
+    """
+    Pins that a prerelease tag and the deployer's latest tag both wait for
+    the window even when neither appears in the report from `bun outdated`.
+    """
+    checkout({".github/workflows/pages.yml": WORKFLOW, "package.json": SITE})
+    fp.register(["bun", "outdated", "--config=.mise/bunfig.toml"], stdout="")
+    fresh = datetime.now(UTC) - timedelta(hours=1)
+
+    for name, tag, version in (
+        ("vitepress", "next", "2.0.0-alpha.21"),
+        ("wrangler", "latest", "4.200.0")
+    ):
+        fp.register(
+            ["bun", "info", name, "dist-tags", "--json"],
+            stdout = dumps({tag: version})
+        )
+        fp.register(
+            ["bun", "info", name, "time", "--json"],
+            stdout = dumps({version: fresh.isoformat()})
+        )
+
+    site = SiteLifts.read()
+
+    assert site.lifts == ()
+    assert [(row.name, row.version, row.released) for row in site.waiting] == [
+        ("vitepress", "2.0.0-alpha.21", fresh),
+        ("wrangler", "4.200.0", fresh)
+    ]
 
 
 @mark.parametrize(
@@ -3071,7 +3072,7 @@ def test_the_tools_read_each_entry_naming_a_newer_release_beside_the_floor(
             }
         )
     )
-    fresh = datetime.now(UTC) - timedelta(hours=1)
+    when = datetime.now(UTC) - timedelta(hours=1)
 
     fp.register(
         ["mise", "ls-remote", "--json", "node"],
@@ -3082,8 +3083,8 @@ def test_the_tools_read_each_entry_naming_a_newer_release_beside_the_floor(
         stdout = dumps(
             [
                 {"created_at": "2026-10-01T00:00:00Z", "version": "0.13.0"},
-                {"created_at": fresh.isoformat(), "version": "0.13.1"},
-                {"created_at": fresh.isoformat(), "version": "0.14.0-rc.1"}
+                {"created_at": when.isoformat(), "version": "0.13.1"},
+                {"created_at": when.isoformat(), "version": "0.14.0-rc.1"}
             ]
         )
     )
@@ -3105,7 +3106,7 @@ def test_the_tools_read_each_entry_naming_a_newer_release_beside_the_floor(
     floor, uv = tools.lifts
 
     assert [(wait.name, wait.version) for wait in tools.waiting] == [("uv", "0.13.1")]
-    assert tools.waiting[0].cells[2] == f"{fresh + timedelta(days=3):%Y-%m-%d %H:%M} UTC"
+    assert tools.waiting[0].cells[2] == f"{when + timedelta(days=3):%Y-%m-%d %H:%M} UTC"
 
     assert (floor.name, floor.current, floor.newest, floor.released) == (
         "mise", "2026.9.18", "2026.10.25", None

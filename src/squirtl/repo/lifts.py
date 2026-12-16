@@ -200,23 +200,6 @@ class Checkout(Record):
         )
 
 
-def table_text(table: Table) -> str:
-    """
-    Renders `table` as plain text at whatever width its widest row takes.
-    """
-    console = Console(
-        emoji     = False,
-        highlight = False,
-        markup    = False,
-        width     = 1_000_000
-    )
-
-    with console.capture() as captured:
-        console.print(table)
-
-    return "\n".join(line.rstrip() for line in captured.get().splitlines())
-
-
 class HeldPackageMoved(ValueError):
     """
     Raised where `uv lock` leaves a held package off its current release,
@@ -1081,6 +1064,23 @@ class PackageLifts(Manager):
             raise
 
 
+def table_text(table: Table) -> str:
+    """
+    Renders `table` as plain text at whatever width its widest row takes.
+    """
+    console = Console(
+        emoji     = False,
+        highlight = False,
+        markup    = False,
+        width     = 1_000_000
+    )
+
+    with console.capture() as captured:
+        console.print(table)
+
+    return "\n".join(line.rstrip() for line in captured.get().splitlines())
+
+
 def version_of(text: str) -> Version | None:
     """
     Parses `text` as a version, a leading `v` and an npm prerelease suffix
@@ -1195,17 +1195,17 @@ class SiteLifts(Manager):
 
     @staticmethod
     def followed(
+        checked  : datetime,
         name     : str,
         pin      : str,
-        tags     : Iterable[str],
         released : dict[str, datetime],
-        checked  : datetime
+        tags     : Iterable[str]
     ) -> tuple[str, tuple[Waiting, ...]]:
         """
         Picks the highest tagged release past `pin` old enough to take,
         keeping `pin` where no tag qualifies. A release without a published
-        time cannot clear the window. Each newer tag still inside it takes
-        a row in the waiting table, including a prerelease.
+        time cannot clear the window. Each newer tag still inside it takes a
+        row in the waiting table, including a prerelease.
         """
         floor = Version(pin)
         dated = {
@@ -1283,11 +1283,11 @@ class SiteLifts(Manager):
                 tags = cls.info("dist-tags", name, dict[str, str])
 
                 newest, held = cls.followed(
+                    checked,
                     name,
                     pin,
-                    tags.values() if home == SiteManifest.file else (tags["latest"],),
                     released,
-                    checked
+                    tags.values() if home == SiteManifest.file else (tags["latest"],)
                 )
                 waiting.extend(held)
             else:
