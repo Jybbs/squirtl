@@ -8,7 +8,7 @@ reports.
 from collections        import deque
 from gymnasium.wrappers import RecordEpisodeStatistics
 from hashlib            import blake2b
-from itertools          import groupby, pairwise
+from itertools          import groupby
 from typing             import Self
 
 from squirtl.emulator.console      import GameBoy
@@ -197,14 +197,19 @@ class Shortener:
         Lists the step whose press first sets each flag the reward pays, as
         `FollowDemonstration.ends` does, each the end of a segment.
         """
-        paying = self.overworld.settings.goal.terms.keys()
+        unpaid = set(self.overworld.settings.goal.terms)
+        ends   = []
 
-        return [
-            step for step, (before, after) in enumerate(
-                pairwise(mark.flags & paying for mark in marks)
-            )
-            if after - before
-        ]
+        for step, mark in enumerate(marks):
+            if step and not unpaid.isdisjoint(mark.flags):
+                ends.append(step - 1)
+
+            unpaid.difference_update(mark.flags)
+
+            if not unpaid:
+                break
+
+        return ends
 
     def episode(self, recording: Recording) -> Episode:
         """

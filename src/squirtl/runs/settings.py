@@ -121,10 +121,20 @@ class CurriculumSettings(Record):
         window trains `recent` episodes, and each episode takes as many
         steps as the demonstration does from its start to `end`, so the
         steps grow with the square of `end`.
+
+        The estimate counts at least the first and last batches of
+        episodes. They coincide only where the first press ends the
+        segment.
         """
+        if end == 0:
+            return float(self.recent)
+
         move = self.window * fmean(self.back)
 
-        return self.recent * end * (end + move) / (2 * move)
+        return self.recent * max(
+            end * (end + move) / (2 * move),
+            end + 2 + min(end, self.window) / 2
+        )
 
     @model_validator(mode="after")
     def verify(self) -> Self:

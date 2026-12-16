@@ -17,8 +17,8 @@ Pins `Shortener` cutting the detours out of a demonstration, covering:
   presses refused where they set different flags or end short of the goal
 - A rejoin that reaches the goal before it finds its mark, leaving no
   presses after the goal in the recording
-- The steps the curriculum would train, which grow with the square of a
-  segment's end
+- The steps the curriculum would train, including its first and last
+  batches, and the first setting of each flag the reward pays
 """
 
 from collections.abc import Callable
@@ -45,14 +45,14 @@ three presses and then walk eight squares to the goal.
 """
 
 
-def at(x: int, *, battling: bool = False) -> Mark:
+def at(x: int, *flags: Event, battling: bool = False) -> Mark:
     """
-    Builds the mark of the square at column `x` of row 0 of map 0, with no
-    flag set.
+    Builds the mark of the square at column `x` of row 0 of map 0 with
+    `flags` set.
     """
     return Mark(
         battling = battling,
-        flags    = frozenset(),
+        flags    = frozenset(flags),
         position = Position(map=0, x=x, y=0)
     )
 
@@ -224,6 +224,37 @@ def test_a_cut_starting_a_battle_is_kept_only_if_the_rejoin_fits(
     )
 
 
+@mark.parametrize(
+    ("initial", "expected"),
+    [
+        param(False, [0, 4], id="earned-on-the-first-press"),
+        param(True, [4], id="set-at-reset")
+    ]
+)
+def test_a_flag_that_clears_and_returns_ends_no_extra_segment(
+    cartridge : Cartridge,
+    expected  : list[int],
+    initial   : bool
+):
+    """
+    Asserts that each paid flag ends a segment only on its first setting
+    and that a flag set at reset or past the goal ends none.
+    """
+    oak = Event.EVENT_OAK_APPEARED_IN_PALLET
+
+    with playing(cartridge) as overworld:
+        assert Shortener(1, overworld).ends(
+            [
+                at(0, oak) if initial else at(0),
+                at(1, oak),
+                at(2),
+                at(3, oak),
+                at(4, oak, Event.EVENT_GOT_STARTER),
+                at(5, oak, Event.EVENT_FOLLOWED_OAK_INTO_LAB)
+            ]
+        ) == expected
+
+
 def test_a_mismatch_with_no_cut_left_is_refused_even_at_a_later_mark(
     cartridge : Cartridge,
     maze      : Callable[..., None]
@@ -333,14 +364,25 @@ def test_shortened_presses_in_another_flag_order_or_short_of_the_goal_raise(
         shorten(16, cartridge, demonstration)
 
 
-def test_the_steps_a_curriculum_trains_grow_with_the_square_of_a_segments_end():
+@mark.parametrize(
+    ("end", "recent", "steps"),
+    [
+        param(0, 32, 32, id="one-press"),
+        param(0, 4, 4, id="one-press-in-a-smaller-batch"),
+        param(1, 32, 112, id="two-presses"),
+        param(26, 32, 1296, id="the-first-and-last-batches-cost-more"),
+        param(27, 32, 1365.12, id="the-quadratic-estimate-costs-more"),
+        param(500, 32, 328_000, id="a-long-segment"),
+        param(1000, 32, 1_296_000, id="twice-as-long")
+    ]
+)
+def test_the_steps_a_curriculum_trains_cover_the_first_and_last_batches(
+    end    : int,
+    recent : int,
+    steps  : float
+):
     """
-    Asserts that the default settings train 1.28 steps for the square of a
-    segment's end and 16 for each step of it.
+    Asserts that the first and last batches bound the estimate from below
+    until the quadratic cost of moving the window exceeds them.
     """
-    settings = CurriculumSettings()
-
-    assert (settings.steps(1000), settings.steps(500)) == (
-        approx(1_280_000 + 16_000),
-        approx(320_000 + 8_000)
-    )
+    assert CurriculumSettings(recent=recent).steps(end) == approx(steps)
