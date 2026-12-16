@@ -122,9 +122,8 @@ class CurriculumSettings(Record):
         steps as the demonstration does from its start to `end`, so the
         steps grow with the square of `end`.
 
-        The estimate counts at least the first and last batches of
-        episodes. They coincide only where the first press ends the
-        segment.
+        The estimate counts at least the first and last batches of episodes.
+        They coincide only where the first press ends the segment.
         """
         if end == 0:
             return float(self.recent)

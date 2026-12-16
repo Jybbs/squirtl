@@ -237,8 +237,8 @@ def test_a_flag_that_clears_and_returns_ends_no_extra_segment(
     initial   : bool
 ):
     """
-    Asserts that each paid flag ends a segment only on its first setting
-    and that a flag set at reset or past the goal ends none.
+    Asserts that each paid flag ends a segment only on its first setting and
+    that a flag set at reset or past the goal ends none.
     """
     oak = Event.EVENT_OAK_APPEARED_IN_PALLET
 
