@@ -4,7 +4,7 @@ The reward pays a step for what it adds to its episode, a little for each square
 
 ## The Bytes It Reads
 
-`wCurMap` holds the map Blue stands on, `wYCoord` and `wXCoord` his row and column on that map, and `wEventFlags` the first byte of the event flags, one bit per event the game has seen. A search reads more of them. `wPartyCount` and `wPartyMons` hold the HP left in Blue's party, and in a battle, which `wIsInBattle` marks, `wPlayerMonNumber` names the Pokémon he has sent out and `wBattleMon` holds its HP, which the party's copy lags behind until the turn's end. `wTileMap` holds the tiles the game last drew beneath the sprites. A search marks a rollout dead where it reaches no new square and leaves the flags, the position, and those tiles as it found them, and where Blue's last Pokémon faints anywhere but in Oak's lab before his battle with the rival there ends, the rollout stopping at the faint itself rather than at the blackout that follows, per [`squirtl search`](../commands/search.md). The table below is written from the addresses `Symbol` declares, and `mise write` rewrites it.
+`wCurMap` holds the map Blue stands on, `wYCoord` and `wXCoord` his row and column on that map, and `wEventFlags` the first byte of the event flags, one bit per event the game has seen. A search reads more of them. `wPartyCount` and `wPartyMons` hold the HP left in Blue's party, and in a battle, which `wIsInBattle` marks, `wPlayerMonNumber` names the Pokémon he has sent out and `wBattleMon` holds its HP, which the party's copy lags behind until the turn's end. `wTileMap` holds the tiles the game last drew beneath the sprites. An episode's outcome also records `wPartyCount`, `wIsInBattle`, the scenes `wPalletTownCurScript` and `wOaksLabCurScript` play, and `wJoyIgnore`, which is nonzero while a scene holds the player's buttons, at its last step, per [Where Truncated Episodes End](../results/endings.md). A search marks a rollout dead where it reaches no new square and leaves the flags, the position, and those tiles as it found them, and where Blue's last Pokémon faints anywhere but in Oak's lab before his battle with the rival there ends, the rollout stopping at the faint itself rather than at the blackout that follows, per [`squirtl search`](../commands/search.md). The table below is written from the addresses `Symbol` declares, and `mise write` rewrites it.
 
 <!-- symbols -->
 
@@ -12,6 +12,7 @@ The reward pays a step for what it adds to its episode, a little for each square
 |---|---|
 | `0xC3A0` | `wTileMap` |
 | `0xCC2F` | `wPlayerMonNumber` |
+| `0xCD6B` | `wJoyIgnore` |
 | `0xD014` | `wBattleMon` |
 | `0xD057` | `wIsInBattle` |
 | `0xD163` | `wPartyCount` |
@@ -19,6 +20,8 @@ The reward pays a step for what it adds to its episode, a little for each square
 | `0xD35E` | `wCurMap` |
 | `0xD361` | `wYCoord` |
 | `0xD362` | `wXCoord` |
+| `0xD5F0` | `wOaksLabCurScript` |
+| `0xD5F1` | `wPalletTownCurScript` |
 | `0xD747` | `wEventFlags` |
 
 <!-- /symbols -->
