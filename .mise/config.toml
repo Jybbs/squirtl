@@ -25,7 +25,6 @@ run         = 'test ! -L .venv && test ! -e .venv || test .venv/bin/python -ef "
 timeout     = "10s"
 
 [env]
-AUDIT_IGNORE              = "CVE-2026-124249"
 BUN_INSTALL_CACHE_DIR     = "{{config_root}}/.cache/bun"
 NPM_CONFIG_IGNORE_SCRIPTS = "1"
 PROSE_CACHE_DIR           = "{{config_root}}/.cache/prose"
@@ -44,6 +43,6 @@ locked = true
 bun    = "1.4.4"
 lychee = "0.24.2"
 node   = "26.13.1"
-python = "3.15.2"
+python = "3.15.3"
 uv     = "0.13.14"
 zizmor = "1.32.0"
