@@ -231,6 +231,15 @@ class Shortener:
         raise ValueError("the shortened presses end short of the goal")
 
     @staticmethod
+    def key(mark: Mark, state: bytes) -> tuple[Mark, bytes]:
+        """
+        Groups states by mark outside a battle, even where their counters
+        differ, and within one adds a digest of the console state, since the
+        mark omits the menus, the moves, and the opponent's hit points.
+        """
+        return mark, blake2b(state, digest_size=16).digest() if mark.battling else b""
+
+    @staticmethod
     def order(marks: list[Mark]) -> list[frozenset[Event]]:
         """
         Lists the flags set each time they change, in the order the marks
@@ -247,9 +256,9 @@ class Shortener:
         """
         Searches breadth first from the console's present state, which
         `mark` describes and which differs from `marks[step]`, for presses
-        reaching a mark of a step from `step` on that no battle is under way
-        at, the latest such step where several share it, and expanding no
-        state already reached, so the search plays through a battle that
+        reaching a mark of a step from `step` on that no battle is under
+        way at, the latest such step where several share it, and expanding
+        no state already reached, so the search plays through a battle that
         starts on the way.
 
         Returns:
@@ -290,20 +299,11 @@ class Shortener:
 
         return None
 
-    @staticmethod
-    def key(mark: Mark, state: bytes) -> tuple[Mark, bytes]:
-        """
-        Groups states by mark outside a battle, even where their counters
-        differ, and within one adds a digest of the console state, since the
-        mark omits the menus, the moves, and the opponent's hit points.
-        """
-        return mark, blake2b(state, digest_size=16).digest() if mark.battling else b""
-
     def shorten(self, demonstration: Recording) -> Shortening:
         """
-        Cuts every stretch of `demonstration` the marks allow, keeping the
-        cuts the presses after them still play, and ends the recording on
-        the first press that reaches the goal from Blue's bedroom, as
+        Cuts every stretch of `demonstration` the marks allow, keeping
+        the cuts the presses after them still play, and ends the recording
+        on the first press that reaches the goal from Blue's bedroom, as
         `FollowDemonstration` requires.
 
         Raises:

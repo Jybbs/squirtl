@@ -204,9 +204,9 @@ def test_a_cut_starting_a_battle_is_kept_only_if_the_rejoin_fits(
     rows          : int
 ):
     """
-    Asserts that a rejoin through a battle may spend all the presses the
-    cut saved. One press more and the original first press stays, with
-    the goal reached and the flags set in order either way.
+    Asserts that a rejoin through a battle may spend all the presses the cut
+    saved. One press more and the original first press stays, with the goal
+    reached and the flags set in order either way.
     """
     maze(rows, range(5, 6))
 
@@ -218,8 +218,7 @@ def test_a_cut_starting_a_battle_is_kept_only_if_the_rejoin_fits(
         list(episode.flags),
         episode.terminated
     ) == (
-        first,
-        length,
+        first, length,
         [Event.EVENT_OAK_APPEARED_IN_PALLET, Event.EVENT_FOLLOWED_OAK_INTO_LAB],
         True
     )
@@ -248,15 +247,17 @@ def test_a_rejoin_ends_at_the_goal_even_where_the_battle_ends_later(
     maze      : Callable[..., None]
 ):
     """
-    Asserts that the press ending a battle after the goal stays out of
-    the demonstration, which the curriculum plays only to the goal.
+    Asserts that the press ending a battle after the goal stays out of the
+    demonstration, which the curriculum plays only to the goal.
     """
     maze(0, range(9, 10))
 
     shortening, episode = shorten(16, cartridge, LOOP)
 
     assert (shortening.recording.presses, shortening.after, episode.length) == (
-        bytes([RIGHT]) * 8, [3, 7], 8
+        bytes([RIGHT]) * 8,
+        [3, 7],
+        8
     )
     assert episode.recording == shortening.recording
 
@@ -266,8 +267,8 @@ def test_an_episode_ending_before_the_goal_is_refused(
     maze      : Callable[..., None]
 ):
     """
-    Asserts that a playback one press short of the goal produces no
-    episode for the curriculum.
+    Asserts that a playback one press short of the goal produces no episode
+    for the curriculum.
     """
     maze(0)
 
@@ -295,8 +296,8 @@ def test_each_cut_runs_to_the_last_step_sharing_its_mark_outside_a_battle():
 )
 def test_only_a_battle_distinguishes_states_at_the_same_mark(battling: bool):
     """
-    Asserts that two console states sharing a mark take distinct keys
-    only while a battle is under way.
+    Asserts that two console states sharing a mark take distinct keys only
+    while a battle is under way.
     """
     square = at(0, battling=battling)
 
