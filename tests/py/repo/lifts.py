@@ -987,7 +987,10 @@ def test_a_lift_prints_each_release_the_window_holds_back_beside_when_it_clears(
         trying  = False,
         writing = False
     )
-    assert " uv  | 0.13.1  | 2026-10-04 08:30 UTC" in capsys.readouterr().out
+    output = capsys.readouterr().out
+
+    assert "Every pin stands" not in output
+    assert " uv  | 0.13.1  | 2026-10-04 08:30 UTC" in output
 
     Lifts(found=(Reporting(lifts=()),)).lift(held=(), trying=False, writing=False)
 

@@ -1687,12 +1687,14 @@ class Lifts(Record):
             if lift.name in SitePins.moving_with(name)
         } | named
 
+        waiting = self.waiting
+
         if self.lifts:
             print(table_text(self.table), flush=True)
-        else:
+        elif not waiting:
             print("Every pin stands at its newest release")
 
-        if self.waiting:
+        if waiting:
             print(f"\n{table_text(self.waits)}", flush=True)
 
         for lift in self.lifts:
