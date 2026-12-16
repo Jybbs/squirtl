@@ -3,8 +3,8 @@ Defines the pytest plugin `pyproject.toml` loads on every run, which fails
 each test and each module that skips. A task skips its next run once a pass
 leaves its sources unchanged, so a skip printed in a passing run's summary
 would never print again, whereas a failure keeps the run from recording. The
-plugin that `py:snapshots` loads skips every collected test on purpose.
-Even then, a module that skips during collection fails the run.
+plugin that `py:snapshots` loads skips every collected test on purpose. Even
+then, a module that skips during collection fails the run.
 """
 
 from collections.abc import Generator

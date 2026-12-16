@@ -16,21 +16,16 @@ from tomllib         import loads
 
 PYTEST_TASKS = ["py/coverage", "py/snapshots", "py/split", "py/test"]
 SITE_PATHS   = [
-    "bun.lock", "docs/pages/index.md", "package.json", "pyproject.toml",
-    "tests/site/clock.test.ts", "vite.config.ts", "vitest.config.mjs",
-    "web/.vitepress/lib/rendered/theme.css", "web/bun.lock",
+    "bun.lock", "docs/pages/index.md", "package.json",
+    "pyproject.toml", "tests/site/clock.test.ts", "vite.config.ts",
+    "vitest.config.mjs", "web/.vitepress/lib/rendered/theme.css", "web/bun.lock",
     "web/package.json", "web/pyproject.toml"
 ]
 SITE_TASKS = ["site/coverage", "site/test"]
-SOURCED    = [
-    "gha/lint", "lock/check", "py/lint", *PYTEST_TASKS, *SITE_TASKS,
-    "site/draw", "site/install", "site/links", "site/lint", "site/press",
-    "site/proof", "site/typecheck"
-]
 SOURCELESS = [
     "docs/write", "gha/brief.py", "gha/cut.py", "gha/prune.py", "lock/advisories.py",
-    "lock/sync", "py/affected", "py/combine.py", "py/format",
-    "repo/attach.py", "repo/audit.py", "repo/bump",
+    "lock/check", "lock/sync", "py/affected", "py/combine.py",
+    "py/format", "repo/attach.py", "repo/audit.py", "repo/bump",
     "repo/ci", "repo/labels.py", "repo/lift.py", "repo/rulesets.py",
     "repo/skim", "site/affected", "site/cruft", "site/serve"
 ]
@@ -38,6 +33,13 @@ SUITE_PATHS = [
     ".github/workflows/ci.yml", ".mise/tasks/py/test", "docs/pages/index.md",
     "pyproject.toml", "src/squirtl/cli/__init__.py",
     "tests/py/common/agents.py", "uv.lock"
+]
+SOURCED = [
+    "gha/lint", "py/lint",
+    *PYTEST_TASKS,
+    *SITE_TASKS,
+    "site/draw", "site/install", "site/links", "site/lint",
+    "site/press", "site/proof", "site/typecheck"
 ]
 
 
@@ -140,8 +142,8 @@ def test_task_sources_reach_the_files_it_reads(
     task         : str
 ):
     """
-    Pins that a path the task reads matches a `sources` glob, so an edit
-    to that path never leaves the task skipped.
+    Pins that a path the task reads matches a `sources` glob, so an edit to
+    that path never leaves the task skipped.
     """
     sources = header(pytestconfig, task)["sources"]
     skipped = [glob.removeprefix("!") for glob in sources if glob.startswith("!")]
