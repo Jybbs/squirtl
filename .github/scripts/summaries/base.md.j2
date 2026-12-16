@@ -5,3 +5,11 @@
 
 The workflow run attached {% for name, url in reports | dictsort %}[`{{ name }}`]({{ url }}){{ ", " if not loop.last }}{% endfor %}.
 {% endif %}
+{% if tasks %}
+
+| Task | Status | Seconds |
+|---|---|---:|
+{% for task in tasks %}
+| `{{ task.name }}` | {{ task.status }} | {{ (task.duration_ms / 1000) | round(1) if task.duration_ms is not none else "" }} |
+{% endfor %}
+{% endif %}

@@ -81,8 +81,13 @@ jobs:
         with : { caches: "${{ matrix.caches }}", tools: "${{ matrix.tools }}" }
 
       - name : mise run ${{ matrix.task }}
-        env  : { MISE_GITHUB_TOKEN: "${{ matrix.token && github.token || '' }}", TASK: "${{ matrix.task }}" }
-        run  : mise run "$TASK"
+        env  : { MISE_GITHUB_TOKEN: "${{ matrix.token && github.token || '' }}", REPORT: ".cache/reports/${{ strategy.job-index }}.json", TASK: "${{ matrix.task }}" }
+        run  : mkdir -p .cache/reports && mise run --report-file "$REPORT" "$TASK"
+
+      - name : Attach the task report
+        if   : ${{ !cancelled() }}
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with : { if-no-files-found: error, name: "report-check-${{ strategy.job-index }}", path: .cache/reports, retention-days: 1 }
 
       - name : Attach the coverage report
         id   : attach
@@ -110,8 +115,13 @@ jobs:
         with : { caches: uv, tools: *package }
 
       - name : mise run py:split
-        env  : { GROUP: "${{ matrix.group }}", SEED: "${{ github.run_id }}", SPLITS: "${{ strategy.job-total }}" }
-        run  : mise run py:split --group "$GROUP" --randomly-seed "$SEED" --splits "$SPLITS"
+        env  : { GROUP: "${{ matrix.group }}", REPORT: ".cache/reports/${{ matrix.group }}.json", SEED: "${{ github.run_id }}", SPLITS: "${{ strategy.job-total }}" }
+        run  : mkdir -p .cache/reports && mise run --report-file "$REPORT" py:split --group "$GROUP" --randomly-seed "$SEED" --splits "$SPLITS"
+
+      - name : Attach the task report
+        if   : ${{ !cancelled() }}
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with : { if-no-files-found: error, name: "report-suite-${{ matrix.group }}", path: .cache/reports, retention-days: 1 }
 
       - name : Attach the coverage data
         if   : ${{ !cancelled() }}
@@ -159,6 +169,10 @@ jobs:
       - name : Provision the tools the summary reads
         uses : $/.github/actions/provision
         with : { tools: *package }
+
+      - name : Download the task report of every job
+        uses : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with : { path: .cache/reports, pattern: report-* }
 
       - name : Write the summary and exit with the verdict
         env  : { COMMIT: "${{ github.event.pull_request.head.sha }}", NEEDS: "${{ toJSON(needs) }}" }
