@@ -285,6 +285,15 @@
           "reward": 0.005125000000000003,
           "step": 2502656
         }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
+        }
       ]
     },
     {
@@ -359,6 +368,15 @@
           "reached": 0.0,
           "reward": 0.006533333333333337,
           "step": 2502656
+        }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
         }
       ]
     },
@@ -435,6 +453,15 @@
           "reward": 0.000325,
           "step": 2502656
         }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
+        }
       ]
     },
     {
@@ -467,6 +494,15 @@
           "reached": 0.0,
           "reward": 0.00010833333333333334,
           "step": 753503
+        }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
         }
       ]
     },
@@ -543,6 +579,15 @@
           "reward": 0.0007333333333333334,
           "step": 2502656
         }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
+        }
       ]
     },
     {
@@ -575,6 +620,15 @@
           "reached": 0.0,
           "reward": 0.0010833333333333335,
           "step": 756666
+        }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
         }
       ]
     },
@@ -609,6 +663,15 @@
           "reward": 0.0006916666666666667,
           "step": 752566
         }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
+        }
       ]
     },
     {
@@ -642,6 +705,15 @@
           "reward": 0.0006833333333333333,
           "step": 759968
         }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
+        }
       ]
     },
     {
@@ -674,6 +746,15 @@
           "reached": 0.0,
           "reward": 0.0004916666666666667,
           "step": 755609
+        }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
         }
       ]
     },
@@ -750,6 +831,15 @@
           "reward": 0.003833333333333335,
           "step": 2502656
         }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
+        }
       ]
     },
     {
@@ -824,6 +914,15 @@
           "reached": 0.0,
           "reward": 0.0007333333333333333,
           "step": 2502656
+        }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
         }
       ]
     },
@@ -900,6 +999,15 @@
           "reward": 0.004875000000000003,
           "step": 2502656
         }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
+        }
       ]
     },
     {
@@ -974,6 +1082,15 @@
           "reached": 0.0,
           "reward": 0.005525000000000003,
           "step": 2502656
+        }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
         }
       ]
     },
@@ -1050,6 +1167,15 @@
           "reward": 0.0013,
           "step": 2502656
         }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
+        }
       ]
     },
     {
@@ -1124,6 +1250,15 @@
           "reached": 0.0,
           "reward": 0.000775,
           "step": 2502656
+        }
+      ],
+      "stops": [
+        {
+          "count": 30,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
         }
       ]
     },
@@ -1200,7 +1335,8 @@
           "reward": 0.6632666666666667,
           "step": 2506752
         }
-      ]
+      ],
+      "stops": []
     },
     {
       "agent": "ppo",
@@ -1274,6 +1410,15 @@
           "reached": 0.9666666666666667,
           "reward": 0.6413333333333334,
           "step": 2506752
+        }
+      ],
+      "stops": [
+        {
+          "count": 1,
+          "flag": null,
+          "ignoring": 0,
+          "map": null,
+          "scene": null
         }
       ]
     },
@@ -1350,7 +1495,8 @@
           "reward": 0.66395,
           "step": 2506752
         }
-      ]
+      ],
+      "stops": []
     },
     {
       "agent": "ppo",
@@ -1425,7 +1571,8 @@
           "reward": 0.6642500000000001,
           "step": 2506752
         }
-      ]
+      ],
+      "stops": []
     },
     {
       "agent": "ppo",
@@ -1500,7 +1647,8 @@
           "reward": 0.6631833333333333,
           "step": 2506752
         }
-      ]
+      ],
+      "stops": []
     },
     {
       "agent": "ppo",
@@ -1575,7 +1723,8 @@
           "reward": 0.6630083333333334,
           "step": 2506752
         }
-      ]
+      ],
+      "stops": []
     },
     {
       "agent": "ppo",
@@ -1650,7 +1799,8 @@
           "reward": 0.6637500000000001,
           "step": 2506752
         }
-      ]
+      ],
+      "stops": []
     },
     {
       "agent": "ppo",
@@ -1725,7 +1875,8 @@
           "reward": 0.6632083333333334,
           "step": 2506752
         }
-      ]
+      ],
+      "stops": []
     },
     {
       "agent": "ppo",
@@ -1800,7 +1951,8 @@
           "reward": 0.663,
           "step": 2506752
         }
-      ]
+      ],
+      "stops": []
     },
     {
       "agent": "ppo",
@@ -1875,7 +2027,8 @@
           "reward": 0.6650000000000001,
           "step": 2506752
         }
-      ]
+      ],
+      "stops": []
     }
   ]
 }
