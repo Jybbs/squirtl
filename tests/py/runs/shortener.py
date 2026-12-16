@@ -7,12 +7,16 @@ Pins `Shortener` cutting the detours out of a demonstration, covering:
   and the step each segment ends at
 - A cut that changes the game's random numbers so that a later press plays
   another square, rejoined by a search over presses at a later step, and
-  dropped where the search's bound passes first
+  dropped where the search's bound passes first or the rejoin would
+  lengthen the demonstration
 - The shortened presses played from Blue's bedroom, reaching the goal with
   every flag in the order the demonstration sets them
-- Marks reading a battle under way from the console
-- Shortened presses refused where they set the flags in another order or end
-  short of the goal
+- Marks reading a battle under way from the console, where the search
+  distinguishes separate states at one mark
+- An uncut replay refused where it disagrees with its marks, and shortened
+  presses refused where they set different flags or end short of the goal
+- A rejoin that reaches the goal before it finds its mark, leaving no
+  presses after the goal in the recording
 - The steps the curriculum would train, which grow with the square of a
   segment's end
 """
@@ -183,29 +187,94 @@ def test_a_cut_changing_the_games_random_numbers_rejoins_or_is_dropped(
     )
 
 
-def test_a_cut_whose_later_press_starts_a_battle_is_searched_through_it(
+@mark.parametrize(
+    ("demonstration", "first", "length", "rows"),
+    [
+        param(LOOP, RIGHT, 10, 2, id="a-rejoin-saving-one-press"),
+        param(LOOP[2:], RIGHT, 9, 1, id="a-rejoin-spending-the-press-cut"),
+        param(LOOP[2:], A, 9, 2, id="a-rejoin-one-press-too-long")
+    ]
+)
+def test_a_cut_starting_a_battle_is_kept_only_if_the_rejoin_fits(
+    cartridge     : Cartridge,
+    demonstration : bytes,
+    first         : int,
+    length        : int,
+    maze          : Callable[..., None],
+    rows          : int
+):
+    """
+    Asserts that a rejoin through a battle may spend all the presses the
+    cut saved. One press more and the original first press stays, with
+    the goal reached and the flags set in order either way.
+    """
+    maze(rows, range(5, 6))
+
+    shortening, episode = shorten(64, cartridge, demonstration)
+
+    assert (
+        shortening.recording.presses[0],
+        len(shortening.recording.presses),
+        list(episode.flags),
+        episode.terminated
+    ) == (
+        first,
+        length,
+        [Event.EVENT_OAK_APPEARED_IN_PALLET, Event.EVENT_FOLLOWED_OAK_INTO_LAB],
+        True
+    )
+
+
+def test_a_mismatch_with_no_cut_left_is_refused_even_at_a_later_mark(
     cartridge : Cartridge,
     maze      : Callable[..., None]
 ):
     """
-    Asserts that the cut of three presses is kept where the presses after
-    it play a battle at a count the search's every first press reaches,
-    since the search expands the states a battle holds, and that the
-    shortened presses still reach the goal with the flags in order.
+    Asserts that a press reaching the second mark one step early raises
+    where no cut could have changed the presses.
     """
-    maze(2, range(5, 6))
+    maze(0)
 
-    shortening, episode = shorten(64, cartridge, LOOP)
+    with playing(cartridge) as overworld, raises(ValueError, match="square at step 1"):
+        Shortener(1, overworld).apply(
+            [],
+            Recording(presses=bytes([RIGHT, A]), timer_div=0),
+            [at(0), at(0), at(1)]
+        )
 
-    assert (
-        len(shortening.recording.presses) < len(LOOP),
-        list(episode.flags),
-        episode.terminated
-    ) == (
-        True,
-        [Event.EVENT_OAK_APPEARED_IN_PALLET, Event.EVENT_FOLLOWED_OAK_INTO_LAB],
-        True
+
+def test_a_rejoin_ends_at_the_goal_even_where_the_battle_ends_later(
+    cartridge : Cartridge,
+    maze      : Callable[..., None]
+):
+    """
+    Asserts that the press ending a battle after the goal stays out of
+    the demonstration, which the curriculum plays only to the goal.
+    """
+    maze(0, range(9, 10))
+
+    shortening, episode = shorten(16, cartridge, LOOP)
+
+    assert (shortening.recording.presses, shortening.after, episode.length) == (
+        bytes([RIGHT]) * 8, [3, 7], 8
     )
+    assert episode.recording == shortening.recording
+
+
+def test_an_episode_ending_before_the_goal_is_refused(
+    cartridge : Cartridge,
+    maze      : Callable[..., None]
+):
+    """
+    Asserts that a playback one press short of the goal produces no
+    episode for the curriculum.
+    """
+    maze(0)
+
+    with playing(cartridge) as overworld, raises(ValueError, match="short of the goal"):
+        Shortener(1, overworld).episode(
+            Recording(presses=bytes([RIGHT]) * 7, timer_div=0)
+        )
 
 
 def test_each_cut_runs_to_the_last_step_sharing_its_mark_outside_a_battle():
@@ -218,6 +287,20 @@ def test_each_cut_runs_to_the_last_step_sharing_its_mark_outside_a_battle():
     held  = [at(0, battling=True), at(0, battling=True)]
 
     assert (Shortener.cuts(marks), Shortener.cuts(held)) == ([(0, 2), (4, 5)], [])
+
+
+@mark.parametrize(
+    "battling",
+    [param(False, id="outside-a-battle"), param(True, id="within-a-battle")]
+)
+def test_only_a_battle_distinguishes_states_at_the_same_mark(battling: bool):
+    """
+    Asserts that two console states sharing a mark take distinct keys
+    only while a battle is under way.
+    """
+    square = at(0, battling=battling)
+
+    assert (Shortener.key(square, b"a") != Shortener.key(square, b"b")) is battling
 
 
 @mark.parametrize(

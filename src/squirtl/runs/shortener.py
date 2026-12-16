@@ -5,17 +5,18 @@ that make two steps one, and `Shortening`, what a shortened demonstration
 reports.
 """
 
-from collections import deque
-from hashlib     import blake2b
-from itertools   import groupby, pairwise
-from time        import perf_counter
-from typing      import Self
+from collections        import deque
+from gymnasium.wrappers import RecordEpisodeStatistics
+from hashlib            import blake2b
+from itertools          import groupby, pairwise
+from typing             import Self
 
 from squirtl.emulator.console      import GameBoy
 from squirtl.emulator.schemas      import Record, Symbol
 from squirtl.environment.overworld import Overworld
 from squirtl.environment.schemas   import Recording
-from squirtl.reward.schemas        import Event, Position, Term
+from squirtl.environment.wrappers  import RecordOutcome
+from squirtl.reward.schemas        import Event, Position
 from squirtl.runs.schemas          import Episode
 
 
@@ -115,9 +116,10 @@ class Shortener:
         """
         Plays the demonstration from Blue's bedroom, jumping each
         cut's start to its end and comparing each press's mark with the
-        demonstration's. Where a mark differs, it rejoins the demonstration
-        at a later step through `rejoin`, or else drops the latest cut it
-        kept and plays on from that cut's start.
+        demonstration's. Where a mark differs after a cut, it rejoins the
+        demonstration only if the presses played through the rejoin fit
+        within the original count at that step. Otherwise it drops the
+        latest cut it kept and plays on from that cut's start.
 
         Returns:
             The presses played, which reach every mark the demonstration
@@ -149,19 +151,23 @@ class Shortener:
             if mark == marks[step]:
                 continue
 
-            if found := self.rejoin(mark, marks, step):
-                out += found[0]
-                step = found[1]
-            elif kept:
-                start, state, length = kept.pop()
-                del jumps[start], out[length:]
-                self.console.load(state)
-                step = start
-            else:
+            if not kept:
                 raise ValueError(
                     f"the demonstration's presses play another square at step {step:,} "
                     f"than the one its marks name"
                 )
+
+            if (
+                (found := self.rejoin(mark, marks, step))
+                and len(out) + len(found[0]) <= found[1]
+            ):
+                out += found[0]
+                step = found[1]
+            else:
+                start, state, length = kept.pop()
+                del jumps[start], out[length:]
+                self.console.load(state)
+                step = start
 
         return bytes(out)
 
@@ -202,24 +208,27 @@ class Shortener:
 
     def episode(self, recording: Recording) -> Episode:
         """
-        Plays `recording` from Blue's bedroom and records what it reached,
-        as a run's `episodes` hold an episode.
-        """
-        started, reward = perf_counter(), self.overworld.play(recording)
-        reached         = self.overworld.progress
+        Plays `recording` from Blue's bedroom through the wrappers that
+        record each search's demonstration.
 
-        return Episode(
-            epsilon    = None,
-            flags      = reached.firsts,
-            length     = len(recording.presses),
-            positions  = len(reached.positions),
-            recording  = recording,
-            reward     = reward,
-            seconds    = perf_counter() - started,
-            shares     = reached.shares,
-            terminated = bool(reached.earned[Term.GOAL]),
-            update     = None
-        )
+        Raises:
+            ValueError: Where the recording ends short of the goal.
+        """
+        env = RecordOutcome(RecordEpisodeStatistics(self.overworld))
+        env.reset(options={"recording": recording})
+
+        for action in recording.presses:
+            *_, info = env.step(action)
+
+            if "outcome" in info:
+                return Episode(
+                    **dict(info["outcome"]),
+                    epsilon   = None,
+                    recording = info["recording"],
+                    update    = None
+                )
+
+        raise ValueError("the shortened presses end short of the goal")
 
     @staticmethod
     def order(marks: list[Mark]) -> list[frozenset[Event]]:
@@ -284,46 +293,47 @@ class Shortener:
     @staticmethod
     def key(mark: Mark, state: bytes) -> tuple[Mark, bytes]:
         """
-        Names a state the search has reached by its mark alone outside a
-        battle, where the square and flags decide every later square, and by
-        a digest of the whole state within one, where the menus, the moves,
-        and the opponent's hit points that decide how it ends are not in the
-        mark.
+        Groups states by mark outside a battle, even where their counters
+        differ, and within one adds a digest of the console state, since the
+        mark omits the menus, the moves, and the opponent's hit points.
         """
         return mark, blake2b(state, digest_size=16).digest() if mark.battling else b""
 
     def shorten(self, demonstration: Recording) -> Shortening:
         """
         Cuts every stretch of `demonstration` the marks allow, keeping the
-        cuts the presses after them still play, and plays the result again
-        from Blue's bedroom.
+        cuts the presses after them still play, and ends the recording on
+        the first press that reaches the goal from Blue's bedroom, as
+        `FollowDemonstration` requires.
 
         Raises:
             ValueError: Where the shortened presses, played again, set the
                         flags in another order than the demonstration does
                         or end short of the goal.
         """
-        marks = self.trace(demonstration)
+        marks     = self.trace(demonstration)
+        presses   = self.apply(self.cuts(marks), demonstration, marks)
+        timer_div = demonstration.timer_div
+        played    = self.trace(Recording(presses=presses, timer_div=timer_div))
 
-        shortened = Recording(
-            presses   = self.apply(self.cuts(marks), demonstration, marks),
-            timer_div = demonstration.timer_div
-        )
-        played = self.trace(shortened)
+        for end, mark in enumerate(played):
+            if self.overworld.settings.goal in mark.flags:
+                del played[end + 1:]
+                break
 
-        if (
-            (order := self.order(played))       != self.order(marks)
-            or self.overworld.settings.goal not in played[-1].flags
-        ):
+        if (order := self.order(played)) != self.order(marks):
             raise ValueError(
                 f"the shortened presses set the flags {order} where the "
                 f"demonstration sets {self.order(marks)}"
             )
 
+        if not end or self.overworld.settings.goal not in played[-1].flags:
+            raise ValueError("the shortened presses end short of the goal")
+
         return Shortening(
             after     = self.ends(played),
             before    = self.ends(marks),
-            recording = shortened
+            recording = Recording(presses=presses[:end], timer_div=timer_div)
         )
 
     def start(self, timer_div: int):
