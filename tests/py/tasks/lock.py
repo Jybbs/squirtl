@@ -285,9 +285,10 @@ def audited(
         A function taking the advisories as the mappings `mise audit
         --json` lists, and as keywords the ids `AUDIT_IGNORE` lists, the
         error the audit prints, whether it prints a report, the newest
-        release `mise latest` names, and the advisories the audit of that
-        release lists, which returns what the task exits with and what it
-        printed to standard error.
+        release `mise latest` names, the advisories the audit of that
+        release lists, and the tools the report lists as unchecked, which
+        returns what the task exits with and what it printed to standard
+        error.
     """
     config = tmp_path / ".mise/config.toml"
 
@@ -298,11 +299,17 @@ def audited(
     )
     monkeypatch.setenv("MISE_PROJECT_ROOT", str(tmp_path))
 
-    def report(advisories: Sequence[dict[str, object]]) -> str:
+    def report(
+        advisories : Sequence[dict[str, object]],
+        unchecked  : Sequence[dict[str, object]] = ()
+    ) -> str:
         """
-        Writes `advisories` as the report `mise audit --json` prints.
+        Writes `advisories` and `unchecked` as the report `mise audit
+        --json` prints.
         """
-        return dumps({"vulnerabilities": list(advisories), "unchecked": []})
+        return dumps(
+            {"vulnerabilities": list(advisories), "unchecked": list(unchecked)}
+        )
 
     def audit(
         *advisories : dict[str, object],
@@ -310,19 +317,21 @@ def audited(
         error       : str  = "",
         ignored     : str  = "",
         newest      : str  = "3.15.2\n",
-        reported    : bool = True
+        reported    : bool = True,
+        unchecked   : Sequence[dict[str, object]] = ()
     ) -> tuple[int | str, str]:
         """
         Starts the task with `advisories` as the audit's report, `error`
         as what it prints to standard error, `ignored` as `AUDIT_IGNORE`,
-        `newest` as what `mise latest` prints, and `carried` as the report
-        of the audit of that release.
+        `newest` as what `mise latest` prints, `carried` as the report of
+        the audit of that release, and `unchecked` as the tools the report
+        lists as unchecked.
         """
         fp.register(
             ["mise", "audit", fp.any()],
             returncode = int(bool(advisories or error or not reported)),
             stderr     = error,
-            stdout     = report(advisories) if reported else ""
+            stdout     = report(advisories, unchecked) if reported else ""
         )
         fp.register(
             ["mise", "audit", fp.any()],
@@ -523,6 +532,18 @@ def test_an_ignored_advisory_fails_once_the_newest_release_of_its_line_drops_it(
     assert list(fp.calls)[1:] == [["mise", "latest", "python@3.15"], *audits]
 
 
+def test_an_unchecked_tool_fails_the_task_naming_its_version(
+    audited: Callable[..., tuple[int | str, str]]
+):
+    """
+    Pins that the task exits 1 on a tool the report lists as unchecked,
+    printing the tool and its version, though the report holds no advisory.
+    """
+    assert audited(unchecked=[{"tool": "node", "version": "26.13.1"}]) == (
+        1, "node 26.13.1 is unchecked: no advisory was looked up\n"
+    )
+
+
 def test_each_advisory_in_one_report_is_judged_on_its_own(
     audited: Callable[..., tuple[int | str, str]]
 ):
@@ -548,6 +569,27 @@ def test_each_advisory_in_one_report_is_judged_on_its_own(
         1,
         "CVE-2026-0002 affects node 26.13.1: A stand-in advisory\n"
         "CVE-2026-0003 affects node 26.13.1: A stand-in advisory\n"
+    )
+
+
+def test_each_unchecked_tool_prints_after_the_advisories(
+    audited: Callable[..., tuple[int | str, str]]
+):
+    """
+    Pins that the task prints each advisory before each unchecked tool where
+    the report holds both, one line per tool in the report's order.
+    """
+    assert audited(
+        advisory(),
+        unchecked = [
+            {"tool": "node", "version": "26.13.1"},
+            {"tool": "uv", "version": "0.13.8"}
+        ]
+    ) == (
+        1,
+        "CVE-2026-0001 affects python 3.15.2: A stand-in advisory\n"
+        "node 26.13.1 is unchecked: no advisory was looked up\n"
+        "uv 0.13.8 is unchecked: no advisory was looked up\n"
     )
 
 
