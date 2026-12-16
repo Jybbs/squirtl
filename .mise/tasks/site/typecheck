@@ -3,12 +3,11 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Type-check the site's TypeScript with `tsc`, failing on a single-file component it cannot read"
 #MISE sources     = [
+#MISE   ".gitignore",
+#MISE   "**/*.vue",
 #MISE   "bun.lock",
-#MISE   "docs/**/*.vue",
 #MISE   "docs/.vitepress/**",
-#MISE   "!docs/.vitepress/dist/**",
 #MISE   "package.json",
-#MISE   "src/**/*.vue",
 #MISE   "tests/**"
 #MISE ]
 

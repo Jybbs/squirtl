@@ -513,3 +513,68 @@ def test_snapshots_fails_on_a_snapshot_no_collected_test_bears(
     )
 
     assert (finished.returncode, "1 skipped" in finished.stdout) == (returncode, True)
+
+
+@mark.parametrize(
+    ("plugins", "returncode", "source"),
+    [
+        param([], 0, "def test_kept():\n    pass\n", id="passed"),
+        param(
+            [],
+            1,
+            "from pytest import skip\n\n\ndef test_gone():\n    skip('later')\n",
+            id = "skipped"
+        ),
+        param(
+            [],
+            1,
+            "from pytest import mark\n\n\n@mark.skip\ndef test_gone():\n    pass\n",
+            id = "marked"
+        ),
+        param(
+            [],
+            2,
+            "from pytest import skip\n\nskip('later', allow_module_level=True)\n",
+            id = "module"
+        ),
+        param(
+            ["-p", "common.skipped"],
+            2,
+            "from pytest import skip\n\nskip('later', allow_module_level=True)\n",
+            id = "snapshots-module"
+        ),
+        param(
+            [],
+            0,
+            (
+                "from pytest import mark\n\n\n@mark.xfail\ndef test_gone():\n"
+                "    raise ValueError\n"
+            ),
+            id = "expected"
+        ),
+        param(
+            ["-p", "common.skipped"],
+            0,
+            "def test_kept():\n    pass\n",
+            id = "snapshots"
+        )
+    ]
+)
+def test_unskipped_fails_each_skip_but_the_snapshots_task_and_an_expected_failure(
+    plugins      : list[str],
+    pytestconfig : Config,
+    returncode   : int,
+    source       : str,
+    tmp_path     : Path
+):
+    """
+    Pins that the plugin `pyproject.toml` loads fails a test that skips,
+    a marked one, and a module that skips at collection, so no passing run
+    prints a skip for a later run to hide, while it fails neither a test
+    expected to fail nor a collected test skipped by `py:snapshots`.
+    """
+    (tmp_path / "test_sample.py").write_text(source)
+
+    finished = pytest_in(pytestconfig, tmp_path, "-p", "common.unskipped", *plugins)
+
+    assert finished.returncode == returncode

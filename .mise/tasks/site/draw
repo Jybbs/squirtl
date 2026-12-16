@@ -11,6 +11,7 @@
 #MISE   "docs/public/mark-light.svg"
 #MISE ]
 #MISE sources     = [
+#MISE   ".cache/coverage/coverage.json",
 #MISE   "bun.lock",
 #MISE   "docs/.vitepress/**",
 #MISE   "!docs/.vitepress/dist/**",

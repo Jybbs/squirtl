@@ -6,7 +6,6 @@
 #MISE   "docs/**/*.ts",
 #MISE   "docs/**/*.tsx",
 #MISE   "docs/.vitepress/**",
-#MISE   "!docs/.vitepress/dist/**",
 #MISE   "package.json",
 #MISE   "tests/site/**"
 #MISE ]

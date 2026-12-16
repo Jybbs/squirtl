@@ -16,21 +16,23 @@ from tomllib         import loads
 
 PYTEST_TASKS = ["py/coverage", "py/snapshots", "py/split", "py/test"]
 SITE_PATHS   = [
-    "bun.lock", "docs/pages/index.md", "package.json",
-    "pyproject.toml", "tests/site/clock.test.ts"
+    "bun.lock", "docs/pages/index.md", "package.json", "pyproject.toml",
+    "tests/site/clock.test.ts", "vite.config.ts", "vitest.config.mjs",
+    "web/.vitepress/lib/rendered/theme.css", "web/bun.lock",
+    "web/package.json", "web/pyproject.toml"
 ]
 SITE_TASKS = ["site/coverage", "site/test"]
 SOURCED    = [
-    "gha/lint", "lock/check", "py/coverage", "py/lint", "py/snapshots", "py/split",
-    "py/test", "site/coverage", "site/cruft", "site/draw", "site/links",
-    "site/lint", "site/press", "site/proof", "site/test", "site/typecheck"
+    "gha/lint", "lock/check", "py/lint", *PYTEST_TASKS, *SITE_TASKS,
+    "site/draw", "site/install", "site/links", "site/lint", "site/press",
+    "site/proof", "site/typecheck"
 ]
 SOURCELESS = [
     "docs/write", "gha/brief.py", "gha/cut.py", "gha/prune.py", "lock/advisories.py",
     "lock/sync", "py/affected", "py/combine.py", "py/format",
-    "py/reach.py", "repo/attach.py", "repo/audit.py", "repo/bump",
+    "repo/attach.py", "repo/audit.py", "repo/bump",
     "repo/ci", "repo/labels.py", "repo/lift.py", "repo/rulesets.py",
-    "repo/skim", "site/affected", "site/install", "site/serve"
+    "repo/skim", "site/affected", "site/cruft", "site/serve"
 ]
 SUITE_PATHS = [
     ".github/workflows/ci.yml", ".mise/tasks/py/test", "docs/pages/index.md",
@@ -85,6 +87,7 @@ def test_task_declares_sources(pytestconfig: Config, task: str):
             "py/coverage",
             lambda coverage: [
                 coverage["json"]["output"],
+                coverage["run"]["data_file"],
                 coverage["html"]["directory"]
             ],
             id = "coverage"
@@ -123,16 +126,22 @@ def test_every_run_loads_the_unskipped_plugin(pytestconfig: Config):
         param(task, path, id=f"{task}-{path}")
         for task in SITE_TASKS
         for path in SITE_PATHS
+    ] + [
+        param("site/typecheck", ".gitignore", id="ignored"),
+        param("site/typecheck", "Card.vue", id="component"),
+        param("site/typecheck", "web/Card.vue", id="nested-component"),
+        param("site/lint", "docs/.vitepress/dist/page.ts", id="built-script"),
+        param("site/links", ".vitepress/lib/config/manifest.ts", id="link-config")
     ]
 )
-def test_suite_task_sources_reach_the_files_it_reads(
+def test_task_sources_reach_the_files_it_reads(
     path         : str,
     pytestconfig : Config,
     task         : str
 ):
     """
-    Pins that a path the suite reads matches a `sources` glob of each task
-    running it, so an edit to that path never leaves the task skipped.
+    Pins that a path the task reads matches a `sources` glob, so an edit
+    to that path never leaves the task skipped.
     """
     sources = header(pytestconfig, task)["sources"]
     skipped = [glob.removeprefix("!") for glob in sources if glob.startswith("!")]
@@ -157,14 +166,17 @@ def test_every_task_is_listed_once(pytestconfig: Config):
     assert sorted(SOURCED + SOURCELESS) == sorted(files)
 
 
-def test_press_rebuilds_on_the_coverage_report(pytestconfig: Config):
+@mark.parametrize("task", [*SITE_TASKS, "site/draw", "site/links", "site/press"])
+def test_task_reads_the_coverage_report(pytestconfig: Config, task: str):
     """
-    Pins that `site/press` lists the JSON report coverage writes among its
-    sources, so a new report rebuilds the figure the site serves from it.
+    Pins that each task loading the project facts lists the JSON report
+    among its sources, relative to its working directory.
     """
-    report = coverage_config(pytestconfig)["json"]["output"]
+    report = PurePath(coverage_config(pytestconfig)["json"]["output"])
+    config = header(pytestconfig, task)
+    folder = config.get("dir", ".")
 
-    assert report in header(pytestconfig, "site/press")["sources"]
+    assert str(report.relative_to(folder, walk_up=True)) in config["sources"]
 
 
 @mark.parametrize("task", SOURCELESS)

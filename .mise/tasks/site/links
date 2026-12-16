@@ -5,10 +5,14 @@
 #MISE dir         = "docs"
 #MISE sources     = [
 #MISE   ".vitepress/dist/**",
+#MISE   ".vitepress/lib/config/**",
+#MISE   "../.cache/coverage/coverage.json",
 #MISE   "../.github/CONTRIBUTING.md",
 #MISE   "../.github/README.md",
 #MISE   "../.mise/config.toml",
 #MISE   "../.mise/mise.lock",
+#MISE   "../bun.lock",
+#MISE   "../package.json",
 #MISE   "../pyproject.toml",
 #MISE   "assets/**"
 #MISE ]

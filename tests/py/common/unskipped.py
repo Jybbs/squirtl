@@ -3,8 +3,8 @@ Defines the pytest plugin `pyproject.toml` loads on every run, which fails
 each test and each module that skips. A task skips its next run once a pass
 leaves its sources unchanged, so a skip printed in a passing run's summary
 would never print again, whereas a failure keeps the run from recording. The
-plugin that `py:snapshots` loads skips every test on purpose, and under it
-this plugin fails none.
+plugin that `py:snapshots` loads skips every collected test on purpose.
+Even then, a module that skips during collection fails the run.
 """
 
 from collections.abc import Generator
@@ -16,14 +16,16 @@ def unskip[Report: (CollectReport, TestReport)](
     report : Report
 ) -> Report:
     """
-    Marks `report` failed where it records a skip that no expected failure
-    explains and the plugin skipping every test is not loaded, and returns
-    it.
+    Fails a skip unless it records an expected failure or a test the
+    snapshots task skips after collection.
     """
     if (
         report.skipped
         and not hasattr(report, "wasxfail")
-        and not config.pluginmanager.has_plugin("common.skipped")
+        and (
+            isinstance(report, CollectReport)
+            or not config.pluginmanager.has_plugin("common.skipped")
+        )
     ):
         report.outcome  = "failed"
         report.longrepr = (

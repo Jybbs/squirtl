@@ -1,7 +1,11 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "coverage"
 #MISE description = "Run the test suite under coverage, failing below `fail_under`, writing the HTML report and the JSON report the site serves its figure from, and passing any further arguments to pytest"
-#MISE outputs     = [".cache/coverage/coverage.json", ".cache/coverage/html"]
+#MISE outputs     = [
+#MISE   ".cache/coverage/coverage.json",
+#MISE   ".cache/coverage/data",
+#MISE   ".cache/coverage/html"
+#MISE ]
 #MISE sources     = [
 #MISE   ".gitattributes",
 #MISE   ".github/**",
