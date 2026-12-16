@@ -10,9 +10,10 @@ into a `Checkout`.
 from abc                import ABC, abstractmethod
 from collections.abc    import Callable, Collection, Iterable
 from concurrent.futures import ThreadPoolExecutor
-from datetime           import UTC, datetime
+from datetime           import UTC, datetime, timedelta
 from io                 import TextIOBase
 from itertools          import chain
+from json               import loads as loads_json
 from operator           import attrgetter, methodcaller
 from os                 import environ, pathsep
 from packaging.requirements import Requirement
@@ -20,7 +21,7 @@ from packaging.utils        import canonicalize_name
 from packaging.version      import InvalidVersion, Version
 from pathlib                import Path
 from pydantic               import AliasPath, Field, InstanceOf, TypeAdapter
-from re           import escape, finditer, subn
+from re           import Match, Pattern, compile, escape, finditer, subn
 from rich.box     import MARKDOWN
 from rich.console import Console
 from rich.table   import Table
@@ -32,7 +33,6 @@ from tomllib      import loads
 from typing       import ClassVar, Self, TypeForm
 
 from squirtl.emulator.schemas import Record
-from squirtl.releases.schemas import GithubRelease
 from squirtl.repo.checks      import SitePins
 from squirtl.repo.github      import Command
 from squirtl.repo.schemas     import (
@@ -51,6 +51,14 @@ def concurrently[T, R](items: Iterable[T], work: Callable[[T], R]) -> list[R]:
     """
     with ThreadPoolExecutor() as pool:
         return list(pool.map(work, items))
+
+
+WINDOW = timedelta(days=3)
+"""
+The age a release reaches before the project's resolvers take it: the
+`minimum_release_age` of `.mise/config.toml`, the `minimumReleaseAge` of
+`.mise/bunfig.toml`, and the `exclude-newer` of `pyproject.toml`.
+"""
 
 
 def parsed[T](shape: TypeForm[T], *command: str) -> T:
@@ -432,6 +440,67 @@ class Lift(Record):
         return (before, after) if before and after else None
 
 
+class Waiting(Record):
+    """
+    One release the window holds back from a pin, beside the instant it ages
+    past the window.
+    """
+
+    name: str
+    """
+    What the release belongs to, as the table names it.
+    """
+
+    released: datetime
+    """
+    When the release was published.
+    """
+
+    version: str
+    """
+    The version of the release.
+    """
+
+    @property
+    def cells(self) -> tuple[str, ...]:
+        """
+        Writes the row the release takes in the table `Lifts.waits` draws.
+        """
+        return self.name, self.version, f"{self.released + WINDOW:%Y-%m-%d %H:%M} UTC"
+
+    @classmethod
+    def within(
+        cls,
+        name     : str,
+        newest   : str,
+        released : dict[str, datetime | None],
+        checked  : datetime | None = None
+    ) -> tuple[Self, ...]:
+        """
+        Picks each stable release of `released` past `newest` that was
+        published inside the window ending at `checked`, the clock's reading
+        where unset, oldest first.
+        """
+        checked = checked or datetime.now(UTC)
+        floor   = version_of(newest)
+
+        return tuple(
+            cls(name=name, released=when, version=version)
+            for version, when in sorted(
+                (
+                    (version, when)
+                    for version, when in released.items()
+                    if when and checked - when < WINDOW
+                ),
+                key = lambda item: item[1]
+            )
+            if floor
+            and (found := version_of(version))
+            and not found.is_prerelease
+            and found > floor
+        )
+
+
 class ActionLift(Lift):
     """
     The actions of one GitHub repository the workflows pin by commit, beside
@@ -447,47 +516,6 @@ class ActionLift(Lift):
     """
     The commit the latest release's tag names.
     """
-
-    @classmethod
-    def read(cls, pinned: str, repository: str) -> Self | None:
-        """
-        Reads the lift of the actions of `repository` from the commit
-        `pinned` to the commit its latest release's tag names, or returns
-        `None` where the two are one commit. The current version reads as
-        the highest version a tag naming `pinned` carries.
-        """
-        latest = Command(
-            arguments = ("api", f"repos/{repository}/releases/latest")
-        ).parsed(GithubRelease)
-        tags = {
-            ref.removeprefix("refs/tags/").removesuffix("^{}"): commit
-            for line in check_output(
-                ["git", "ls-remote", "--tags", f"https://github.com/{repository}"],
-                text = True
-            ).splitlines()
-            for commit, ref in [line.split("\t")]
-        }
-
-        if tags[latest.tag] == pinned:
-            return None
-
-        return cls(
-            current = max(
-                (
-                    tag
-                    for tag, commit in tags.items()
-                    if commit == pinned and version_of(tag)
-                ),
-                default = pinned,
-                key     = Version
-            ),
-            home     = Workflow.directory.parent,
-            name     = repository,
-            newest   = latest.tag,
-            pinned   = pinned,
-            released = latest.published,
-            target   = tags[latest.tag]
-        )
 
 
 class Manager(Record, ABC):
@@ -506,6 +534,11 @@ class Manager(Record, ABC):
     lifts: tuple[Lift, ...]
     """
     Each pin lagging its newest release, in the order the report names it.
+    """
+
+    waiting: tuple[Waiting, ...] = ()
+    """
+    Each release the window holds back from a pin, which no lift names.
     """
 
     def clearing(self, alerts: Collection[Alert]) -> Self:
@@ -659,61 +692,101 @@ class Pylock(Record, extra="ignore"):
 class ActionLifts(Manager):
     """
     The third-party actions each workflow and the composite action pin by
-    commit, one lift per repository, read through GitHub's REST API, which
-    names the repository's latest release, and `git ls-remote`, which names
-    the commit each of its tags points at.
+    commit, one lift per repository and pinned commit, read as the commits
+    `pinact run --update --min-age` moves in a scratch copy of the files,
+    and written by the same command, which keeps the release-age window and
+    adds the version comment each pin carries.
     """
 
     ecosystem: ClassVar[str | None] = "actions"
 
     lifts: tuple[ActionLift, ...]
     """
-    Each repository whose latest release names another commit than the one
-    its actions are pinned to, in the order of its name.
+    Each repository commit whose pin the update moves, in the order of its
+    name.
     """
+
+    pin: ClassVar[Pattern[str]] = compile(
+        r"(?m)^[ \-]*uses *: *(?P<repository>[\w.-]+/[\w.-]+)(?:/\S*)?"
+        r"@(?P<commit>[0-9a-f]{40})(?: *# *(?P<tag>\S+))?$"
+    )
+    """
+    The command that lifts every pin, which `-i` narrows to the repositories
+    a write moves.
+    """
+
+    pinact: ClassVar[tuple[str, ...]] = ("pinact", "run", "--update", "--min-age", "3")
+    """
+    Matches one step pinning an action by commit, with the version comment
+    `pinact` writes after it.
+    """
+
+    @classmethod
+    def files(cls) -> list[Path]:
+        """
+        Lists every workflow and action manifest that can pin an action.
+        """
+        return [
+            manifest.path
+            for manifest in chain(Workflows.read().workflows, Actions.read().actions)
+        ]
+
+    @classmethod
+    def pins(cls, root: Path) -> list[Match[str]]:
+        """
+        Reads each pinned step of every file under `root`, in file order.
+        """
+        return [
+            found
+            for file in cls.files()
+            for found in cls.pin.finditer((root / file).read_text(encoding="utf-8"))
+        ]
 
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the commit each repository's actions are pinned to out of
-        every step of the workflows and the action manifests, then each
-        repository's latest release and tags.
+        Copies every file that can pin an action into a scratch folder, runs
+        `pinact` there, and names a lift for each repository commit whose
+        pin it moved, the current version being the comment the pin carried
+        or the commit itself where it carried none.
         """
-        pins = {
-            ("/".join(action.split("/")[:2]), commit)
-            for _, step in chain(Workflows.read().steps, Actions.read().steps)
-            if step.pinned
-            for action, commit in [step.pinned]
+        with TemporaryDirectory(prefix="squirtl-actions.") as scratch:
+            root = Path(scratch)
+
+            for file in cls.files():
+                (root / file).parent.mkdir(exist_ok=True, parents=True)
+                copy2(file, root / file)
+
+            before = cls.pins(Path.cwd())
+            run(cls.pinact, check=True, cwd=root)
+            after = cls.pins(root)
+
+        lifts = {
+            (old["repository"], old["commit"]): ActionLift(
+                current = old["tag"] or old["commit"],
+                home    = Workflow.directory.parent,
+                name    = old["repository"],
+                newest  = new["tag"] or new["commit"],
+                pinned  = old["commit"],
+                target  = new["commit"]
+            )
+            for old, new in zip(before, after, strict=True)
+            if old["commit"] != new["commit"]
         }
 
-        return cls(
-            lifts = tuple(
-                filter(
-                    None,
-                    concurrently(
-                        items = sorted(pins),
-                        work  = lambda pin: ActionLift.read(
-                            pinned     = pin[1],
-                            repository = pin[0]
-                        )
-                    )
-                )
-            )
-        )
+        return cls(lifts=tuple(lifts[key] for key in sorted(lifts)))
 
     def write(self, checkout: Checkout):
         """
-        Writes each target commit over the pinned one in every workflow and
-        action manifest naming it.
+        Runs `pinact` over the files of each repository the lifts name,
+        moving every pin of theirs to the newest release the window allows.
         """
-        for manifest in chain(Workflows.read().workflows, Actions.read().actions):
-            file = checkout.root / manifest.path
-            text = file.read_text(encoding="utf-8")
-
-            for lift in self.lifts:
-                text = text.replace(f"@{lift.pinned}", f"@{lift.target}")
-
-            file.write_text(text, encoding="utf-8")
+        checkout.run(
+            *self.pinact,
+            *chain.from_iterable(
+                ("-i", f"^{escape(lift.name)}(/|@)") for lift in self.lifts
+            )
+        )
 
 
 class RequirementLifts(Manager):
@@ -865,19 +938,20 @@ class SiteLifts(Manager):
         lagging its newest release.
         """
         # Matches a row from the package and its `(dev)` mark to the `Latest` cell,
-        # past the `*` Bun prints where the release-age window holds back a newer one.
-        latest = {
-            row["name"]: row["latest"]
+        # and the `*` Bun prints where the release-age window holds back a newer one.
+        rows = {
+            row["name"]: row
             for row in finditer(
                 r"(?m)^\| (?P<name>[@\w]\S*)(?: \(\w+\))? +\| \S+ +\| \S+ +\| "
-                r"(?P<latest>\d\S*)(?: \*)? +\|$",
+                r"(?P<latest>\d\S*)(?P<star> \*)? +\|$",
                 check_output(
                     ["bun", "outdated", "--config=.mise/bunfig.toml"],
                     text = True
                 )
             )
         }
-        found = chain(
+        latest = {name: row["latest"] for name, row in rows.items()}
+        found  = chain(
             (
                 Lift(
                     current = pin,
@@ -913,32 +987,58 @@ class SiteLifts(Manager):
                     items = (lift for lift in found if lift.newest != lift.current),
                     work  = cls.dated
                 )
+            ),
+            waiting = tuple(
+                chain.from_iterable(
+                    concurrently(
+                        items = sorted(
+                            name for name, row in rows.items() if row["star"]
+                        ),
+                        work = lambda name: Waiting.within(
+                            name,
+                            latest[name],
+                            cls.info("time", name, dict[str, datetime])
+                        )
+                    )
+                )
             )
         )
 
     def write(self, checkout: Checkout):
         """
-        Pins each newest site package in `package.json` and resolves it
-        into `bun.lock` through `bun add`, which installs nothing under
-        `--lockfile-only`, and writes each newest Wrangler release into the
-        deploy step pinning it.
+        Lifts each stable site package through `bun update --latest`,
+        which reads the release-age window from `.mise/bunfig.toml`, and
+        each prerelease pin through `bun add` to the release its dist-tag
+        follows, since `--latest` names the `latest` tag alone. Neither
+        installs anything under `--lockfile-only`. Writes each newest
+        Wrangler release into the deploy step pinning it.
         """
-        packages = [
-            f"{lift.name}@{lift.newest}"
-            for lift in self.lifts
-            if lift.home == SiteManifest.file
-        ]
+        site = [lift for lift in self.lifts if lift.home == SiteManifest.file]
 
-        if packages:
-            checkout.run(
-                "bun",
-                "add",
-                "--dev",
-                "--exact",
-                "--lockfile-only",
-                "--config=.mise/bunfig.toml",
-                *packages
+        for command, lifts in (
+            (
+                ("update", "--latest"),
+                [lift for lift in site if not Version(lift.current).is_prerelease]
+            ),
+            (
+                ("add", "--dev"),
+                [lift for lift in site if Version(lift.current).is_prerelease]
             )
+        ):
+            if lifts:
+                checkout.run(
+                    "bun",
+                    *command,
+                    "--exact",
+                    "--lockfile-only",
+                    "--config=.mise/bunfig.toml",
+                    *(
+                        f"{lift.name}@{lift.newest}"
+                        if command[0] == "add"
+                        else lift.name
+                        for lift in lifts
+                    )
+                )
 
         for lift in self.lifts:
             if lift.home != SiteManifest.file:
@@ -1234,12 +1334,38 @@ class ToolLifts(Manager):
             if entry.bump
         }
 
+        pinned = {
+            tool: entries[0]["requested_version"]
+            for tool, entries in loads_json(
+                check_output(["mise", "ls", "--local", "--json"], text=True)
+            ).items()
+        }
+
+        def held(tool: str) -> tuple[Waiting, ...]:
+            return Waiting.within(
+                tool,
+                reported[tool].bump if tool in reported else pinned[tool],
+                {
+                    release.version: release.created
+                    for release in parsed(
+                        list[MiseRelease],
+                        "mise",
+                        "ls-remote",
+                        "--json",
+                        tool
+                    )
+                }
+            )
+
         return cls(
             lifts = tuple(
                 concurrently(
                     items = sorted(reported),
                     work  = lambda tool: cls.lifted(reported[tool], tool)
                 )
+            ),
+            waiting = tuple(
+                chain.from_iterable(concurrently(sorted(pinned), held))
             )
         )
 
@@ -1253,21 +1379,24 @@ class ToolLifts(Manager):
 
     def write(self, checkout: Checkout):
         """
-        Writes each newest release into `.mise/config.toml`, the newest
-        mise as `min_version`, the newest `uv` into `required-version` as
+        Upgrades each tool through `mise upgrade --bump`, which writes
+        the newest release into `.mise/config.toml`, locks it in
+        `.mise/mise.lock`, and installs it, then writes the newest mise
+        as `min_version`, the newest `uv` into `required-version` as
         well, and the minor of the newest `python`, where it moves, into
         `requires-python`, `target-version`, and each script's inline
         `requires-python`.
         """
+        if tools := [lift.name for lift in self.lifts if not lift.floor]:
+            checkout.run("mise", "upgrade", "--bump", *tools)
+
         for lift in self.lifts:
-            checkout.respell(
-                MiseConfig.file,
-                checkout.assigned(
-                    lift.current,
-                    "min_version" if lift.floor else lift.name
-                ),
-                lift.newest
-            )
+            if lift.floor:
+                checkout.respell(
+                    MiseConfig.file,
+                    checkout.assigned(lift.current, "min_version"),
+                    lift.newest
+                )
 
             if lift.name == "uv":
                 checkout.respell(
@@ -1450,6 +1579,34 @@ class Lifts(Record):
 
         return table
 
+    @property
+    def waiting(self) -> list[Waiting]:
+        """
+        Lists every release each manager found the window holding back, in
+        the managers' order.
+        """
+        return [wait for manager in self.found for wait in manager.waiting]
+
+    @property
+    def waits(self) -> Table:
+        """
+        Draws every release the window holds back as one row beside the
+        instant it clears, shaped as `table` is.
+        """
+        table = Table(
+            "Pin",
+            "Release",
+            "Clears",
+            box          = MARKDOWN,
+            header_style = None,
+            show_edge    = False
+        )
+
+        for wait in self.waiting:
+            table.add_row(*wait.cells)
+
+        return table
+
     def attempt(self, held: tuple[Lift, ...], logs: Path) -> Attempt:
         """
         Tries the lift in a scratch clone of the checkout, holding back each
@@ -1528,6 +1685,9 @@ class Lifts(Record):
             print(table_text(self.table), flush=True)
         else:
             print("Every pin stands at its newest release")
+
+        if self.waiting:
+            print(f"\n{table_text(self.waits)}", flush=True)
 
         for lift in self.lifts:
             if lift.name in holds:
@@ -1627,14 +1787,14 @@ class Lifts(Record):
 
     def write(self, checkout: Checkout):
         """
-        Writes every lift into `checkout` in the managers' order, then locks
-        and installs the tools the lift pins and re-resolves every lockfile
-        through `lock:sync`, building `.venv` again on the interpreter the
-        lift pins where `python` moves, since `uv sync` alone keeps `.venv`
-        on the interpreter it was built on while that interpreter satisfies
-        `requires-python`, as a move within the minor leaves it. Where a
-        held package moves, it puts back each file of the exact pins as it
-        stood beside the lockfiles `PackageLifts` puts back.
+        Writes every lift into `checkout` in the managers' order, then
+        re-resolves every lockfile through `lock:sync`, building `.venv`
+        again on the interpreter the lift pins where `python` moves, since
+        `uv sync` alone keeps `.venv` on the interpreter it was built
+        on while that interpreter satisfies `requires-python`, as a move
+        within the minor leaves it. Where a held package moves, it puts
+        back each file of the exact pins as it stood beside the lockfiles
+        `PackageLifts` puts back.
 
         Raises:
             HeldPackageMoved: Where a lockfile leaves a held package off its
@@ -1657,8 +1817,6 @@ class Lifts(Record):
             raise
 
         for command in (
-            ("mise", "lock"),
-            ("mise", "install"),
             ("mise", "run", "lock:sync"),
             *(
                 (

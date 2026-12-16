@@ -30,6 +30,7 @@ from pytest            import (
 from pytest_subprocess import FakeProcess
 from subprocess        import CalledProcessError
 from syrupy.assertion  import SnapshotAssertion
+from sys               import executable
 from sysconfig         import get_path
 from textwrap          import dedent
 from types             import SimpleNamespace
@@ -38,7 +39,7 @@ from typing            import ClassVar, Self
 from squirtl.repo.lifts import (
     ActionLift, ActionLifts, Alert, Attempt, Checkout, HeldPackageMoved, Holds, Lift, Lifts, Manager, PackageLifts,
     Pylock, PylockPackage, RequirementLifts, SiteLifts, ToolLifts, Trial,
-    concurrently, table_text, version_of
+    Waiting, concurrently, table_text, version_of
 )
 
 ALERTS = [
@@ -53,7 +54,6 @@ COMPILE = [
 DRY_RUN = ["uv", "lock", "--color", "never", "--dry-run", "--no-locked", "--upgrade"]
 PINNED  = "a" * 40
 TARGET  = "b" * 40
-RELEASE = dumps({"published_at": "2026-10-01T00:00:00Z", "tag_name": "v5.0.0"})
 QUIET   = {
     ".mise/tasks/repo/bare.py"  : dedent(
         """\
@@ -129,26 +129,38 @@ class Reporting(Manager):
 
 
 @fixture
-def tagged(fp: FakeProcess) -> Callable[[str, str], None]:
+def pinact(monkeypatch: MonkeyPatch):
     """
-    Builds a function that registers the reply GitHub's REST API gives for a
-    repository's latest release beside the lines `git ls-remote` prints for
-    its tags, for `actions/checkout` where the call names no other.
+    Stands in for `pinact run --update`, running a script that moves every
+    commit pin under `.github`, or each one an `-i` pattern matches, to
+    `TARGET` with the comment `# v5.0.0`.
     """
-    def register(lines: str, repository: str = "actions/checkout"):
-        """
-        Registers the two commands reading `repository`.
-        """
-        fp.register(
-            ["gh", "api", f"repos/{repository}/releases/latest"],
-            stdout = RELEASE
-        )
-        fp.register(
-            ["git", "ls-remote", "--tags", f"https://github.com/{repository}"],
-            stdout = lines
-        )
+    monkeypatch.setattr(
+        ActionLifts,
+        "pinact",
+        (
+            executable, "-c",
+            dedent(
+                f"""\
+                import re, sys
+                from pathlib import Path
 
-    return register
+                only = sys.argv[2::2] or [""]
+
+                def move(line):
+                    found = re.search(r"uses *: *(\\S+?)@[0-9a-f]{{40}}", line)
+                    if found and any(re.search(pattern, found[1] + "@") for pattern in only):
+                        return re.sub(r"@[0-9a-f]{{40}}( *#.*)?$", "@{TARGET} # v5.0.0", line)
+                    return line
+
+                for file in Path(".github").rglob("*.yml"):
+                    file.write_text(
+                        "\\n".join(map(move, file.read_text().split("\\n")))
+                    )
+                """
+            )
+        )
+    )
 
 
 @fixture
@@ -958,6 +970,31 @@ def test_a_hold_on_a_package_two_lockfiles_lift_holds_it_in_both():
     assert [lift.home for lift in manager.held] == [Path("uv.lock"), home]
 
 
+def test_a_lift_prints_each_release_the_window_holds_back_beside_when_it_clears(
+    capsys: CaptureFixture[str]
+):
+    """
+    Pins that the report prints a second table of each waiting release with
+    the instant it ages past the window, and prints none where no release
+    waits.
+    """
+    released = datetime(2026, 10, 1, 8, 30, tzinfo=UTC)
+    waiting  = (Waiting(name="uv", released=released, version="0.13.1"),)
+
+    Lifts(found=(Reporting(lifts=(), waiting=waiting),)).lift(
+        held    = (),
+        trying  = False,
+        writing = False
+    )
+    printed = capsys.readouterr().out
+
+    assert " uv  | 0.13.1  | 2026-10-04 08:30 UTC" in printed
+
+    Lifts(found=(Reporting(lifts=()),)).lift(held=(), trying=False, writing=False)
+
+    assert "Release" not in capsys.readouterr().out
+
+
 def test_a_lift_setting_no_instant_counts_its_age_to_the_utc_clock(
     monkeypatch: MonkeyPatch
 ):
@@ -973,23 +1010,6 @@ def test_a_lift_setting_no_instant_counts_its_age_to_the_utc_clock(
     )
 
     assert lift_of("uv 1.0.0 1.0.1", released=checked - timedelta(days=3)).age == 3
-
-
-def test_a_lock_with_nothing_to_update_compiles_nothing(
-    checkout : Callable[[Mapping[str, str]], None],
-    fp       : FakeProcess
-):
-    """
-    Pins that no `Update` line reads as no lift, with no `uv pip compile`,
-    which `fp` refuses since no case registers it.
-    """
-    checkout({})
-    fp.register(
-        DRY_RUN,
-        stderr = "Resolved 143 packages in 12ms\n"
-    )
-
-    assert PackageLifts.read().lifts == ()
 
 
 @mark.parametrize(
@@ -1057,6 +1077,23 @@ def test_a_locked_package_is_dated_by_its_first_upload(
     assert package.released == released
 
 
+def test_a_lock_with_nothing_to_update_compiles_nothing(
+    checkout : Callable[[Mapping[str, str]], None],
+    fp       : FakeProcess
+):
+    """
+    Pins that no `Update` line reads as no lift, with no `uv pip compile`,
+    which `fp` refuses since no case registers it.
+    """
+    checkout({})
+    fp.register(
+        DRY_RUN,
+        stderr = "Resolved 143 packages in 12ms\n"
+    )
+
+    assert PackageLifts.read().lifts == ()
+
+
 def test_a_lock_write_upgrades_each_lifted_package_alone(
     fp       : FakeProcess,
     relocked : Callable[..., None],
@@ -1080,36 +1117,6 @@ def test_a_lock_write_upgrades_each_lifted_package_alone(
     ).write(Checkout(root=tmp_path))
 
     assert fp.call_count(["uv", "lock", fp.any()]) == 1
-
-
-def test_a_lock_write_upgrades_each_lockfile_through_its_own_lock(
-    relocked : Callable[..., None],
-    tmp_path : Path
-):
-    """
-    Pins that the write runs one `uv lock` per lockfile its lifts are homed
-    in, a script's lockfile through `--script` naming the script, each
-    naming only the lifts of its own lockfile.
-    """
-    script = ".mise/tasks/repo/tool.py"
-
-    (tmp_path / script).parent.mkdir(parents=True)
-    (tmp_path / "uv.lock").write_text(lock_of("a 1.0.0"), encoding="utf-8")
-    (tmp_path / f"{script}.lock").write_text(lock_of("b 1.0.0"), encoding="utf-8")
-    relocked(lock_of("a 2.0.0"), "a")
-    relocked(lock_of("b 2.0.0"), "b", script=script)
-
-    PackageLifts(
-        lifts = (
-            lift_of("a 1.0.0 2.0.0"),
-            lift_of("b 1.0.0 2.0.0", home=Path(f"{script}.lock"))
-        )
-    ).write(Checkout(root=tmp_path))
-
-    assert [
-        (tmp_path / file).read_text(encoding="utf-8")
-        for file in ("uv.lock", f"{script}.lock")
-    ] == [lock_of("a 2.0.0"), lock_of("b 2.0.0")]
 
 
 @mark.parametrize(
@@ -1146,6 +1153,36 @@ def test_only_an_exact_pin_behind_the_resolution_reads_as_a_lift(
     assert RequirementLifts.read().lifts == ()
 
 
+def test_a_lock_write_upgrades_each_lockfile_through_its_own_lock(
+    relocked : Callable[..., None],
+    tmp_path : Path
+):
+    """
+    Pins that the write runs one `uv lock` per lockfile its lifts are homed
+    in, a script's lockfile through `--script` naming the script, each
+    naming only the lifts of its own lockfile.
+    """
+    script = ".mise/tasks/repo/tool.py"
+
+    (tmp_path / script).parent.mkdir(parents=True)
+    (tmp_path / "uv.lock").write_text(lock_of("a 1.0.0"), encoding="utf-8")
+    (tmp_path / f"{script}.lock").write_text(lock_of("b 1.0.0"), encoding="utf-8")
+    relocked(lock_of("a 2.0.0"), "a")
+    relocked(lock_of("b 2.0.0"), "b", script=script)
+
+    PackageLifts(
+        lifts = (
+            lift_of("a 1.0.0 2.0.0"),
+            lift_of("b 1.0.0 2.0.0", home=Path(f"{script}.lock"))
+        )
+    ).write(Checkout(root=tmp_path))
+
+    assert [
+        (tmp_path / file).read_text(encoding="utf-8")
+        for file in ("uv.lock", f"{script}.lock")
+    ] == [lock_of("a 2.0.0"), lock_of("b 2.0.0")]
+
+
 def test_a_lock_write_with_no_lift_runs_nothing(fp: FakeProcess, tmp_path: Path):
     """
     Pins that an empty manager starts no `uv lock`, which would upgrade
@@ -1169,25 +1206,6 @@ def test_a_manager_names_every_alert_each_lift_clears():
     ).clearing([Alert.model_validate(alert_of())])
 
     assert [lift.clears for lift in cleared.lifts] == [("GHSA-xmj3-9gf7-h52w",), ()]
-
-
-def test_a_read_gathers_every_report_beside_the_alerts_and_the_holds(
-    checkout    : Callable[[Mapping[str, str]], None],
-    fp          : FakeProcess,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Pins that the read marks each lift with the alerts it clears and takes
-    the holds from the tracked file, each manager keeping its own order.
-    """
-    checkout({".mise/holds.toml": '[holds]\npython = "the reason"\n'})
-    fp.register(ALERTS, stdout=dumps([[alert_of()]]))
-    monkeypatch.setattr(Lifts, "managers", (Reporting,))
-
-    lifts = Lifts.read()
-
-    assert [lift.clears for lift in lifts.lifts] == [("GHSA-xmj3-9gf7-h52w",)]
-    assert lifts.holds == {"python": "the reason"}
 
 
 @mark.parametrize(
@@ -1233,9 +1251,28 @@ def test_a_prerelease_pin_follows_the_highest_dist_tag_at_or_above_it(
     assert SiteLifts.followed("vitepress", "2.0.0-alpha.20") == followed
 
 
+def test_a_read_gathers_every_report_beside_the_alerts_and_the_holds(
+    checkout    : Callable[[Mapping[str, str]], None],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that the read marks each lift with the alerts it clears and takes
+    the holds from the tracked file, each manager keeping its own order.
+    """
+    checkout({".mise/holds.toml": '[holds]\npython = "the reason"\n'})
+    fp.register(ALERTS, stdout=dumps([[alert_of()]]))
+    monkeypatch.setattr(Lifts, "managers", (Reporting,))
+
+    lifts = Lifts.read()
+
+    assert [lift.clears for lift in lifts.lifts] == [("GHSA-xmj3-9gf7-h52w",)]
+    assert lifts.holds == {"python": "the reason"}
+
+
 def test_a_repository_pinned_at_two_commits_reads_as_one_lift_per_commit(
     checkout : Callable[[Mapping[str, str]], None],
-    tagged   : Callable[[str], None]
+    pinact   : None
 ):
     """
     Pins that each commit a repository's actions are pinned to takes a row
@@ -1260,9 +1297,6 @@ def test_a_repository_pinned_at_two_commits_reads_as_one_lift_per_commit(
         }
     )
 
-    for _ in range(2):
-        tagged(f"{TARGET}\trefs/tags/v5.0.0\n")
-
     lifts = ActionLifts.read().lifts
 
     assert [lift.pinned for lift in lifts] == [PINNED, other]
@@ -1281,61 +1315,43 @@ def test_a_site_lift_with_no_listed_time_stays_undated(fp: FakeProcess):
     assert SiteLifts.dated(lift_of("oxlint 1.0.0 1.2.0")).released is None
 
 
-def test_a_site_package_named_for_the_deployer_takes_the_manifests_route(
-    fp       : FakeProcess,
-    tmp_path : Path
-):
-    """
-    Pins that the home of a lift rather than its name decides its route, so
-    a `wrangler` in the site's manifest goes through `bun add` and reads no
-    deploy step, which `tmp_path` leaves absent.
-    """
-    fp.register(
-        [
-            "bun", "add", "--dev", "--exact",
-            "--lockfile-only", "--config=.mise/bunfig.toml", "wrangler@4.200.0"
-        ]
-    )
-
-    SiteLifts(
-        lifts = (lift_of("wrangler 4.151.3 4.200.0", home=Path("package.json")),)
-    ).write(Checkout(root=tmp_path))
-
-    assert fp.call_count(["bun", "add", fp.any()]) == 1
-
-
 @mark.parametrize(
-    ("tags", "current"),
+    ("comment", "current"),
     [
-        param(
-            {"v4": PINNED, "v4.2": PINNED, "v4.2.2": PINNED},
-            "v4.2.2",
-            id = "the-highest-version-naming-the-commit"
-        ),
-        param({"latest": PINNED}, PINNED, id="a-tag-naming-no-version"),
-        param({"v3": "c" * 40}, PINNED, id="no-tag-naming-the-commit")
+        param(" # v4.2.2", "v4.2.2", id="the-version-comment"),
+        param("", PINNED, id="no-comment")
     ]
 )
-def test_an_action_lift_reads_its_current_version_from_the_tags_naming_its_commit(
-    current : str,
-    tagged  : Callable[[str], None],
-    tags    : dict[str, str]
+def test_an_action_lift_reads_its_current_version_from_the_comment_on_its_pin(
+    checkout : Callable[[Mapping[str, str]], None],
+    comment  : str,
+    current  : str,
+    pinact   : None
 ):
     """
-    Pins the version a commit pin reads as, and that the lift moves it to
-    the commit the latest release's tag names, dated by that release.
+    Pins the version a commit pin reads as, the commit itself where no
+    comment follows it, and that the lift moves it to the commit and the
+    version `pinact` writes.
     """
-    tagged(
-        "".join(
-            f"{commit}\trefs/tags/{tag}\n"
-            for tag, commit in (tags | {"v5.0.0": TARGET}).items()
-        )
+    checkout(
+        {
+            ".github/workflows/ci.yml": dedent(
+                f"""\
+                name: CI
+                on: push
+                jobs:
+                  check:
+                    runs-on: ubuntu-latest
+                    steps:
+                      - uses: actions/checkout@{PINNED}{comment}
+                """
+            )
+        }
     )
 
-    lift = ActionLift.read(pinned=PINNED, repository="actions/checkout")
+    (lift,) = ActionLifts.read().lifts
 
     assert (lift.current, lift.newest, lift.target) == (current, "v5.0.0", TARGET)
-    assert lift.released == datetime(2026, 10, 1, tzinfo=UTC)
     assert lift.home == Path(".github")
 
 
@@ -1394,6 +1410,29 @@ def test_a_lift_flushes_what_it_prints_before_the_write_starts(
     assert last in reached[-1]
 
 
+def test_a_site_package_named_for_the_deployer_takes_the_manifests_route(
+    fp       : FakeProcess,
+    tmp_path : Path
+):
+    """
+    Pins that the home of a lift rather than its name decides its route, so
+    a `wrangler` in the site's manifest goes through `bun update` and reads
+    no deploy step, which `tmp_path` leaves absent.
+    """
+    fp.register(
+        [
+            "bun", "update", "--latest", "--exact",
+            "--lockfile-only", "--config=.mise/bunfig.toml", "wrangler"
+        ]
+    )
+
+    SiteLifts(
+        lifts = (lift_of("wrangler 4.151.3 4.200.0", home=Path("package.json")),)
+    ).write(Checkout(root=tmp_path))
+
+    assert fp.call_count(["bun", "update", fp.any()]) == 1
+
+
 def test_a_site_write_of_wrangler_alone_runs_no_bun_add(
     checkout : Callable[[Mapping[str, str]], None],
     fp       : FakeProcess,
@@ -1422,17 +1461,24 @@ def test_a_site_write_pins_each_package_and_the_deploy_step(
     tmp_path : Path
 ):
     """
-    Pins that the packages go through one `bun add` writing the manifest and
-    the lockfile, and that the Wrangler release lands in the deploy step.
+    Pins that each stable package goes through `bun update --latest` and
+    each prerelease through `bun add` to the release its tag follows, each
+    writing the manifest and the lockfile, and that the Wrangler release
+    lands in the deploy step.
     """
     path = Path(".github/workflows/pages.yml")
 
     checkout({str(path): WORKFLOW})
     fp.register(
         [
-            "bun", "add", "--dev",
-            "--exact", "--lockfile-only", "--config=.mise/bunfig.toml",
-            "oxlint@1.2.0", "vitepress@2.0.0-alpha.21"
+            "bun", "update", "--latest", "--exact",
+            "--lockfile-only", "--config=.mise/bunfig.toml", "oxlint"
+        ]
+    )
+    fp.register(
+        [
+            "bun", "add", "--dev", "--exact",
+            "--lockfile-only", "--config=.mise/bunfig.toml", "vitepress@2.0.0-alpha.21"
         ]
     )
 
@@ -1479,6 +1525,24 @@ def test_a_trial_flushes_each_sentence_before_the_next_attempt_starts(
     assert printed == [0, 1]
 
 
+@mark.parametrize(
+    ("versions", "highest"),
+    [
+        param("v1.2.3", "1.2.3", id="one-version"),
+        param("v2.14.1, v2.14.1+cpu", "2.14.1", id="a-local-build-across-platforms"),
+        param("v1.9.0, v1.10.0", "1.10.0", id="compared-as-versions-rather-than-text")
+    ]
+)
+def test_the_dry_run_reads_the_highest_public_version_it_lists(
+    highest  : str,
+    versions : str
+):
+    """
+    Pins how a package whose resolution forks across platforms reads.
+    """
+    assert PackageLifts.highest(versions) == highest
+
+
 def test_a_trial_holding_a_package_another_lift_moves_names_that_lift(
     capsys   : CaptureFixture[str],
     clone    : Path,
@@ -1496,8 +1560,6 @@ def test_a_trial_holding_a_package_another_lift_moves_names_that_lift(
     relocked(lock_of("a 1.0.0 b", "b 1.0.0"))
 
     for command in (
-        ["mise", "lock"],
-        ["mise", "install"],
         ["mise", "run", "lock:sync"],
         ["mise", "run", "--continue-on-error", "repo:ci"]
     ):
@@ -1522,24 +1584,6 @@ def test_a_trial_holding_a_package_another_lift_moves_names_that_lift(
     assert capsys.readouterr().out.splitlines() == [
         attempt.sentence for attempt in trial.attempts
     ]
-
-
-@mark.parametrize(
-    ("versions", "highest"),
-    [
-        param("v1.2.3", "1.2.3", id="one-version"),
-        param("v2.14.1, v2.14.1+cpu", "2.14.1", id="a-local-build-across-platforms"),
-        param("v1.9.0, v1.10.0", "1.10.0", id="compared-as-versions-rather-than-text")
-    ]
-)
-def test_the_dry_run_reads_the_highest_public_version_it_lists(
-    highest  : str,
-    versions : str
-):
-    """
-    Pins how a package whose resolution forks across platforms reads.
-    """
-    assert PackageLifts.highest(versions) == highest
 
 
 def test_a_write_moving_a_held_package_exits_1_with_every_file_as_it_stood(
@@ -1579,35 +1623,50 @@ def test_a_write_moving_a_held_package_exits_1_with_every_file_as_it_stood(
 
 def test_a_write_stops_at_the_first_command_failing(fp: FakeProcess, tmp_path: Path):
     """
-    Pins that a failing `mise lock` ends the write before any install.
+    Pins that a failing `lock:sync` ends the write.
     """
-    fp.register(["mise", "lock"], returncode=1)
+    fp.register(["mise", "run", "lock:sync"], returncode=1)
 
     with raises(CalledProcessError):
         lifts_of(lift_of("uv 0.12.13 0.13.0")).write(Checkout(root=tmp_path))
 
-    assert [list(call) for call in fp.calls] == [["mise", "lock"]]
+    assert [list(call) for call in fp.calls] == [["mise", "run", "lock:sync"]]
 
 
 def test_an_action_at_its_latest_release_reads_as_no_lift(
-    tagged: Callable[[str], None]
+    checkout : Callable[[Mapping[str, str]], None],
+    pinact   : None
 ):
     """
-    Pins that a pin on the commit the latest tag names is no lift, whichever
-    name the tag carries.
+    Pins that a pin `pinact` leaves on its commit is no lift.
     """
-    tagged(f"{PINNED}\trefs/tags/v5.0.0\n")
+    checkout(
+        {
+            ".github/workflows/ci.yml": dedent(
+                f"""\
+                name: CI
+                on: push
+                jobs:
+                  check:
+                    runs-on: ubuntu-latest
+                    steps:
+                      - uses: actions/checkout@{TARGET} # v5.0.0
+                """
+            )
+        }
+    )
 
-    assert ActionLift.read(pinned=PINNED, repository="actions/checkout") is None
+    assert ActionLifts.read().lifts == ()
 
 
 def test_an_action_write_moves_the_commit_in_every_file_naming_it(
     checkout : Callable[[Mapping[str, str]], None],
+    pinact   : None,
     tmp_path : Path
 ):
     """
     Pins that the write reaches each workflow and the composite action, and
-    leaves a commit it does not name as it stands.
+    leaves a repository it does not name as it stands.
     """
     other    = "c" * 40
     action   = Path(".github/actions/provision/action.yml")
@@ -1656,10 +1715,10 @@ def test_an_action_write_moves_the_commit_in_every_file_naming_it(
 
     written = (tmp_path / workflow).read_text(encoding="utf-8")
 
-    assert f"actions/checkout@{TARGET}" in (tmp_path / action).read_text(
+    assert f"actions/checkout@{TARGET} # v5.0.0" in (tmp_path / action).read_text(
         encoding = "utf-8"
     )
-    assert f"actions/checkout@{TARGET}" in written
+    assert f"actions/checkout@{TARGET} # v5.0.0" in written
     assert f"other/action@{other}" in written
 
 
@@ -1679,19 +1738,77 @@ def test_an_alert_list_reads_every_page_of_open_alerts(fp: FakeProcess):
     assert second.patched is None
 
 
-def test_an_annotated_tag_names_the_commit_it_peels_to(tagged: Callable[[str], None]):
+@mark.parametrize(
+    ("lift", "lines"),
+    [
+        param(
+            lift_of("mise 2026.9.18 2026.10.25"),
+            [(".mise/config.toml", 'min_version = "2026.10.25"')],
+            id = "mise-as-the-floor"
+        ),
+        param(
+            lift_of("uv 0.12.13 0.13.0"),
+            [("pyproject.toml", 'required-version              = "==0.13.0"')],
+            id = "uv-beside-its-required-version"
+        ),
+        param(
+            lift_of("node 26.12.1 26.13.0"),
+            [(".mise/config.toml", 'node   = "26.12.1"')],
+            id = "a-tool-with-no-home-but-the-config"
+        ),
+        param(
+            lift_of("python 3.14.6 3.14.10"),
+            [
+                (".mise/tasks/repo/tool.py", '# requires-python = ">=3.14"'),
+                ("pyproject.toml", 'requires-python = ">=3.14"')
+            ],
+            id = "python-within-its-minor"
+        ),
+        param(
+            lift_of("python 3.14.6 3.15.1"),
+            [
+                (".mise/tasks/repo/tool.py", '# requires-python = ">=3.15"'),
+                ("pyproject.toml", 'requires-python = ">=3.15"'),
+                ("pyproject.toml", 'target-version = "3.15"')
+            ],
+            id = "python-to-another-minor"
+        )
+    ]
+)
+def test_a_tool_write_reaches_every_home_audit_holds_the_pin_to(
+    checkout    : Callable[[Mapping[str, str]], None],
+    fp          : FakeProcess,
+    lift        : Lift,
+    lines       : list[tuple[str, str]],
+    manifest    : str,
+    mise_config : str,
+    tmp_path    : Path
+):
     """
-    Pins that the `^{}` line `git ls-remote` prints for an annotated tag,
-    which follows the line naming the tag's own object, decides its commit.
+    Pins each line a lifted tool leaves in each file repeating it, a script
+    declaring no `requires-python` staying as it stands, and that `mise
+    upgrade --bump` alone writes the pin in `.mise/config.toml`, which the
+    stand-in for it leaves as it stands.
     """
-    tagged(
-        f"{'c' * 40}\trefs/tags/v4.2.2\n{PINNED}\trefs/tags/v4.2.2^{{}}\n"
-        f"{'d' * 40}\trefs/tags/v5.0.0\n{TARGET}\trefs/tags/v5.0.0^{{}}\n"
+    scripts = QUIET | {".mise/tasks/repo/tool.py": SCRIPT}
+
+    if not lift.floor:
+        fp.register(["mise", "upgrade", "--bump", lift.name])
+
+    checkout(
+        scripts | {".mise/config.toml": mise_config, "pyproject.toml": manifest}
     )
 
-    lift = ActionLift.read(pinned=PINNED, repository="actions/checkout")
+    for script in scripts:
+        (tmp_path / script).chmod(0o755)
 
-    assert (lift.current, lift.target) == ("v4.2.2", TARGET)
+    ToolLifts(lifts=(lift,)).write(Checkout(root=tmp_path))
+
+    for path, line in lines:
+        assert line in (tmp_path / path).read_text(encoding="utf-8")
+
+    for script, written in QUIET.items():
+        assert (tmp_path / script).read_text(encoding="utf-8") == written
 
 
 def test_an_empty_holds_table_reads_as_no_hold_and_leaves_every_lift_to_run(
@@ -1717,97 +1834,6 @@ def test_an_empty_holds_table_reads_as_no_hold_and_leaves_every_lift_to_run(
     printed = capsys.readouterr().out
 
     assert "setuptools" in printed and "Leaving" not in printed
-
-
-@mark.parametrize(
-    ("lift", "lines"),
-    [
-        param(
-            lift_of("mise 2026.9.18 2026.10.25"),
-            [(".mise/config.toml", 'min_version = "2026.10.25"')],
-            id = "mise-as-the-floor"
-        ),
-        param(
-            lift_of("uv 0.12.13 0.13.0"),
-            [
-                (".mise/config.toml", 'uv     = "0.13.0"'),
-                ("pyproject.toml", 'required-version              = "==0.13.0"')
-            ],
-            id = "uv-beside-its-required-version"
-        ),
-        param(
-            lift_of("node 26.12.1 26.13.0"),
-            [(".mise/config.toml", 'node   = "26.13.0"')],
-            id = "a-tool-with-one-home"
-        ),
-        param(
-            lift_of("python 3.14.6 3.14.10"),
-            [
-                (".mise/config.toml", 'python = "3.14.10"'),
-                (".mise/tasks/repo/tool.py", '# requires-python = ">=3.14"'),
-                ("pyproject.toml", 'requires-python = ">=3.14"')
-            ],
-            id = "python-within-its-minor"
-        ),
-        param(
-            lift_of("python 3.14.6 3.15.1"),
-            [
-                (".mise/config.toml", 'python = "3.15.1"'),
-                (".mise/tasks/repo/tool.py", '# requires-python = ">=3.15"'),
-                ("pyproject.toml", 'requires-python = ">=3.15"'),
-                ("pyproject.toml", 'target-version = "3.15"')
-            ],
-            id = "python-to-another-minor"
-        )
-    ]
-)
-def test_a_tool_write_reaches_every_home_audit_holds_the_pin_to(
-    checkout    : Callable[[Mapping[str, str]], None],
-    lift        : Lift,
-    lines       : list[tuple[str, str]],
-    manifest    : str,
-    mise_config : str,
-    tmp_path    : Path
-):
-    """
-    Pins each line a lifted tool leaves in each file repeating it, a script
-    declaring no `requires-python` staying as it stands.
-    """
-    scripts = QUIET | {".mise/tasks/repo/tool.py": SCRIPT}
-
-    checkout(
-        scripts | {".mise/config.toml": mise_config, "pyproject.toml": manifest}
-    )
-
-    for script in scripts:
-        (tmp_path / script).chmod(0o755)
-
-    ToolLifts(lifts=(lift,)).write(Checkout(root=tmp_path))
-
-    for path, line in lines:
-        assert line in (tmp_path / path).read_text(encoding="utf-8")
-
-    for script, written in QUIET.items():
-        assert (tmp_path / script).read_text(encoding="utf-8") == written
-
-
-def test_an_exact_pin_lift_writes_only_the_pin_it_names(
-    checkout : Callable[[Mapping[str, str]], None],
-    tmp_path : Path
-):
-    """
-    Pins that a lift writes over the exact pin in the file declaring it,
-    leaving a pin of another package with the same version as it stands.
-    """
-    checkout({"file": '["a==1.0.0", "b==1.0.0"]\n'})
-
-    RequirementLifts(
-        lifts = (lift_of("a 1.0.0 2.0.0", home=Path("file")),)
-    ).write(Checkout(root=tmp_path))
-
-    assert (tmp_path / "file").read_text(
-        encoding = "utf-8"
-    ) == '["a==2.0.0", "b==1.0.0"]\n'
 
 
 @mark.parametrize(
@@ -1918,7 +1944,7 @@ def test_a_trial_names_the_lift_breaking_the_tree(
         )
     ]
 )
-def test_a_write_locks_installs_and_syncs_after_every_manager_writes(
+def test_a_write_syncs_the_lockfiles_after_every_manager_writes(
     fp       : FakeProcess,
     lift     : Lift,
     rebuilt  : list[list[str]],
@@ -1928,7 +1954,7 @@ def test_a_write_locks_installs_and_syncs_after_every_manager_writes(
     Pins the order of the commands once the managers write, and the two that
     build `.venv` again where `python` moves.
     """
-    commands = [["mise", "lock"], ["mise", "install"], ["mise", "run", "lock:sync"]]
+    commands = [["mise", "run", "lock:sync"]]
 
     for command in [*commands, *rebuilt]:
         fp.register(command)
@@ -1939,12 +1965,23 @@ def test_a_write_locks_installs_and_syncs_after_every_manager_writes(
     assert [list(call) for call in fp.calls] == [*commands, *rebuilt]
 
 
-def test_concurrently_returns_each_result_in_the_order_of_its_items():
+def test_an_exact_pin_lift_writes_only_the_pin_it_names(
+    checkout : Callable[[Mapping[str, str]], None],
+    tmp_path : Path
+):
     """
-    Pins that the pool's results follow the items rather than the order the
-    threads finish in.
+    Pins that a lift writes over the exact pin in the file declaring it,
+    leaving a pin of another package with the same version as it stands.
     """
-    assert concurrently([3, 1, 2], str) == ["3", "1", "2"]
+    checkout({"file": '["a==1.0.0", "b==1.0.0"]\n'})
+
+    RequirementLifts(
+        lifts = (lift_of("a 1.0.0 2.0.0", home=Path("file")),)
+    ).write(Checkout(root=tmp_path))
+
+    assert (tmp_path / "file").read_text(
+        encoding = "utf-8"
+    ) == '["a==2.0.0", "b==1.0.0"]\n'
 
 
 @mark.parametrize(
@@ -1987,13 +2024,7 @@ def test_an_attempt_runs_ci_in_a_clone_it_removes_and_keeps_its_log(
     monkeypatch.setattr("tempfile.tempdir", str(scratch))
     fp.pass_command(["git", fp.any()], occurrences=4)
 
-    for command in (
-        ["mise", "lock"],
-        ["mise", "install"],
-        ["mise", "run", "lock:sync"]
-    ):
-        fp.register(command)
-
+    fp.register(["mise", "run", "lock:sync"])
     fp.register(
         ["mise", "run", "--continue-on-error", "repo:ci"],
         returncode = returncode,
@@ -2062,7 +2093,7 @@ def test_an_attempt_holding_a_lift_back_writes_every_other_lift(
         param(
             lift_of("uv 0.12.13 0.13.0"),
             1,
-            str(CalledProcessError(1, ("mise", "lock"))),
+            str(CalledProcessError(1, ("mise", "run", "lock:sync"))),
             id = "a-command-failing"
         ),
         param(
@@ -2085,7 +2116,7 @@ def test_an_attempt_whose_write_fails_records_the_error_as_failing(
     the error in its log rather than ending the task.
     """
     fp.pass_command(["git", fp.any()], occurrences=4)
-    fp.register(["mise", "lock"], returncode=mise_lock)
+    fp.register(["mise", "run", "lock:sync"], returncode=mise_lock)
 
     attempt = lifts_of(lift).attempt((), clone / "data/lift")
 
@@ -2368,9 +2399,17 @@ def test_a_lock_write_keeps_the_new_lock_where_every_held_package_stays(
     assert file.read_text(encoding="utf-8") == locked
 
 
+def test_concurrently_returns_each_result_in_the_order_of_its_items():
+    """
+    Pins that the pool's results follow the items rather than the order the
+    threads finish in.
+    """
+    assert concurrently([3, 1, 2], str) == ["3", "1", "2"]
+
+
 def test_each_action_repository_reads_once_across_every_workflow_and_manifest(
     checkout : Callable[[Mapping[str, str]], None],
-    tagged   : Callable[[str, str], None]
+    pinact   : None
 ):
     """
     Pins that a step in a workflow, a step in the composite action, and a
@@ -2405,9 +2444,6 @@ def test_each_action_repository_reads_once_across_every_workflow_and_manifest(
             )
         }
     )
-
-    for repository in ("actions/checkout", "github/codeql-action"):
-        tagged(f"{TARGET}\trefs/tags/v5.0.0\n", repository)
 
     assert [lift.name for lift in ActionLifts.read().lifts] == [
         "actions/checkout", "github/codeql-action"
@@ -2498,6 +2534,27 @@ def test_the_holds_read_each_pin_beside_its_reason(
     assert Holds.read().reasons == {"uv": "the reason"}
 
 
+@mark.parametrize(
+    ("lockfile", "options"),
+    [
+        param(Path("uv.lock"), (), id="the-project"),
+        param(
+            Path(".mise/tasks/gha/brief.py.lock"),
+            ("--script", ".mise/tasks/gha/brief.py"),
+            id = "a-script"
+        )
+    ]
+)
+def test_a_lock_names_the_script_beside_a_script_lockfile(
+    lockfile : Path,
+    options  : tuple[str, ...]
+):
+    """
+    Pins the options pointing `uv lock` at each kind of lockfile.
+    """
+    assert PackageLifts.locking(lockfile) == options
+
+
 def test_the_locked_packages_read_each_update_the_dry_run_names(
     checkout : Callable[[Mapping[str, str]], None],
     fp       : FakeProcess
@@ -2532,58 +2589,6 @@ def test_the_locked_packages_read_each_update_the_dry_run_names(
         ("torch", "2.14.1", "2.15.0")
     ]
     assert lifts[0].released == datetime(2026, 10, 1, tzinfo=UTC)
-
-
-@mark.parametrize(
-    ("lockfile", "options"),
-    [
-        param(Path("uv.lock"), (), id="the-project"),
-        param(
-            Path(".mise/tasks/gha/brief.py.lock"),
-            ("--script", ".mise/tasks/gha/brief.py"),
-            id = "a-script"
-        )
-    ]
-)
-def test_a_lock_names_the_script_beside_a_script_lockfile(
-    lockfile : Path,
-    options  : tuple[str, ...]
-):
-    """
-    Pins the options pointing `uv lock` at each kind of lockfile.
-    """
-    assert PackageLifts.locking(lockfile) == options
-
-
-def test_the_locked_packages_read_the_lockfile_beside_each_script_keeping_one(
-    checkout : Callable[[Mapping[str, str]], None],
-    fp       : FakeProcess,
-    tmp_path : Path
-):
-    """
-    Pins that the dry run reaches each script keeping a lockfile through
-    `--script`, each `Update` line reading as a lift homed in that lockfile,
-    whereas a script keeping none starts no dry run, which `fp` refuses.
-    """
-    scripts = QUIET | {".mise/tasks/repo/tool.py": SCRIPT}
-
-    checkout(scripts | {".mise/tasks/repo/tool.py.lock": lock_of("pyyaml 6.0.2")})
-
-    for script in scripts:
-        (tmp_path / script).chmod(0o755)
-
-    fp.register(DRY_RUN, stderr="Resolved 143 packages in 12ms\n")
-    fp.register(
-        [*DRY_RUN, "--script", ".mise/tasks/repo/tool.py"],
-        stderr = "Resolved 1 package in 3ms\nUpdate pyyaml v6.0.2 -> v6.0.3\n"
-    )
-    fp.register([*COMPILE, "--no-deps", "-"], stdout=pylock_of(("pyyaml", "6.0.3")))
-
-    lifts = PackageLifts.read().lifts
-
-    assert [(lift.home, lift.name, lift.current, lift.newest) for lift in lifts] == [
-        (Path(".mise/tasks/repo/tool.py.lock"), "pyyaml", "6.0.2", "6.0.3")
-    ]
 
 
 @mark.parametrize(
@@ -2681,69 +2686,35 @@ def test_a_lift_with_only_a_floor_past_the_running_mise_neither_tries_nor_writes
     assert "`mise self-update`" in capsys.readouterr().out
 
 
-def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
+def test_the_locked_packages_read_the_lockfile_beside_each_script_keeping_one(
     checkout : Callable[[Mapping[str, str]], None],
-    fp       : FakeProcess
+    fp       : FakeProcess,
+    tmp_path : Path
 ):
     """
-    Pins that a pin reads the `Latest` cell of its row, a prerelease pin the
-    dist-tag it follows, and the Wrangler pin its `latest` dist-tag, whereas
-    a pin in no row or at its newest release names no lift, and that the
-    report dates each lift.
+    Pins that the dry run reaches each script keeping a lockfile through
+    `--script`, each `Update` line reading as a lift homed in that lockfile,
+    whereas a script keeping none starts no dry run, which `fp` refuses.
     """
-    checkout(
-        {
-            ".github/workflows/pages.yml" : WORKFLOW,
-            "package.json"                : SITE
-        }
-    )
-    fp.register(
-        ["bun", "outdated", "--config=.mise/bunfig.toml"],
-        stdout = dedent(
-            """\
-            |--------------------------------------------------------|
-            | Package                    | Current | Update | Latest |
-            |----------------------------|---------|--------|--------|
-            | @types/node (dev)          | 26.6.5  | 26.6.5 | 26.7.0 |
-            |----------------------------|---------|--------|--------|
-            | oxlint (dev)               | 1.0.0   | 1.0.0  | 1.2.0 * |
-            |----------------------------|---------|--------|--------|
-            | vitepress (dev)            | 2.0.0-alpha.20 | 2.0.0-alpha.20 | 1.6.4 |
-            |----------------------------|---------|--------|--------|
-            """
-        )
-    )
-    fp.register(
-        ["bun", "info", "vitepress", "dist-tags", "--json"],
-        stdout = dumps({"latest": "1.6.4", "next": "2.0.0-alpha.21"})
-    )
-    fp.register(
-        ["bun", "info", "wrangler", "dist-tags", "--json"],
-        stdout = dumps({"latest": "4.200.0"})
-    )
+    scripts = QUIET | {".mise/tasks/repo/tool.py": SCRIPT}
 
-    for name, newest in (
-        ("@types/node", "26.7.0"),
-        ("oxlint", "1.2.0"),
-        ("vitepress", "2.0.0-alpha.21"),
-        ("wrangler", "4.200.0")
-    ):
-        fp.register(
-            ["bun", "info", name, "time", "--json"],
-            stdout = dumps(
-                {"created": "2020-01-01T00:00:00Z", newest: "2026-10-01T00:00:00Z"}
-            )
-        )
+    checkout(scripts | {".mise/tasks/repo/tool.py.lock": lock_of("pyyaml 6.0.2")})
 
-    lifts = SiteLifts.read().lifts
+    for script in scripts:
+        (tmp_path / script).chmod(0o755)
+
+    fp.register(DRY_RUN, stderr="Resolved 143 packages in 12ms\n")
+    fp.register(
+        [*DRY_RUN, "--script", ".mise/tasks/repo/tool.py"],
+        stderr = "Resolved 1 package in 3ms\nUpdate pyyaml v6.0.2 -> v6.0.3\n"
+    )
+    fp.register([*COMPILE, "--no-deps", "-"], stdout=pylock_of(("pyyaml", "6.0.3")))
+
+    lifts = PackageLifts.read().lifts
 
     assert [(lift.home, lift.name, lift.current, lift.newest) for lift in lifts] == [
-        (Path("package.json"), "@types/node", "26.6.5", "26.7.0"),
-        (Path("package.json"), "oxlint", "1.0.0", "1.2.0"),
-        (Path("package.json"), "vitepress", "2.0.0-alpha.20", "2.0.0-alpha.21"),
-        (Path(".github/workflows/pages.yml"), "wrangler", "4.151.3", "4.200.0")
+        (Path(".mise/tasks/repo/tool.py.lock"), "pyyaml", "6.0.2", "6.0.3")
     ]
-    assert {lift.released for lift in lifts} == {datetime(2026, 10, 1, tzinfo=UTC)}
 
 
 @mark.parametrize(
@@ -2796,34 +2767,85 @@ def test_a_lift_tries_and_writes_as_its_flags_ask(
     ]
 
 
-def test_the_table_prints_one_markdown_row_per_lift(snapshot: SnapshotAssertion):
+def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
+    checkout : Callable[[Mapping[str, str]], None],
+    fp       : FakeProcess
+):
     """
-    Pins the columns a row gives, an empty cell for a release no manager
-    dates, and the shape that pastes into a pull request as it prints.
+    Pins that a pin reads the `Latest` cell of its row, a prerelease pin the
+    dist-tag it follows, and the Wrangler pin its `latest` dist-tag, whereas
+    a pin in no row or at its newest release names no lift, and that the
+    report dates each lift.
     """
-    checked = datetime(2026, 10, 4, tzinfo=UTC)
-
-    table = lifts_of(
-        lift_of(
-            checked  = checked,
-            clears   = ("GHSA-xmj3-9gf7-h52w", "GHSA-other"),
-            pin      = "setuptools 84.0.0 84.2.1",
-            released = checked - timedelta(days=12, hours=1)
-        ),
-        lift_of(
-            checked = checked,
-            pin     = "python 3.14.6 3.15.1",
-            home    = Path(".mise/config.toml")
-        ),
-        lift_of(
-            checked  = checked,
-            pin      = f"actions/checkout {PINNED} v5.0.0",
-            home     = Path(".github"),
-            released = checked - timedelta(hours=1)
+    checkout(
+        {
+            ".github/workflows/pages.yml" : WORKFLOW,
+            "package.json"                : SITE
+        }
+    )
+    fp.register(
+        ["bun", "outdated", "--config=.mise/bunfig.toml"],
+        stdout = dedent(
+            """\
+            |--------------------------------------------------------|
+            | Package                    | Current | Update | Latest |
+            |----------------------------|---------|--------|--------|
+            | @types/node (dev)          | 26.6.5  | 26.6.5 | 26.7.0 |
+            |----------------------------|---------|--------|--------|
+            | oxlint (dev)               | 1.0.0   | 1.0.0  | 1.2.0 * |
+            |----------------------------|---------|--------|--------|
+            | vitepress (dev)            | 2.0.0-alpha.20 | 2.0.0-alpha.20 | 1.6.4 |
+            |----------------------------|---------|--------|--------|
+            """
         )
-    ).table
+    )
+    fp.register(
+        ["bun", "info", "vitepress", "dist-tags", "--json"],
+        stdout = dumps({"latest": "1.6.4", "next": "2.0.0-alpha.21"})
+    )
+    fp.register(
+        ["bun", "info", "wrangler", "dist-tags", "--json"],
+        stdout = dumps({"latest": "4.200.0"})
+    )
 
-    assert table_text(table) == snapshot
+    fresh = datetime.now(UTC) - timedelta(hours=2)
+
+    fp.register(
+        ["bun", "info", "oxlint", "time", "--json"],
+        stdout = dumps(
+            {
+                "1.2.0"      : "2026-10-01T00:00:00Z",
+                "created"    : "2020-01-01T00:00:00Z",
+                "1.3.0"      : fresh.isoformat(),
+                "1.4.0-rc.1" : fresh.isoformat()
+            }
+        ),
+        occurrences = 2
+    )
+
+    for name, newest in (
+        ("@types/node", "26.7.0"),
+        ("vitepress", "2.0.0-alpha.21"),
+        ("wrangler", "4.200.0")
+    ):
+        fp.register(
+            ["bun", "info", name, "time", "--json"],
+            stdout = dumps(
+                {"created": "2020-01-01T00:00:00Z", newest: "2026-10-01T00:00:00Z"}
+            )
+        )
+
+    site  = SiteLifts.read()
+    lifts = site.lifts
+
+    assert [(wait.name, wait.version) for wait in site.waiting] == [("oxlint", "1.3.0")]
+    assert [(lift.home, lift.name, lift.current, lift.newest) for lift in lifts] == [
+        (Path("package.json"), "@types/node", "26.6.5", "26.7.0"),
+        (Path("package.json"), "oxlint", "1.0.0", "1.2.0"),
+        (Path("package.json"), "vitepress", "2.0.0-alpha.20", "2.0.0-alpha.21"),
+        (Path(".github/workflows/pages.yml"), "wrangler", "4.151.3", "4.200.0")
+    ]
+    assert {lift.released for lift in lifts} == {datetime(2026, 10, 1, tzinfo=UTC)}
 
 
 @mark.parametrize(
@@ -2890,6 +2912,36 @@ def test_a_lift_with_nothing_left_to_lift_neither_tries_nor_writes(
     assert capsys.readouterr().out.endswith(printed)
 
 
+def test_the_table_prints_one_markdown_row_per_lift(snapshot: SnapshotAssertion):
+    """
+    Pins the columns a row gives, an empty cell for a release no manager
+    dates, and the shape that pastes into a pull request as it prints.
+    """
+    checked = datetime(2026, 10, 4, tzinfo=UTC)
+
+    table = lifts_of(
+        lift_of(
+            checked  = checked,
+            clears   = ("GHSA-xmj3-9gf7-h52w", "GHSA-other"),
+            pin      = "setuptools 84.0.0 84.2.1",
+            released = checked - timedelta(days=12, hours=1)
+        ),
+        lift_of(
+            checked = checked,
+            pin     = "python 3.14.6 3.15.1",
+            home    = Path(".mise/config.toml")
+        ),
+        lift_of(
+            checked  = checked,
+            pin      = f"actions/checkout {PINNED} v5.0.0",
+            home     = Path(".github"),
+            released = checked - timedelta(hours=1)
+        )
+    ).table
+
+    assert table_text(table) == snapshot
+
+
 def test_the_tools_read_each_entry_naming_a_newer_release_beside_the_floor(
     checkout    : Callable[[Mapping[str, str]], None],
     fp          : FakeProcess,
@@ -2918,6 +2970,31 @@ def test_the_tools_read_each_entry_naming_a_newer_release_beside_the_floor(
         )
     )
     fp.register(
+        ["mise", "ls", "--local", "--json"],
+        stdout = dumps(
+            {
+                "node" : [{"requested_version": "26.12.1"}],
+                "uv"   : [{"requested_version": "0.12.13"}]
+            }
+        )
+    )
+    fresh = datetime.now(UTC) - timedelta(hours=1)
+
+    fp.register(
+        ["mise", "ls-remote", "--json", "node"],
+        stdout = dumps([{"created_at": "2026-01-01T00:00:00Z", "version": "26.12.1"}])
+    )
+    fp.register(
+        ["mise", "ls-remote", "--json", "uv"],
+        stdout = dumps(
+            [
+                {"created_at": "2026-10-01T00:00:00Z", "version": "0.13.0"},
+                {"created_at": fresh.isoformat(), "version": "0.13.1"},
+                {"created_at": fresh.isoformat(), "version": "0.14.0-rc.1"}
+            ]
+        )
+    )
+    fp.register(
         ["mise", "ls-remote", "--json", "aqua:jdx/mise", "2026.10.25"],
         stdout = dumps([{"version": "2026.10.25"}])
     )
@@ -2931,7 +3008,11 @@ def test_the_tools_read_each_entry_naming_a_newer_release_beside_the_floor(
         )
     )
 
-    floor, uv = ToolLifts.read().lifts
+    tools     = ToolLifts.read()
+    floor, uv = tools.lifts
+
+    assert [(wait.name, wait.version) for wait in tools.waiting] == [("uv", "0.13.1")]
+    assert tools.waiting[0].cells[2] == f"{fresh + timedelta(days=3):%Y-%m-%d %H:%M} UTC"
 
     assert (floor.name, floor.current, floor.newest, floor.released) == (
         "mise", "2026.9.18", "2026.10.25", None
@@ -2941,6 +3022,26 @@ def test_the_tools_read_each_entry_naming_a_newer_release_beside_the_floor(
         datetime(2026, 10, 1, tzinfo=UTC)
     )
     assert uv.home == Path(".mise/config.toml")
+
+
+def test_the_tools_upgrade_through_one_mise_command(
+    fp       : FakeProcess,
+    tmp_path : Path
+):
+    """
+    Pins that every lifted tool but the floor goes through one `mise upgrade
+    --bump`, which writes each pin and its lock entry.
+    """
+    fp.register(["mise", "upgrade", "--bump", "node", "zizmor"])
+
+    ToolLifts(
+        lifts = (
+            lift_of("node 26.12.1 26.13.0"),
+            lift_of("zizmor 1.31.0 1.32.0")
+        )
+    ).write(Checkout(root=tmp_path))
+
+    assert fp.call_count(["mise", "upgrade", fp.any()]) == 1
 
 
 def test_the_tools_write_after_every_manager_that_runs_uv():
