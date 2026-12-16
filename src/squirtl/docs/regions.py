@@ -1,12 +1,13 @@
 """
 Defines `Region`, a page under `docs/pages/` carrying a table written from
-a declaration in the package, which `squirtl write docs` writes between a
-pair of HTML comments named for the table: the settings one subject of a run
-reads, from the help `squirtl train` prints for each, a part of the site's
-identity `Identity` declares, the addresses `Symbol` declares, or the flags
-`Event` declares. `Page` holds the page of one command, whose markers hold
-the parts `Command` writes from its help, and `Summary` the README, whose
-markers hold its sentence on the results.
+a declaration in the package, which `squirtl write docs` writes between
+a pair of HTML comments named for the table: the settings one subject of
+a run reads, from the help `squirtl train` prints for each, a part of the
+site's identity `Identity` declares, the addresses `Symbol` declares, the
+flags `Event` declares, or the states the committed runs' truncated episodes
+end in. `Page` holds the page of one command, whose markers hold the parts
+`Command` writes from its help, and `Summary` the README, whose markers hold
+its sentence on the results.
 """
 
 from collections.abc    import Iterable, Iterator
@@ -17,7 +18,7 @@ from re                 import Match, Pattern, compile
 from typing             import ClassVar, Self
 
 from squirtl.docs.commands    import Command
-from squirtl.docs.results     import Results, addresses
+from squirtl.docs.results     import Results, Trained, addresses
 from squirtl.emulator.schemas import Record, Symbol
 from squirtl.identity.schemas import Color, Identity
 from squirtl.markdown.tables  import tabulate
@@ -29,11 +30,11 @@ class Region(Record):
     A page under `docs/pages/` holding one or more pairs of comments, each
     `<!-- <name> -->` opening the table `table` lays out for its name and
     `<!-- /<name> -->` closing it, where the name is `settings:<subject>`,
-    `identity:<field>`, `symbols`, or `events`.
+    `identity:<field>`, `symbols`, `events`, or `endings`.
     """
 
     marker: ClassVar[Pattern[str]] = compile(
-        r"<!-- (/?)((?:identity|settings):[a-z]+|symbols|events) -->"
+        r"<!-- (/?)((?:identity|settings):[a-z]+|symbols|events|endings) -->"
     )
 
     path: Path
@@ -229,6 +230,30 @@ def contrast(color: Color, ground: Color) -> str:
     return f"{color.contrast(ground):.2f}:1"
 
 
+def ending_rows(runs: Iterable[Trained]) -> Iterator[tuple[str, ...]]:
+    """
+    Words each state the truncated episodes of each of `runs` ended in as
+    the cells of a row, a map and a scene as hexadecimal bytes, and each
+    cell `Stop` leaves `None` as `none` or, where the outcomes recorded no
+    ending, `not recorded`.
+    """
+    for run in runs:
+        for stop in run.stops:
+            recorded = stop.map is not None
+
+            yield (
+                f"`{run.name}`",
+                f"{run.agent.name}, {'curriculum' if run.curriculum else 'bedroom'}, "
+                f"seed {run.seed}",
+                f"`{stop.flag.name}`" if stop.flag is not None else "none",
+                f"`0x{stop.map:02X}`" if recorded else "not recorded",
+                f"`0x{stop.scene:02X}`" if stop.scene is not None else
+                    "none" if recorded else "not recorded",
+                str(stop.count),
+                str(stop.ignoring) if recorded else "not recorded"
+            )
+
+
 def identity_table(field: str, identity: Identity) -> str:
     """
     Lays out the Markdown table of the part of `identity` that
@@ -411,6 +436,8 @@ def table(name: str, train: Command) -> str:
       the order of the address
     - For `events`, each flag `Event` declares beside its index, in the
       order the opening sets them
+    - For `endings`, each state the truncated episodes of a committed run's
+      last evaluation ended in, `Results.read` counting them
     """
     match name.split(":"):
         case ["settings", subject] : return train.table(f"--{subject}.")
@@ -421,6 +448,14 @@ def table(name: str, train: Command) -> str:
                 rows = ((f"`0x{symbol:04X}`", f"`{symbol.label}`") for symbol in sorted(
                     Symbol
                 ))
+            )
+        case ["endings"]:
+            return tabulate(
+                header = (
+                    "Run", "Agent", "Last flag", "Map",
+                    "Scene", "Episodes", "Ignoring the joypad"
+                ),
+                rows = ending_rows(Results.read().runs)
             )
         case _:
             return tabulate(

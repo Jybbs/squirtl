@@ -44,6 +44,7 @@ dev = [
     "pytest-socket",
     "pytest-split",
     "pytest-subprocess",
+    "pytest-testmon",
     "pytest-xdist",
     "syrupy"
 ]
@@ -126,9 +127,10 @@ build-constraint-dependencies = [
     "trove-classifiers==2026.9.21.13",
     "wheel==0.48.0"
 ]
+exclude-newer                 = "3 days"
 python-downloads              = "never"
 python-preference             = "only-system"
-required-version              = "==0.13.8"
+required-version              = "==0.13.14"
 
 [[tool.uv.index]]
 explicit = true

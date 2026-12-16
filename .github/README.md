@@ -71,14 +71,14 @@ Each step of the development loop runs as a mise task, which `mise tasks` lists 
 | **Command** | **What It Does** |
 |---|---|
 | `mise test` | *Runs the test suite across every core, one worker each* |
-| `mise affected` | *Runs the tests the files changed since the merge base with `main` reach through imports and fixture requests, uncommitted and untracked files among them* |
+| `mise affected` | *Runs the tests the files changed since the merge base with `main` reach, selecting by the lines each test ran in a `pytest-testmon` database recorded at that merge base, uncommitted and untracked files among them* |
 | `mise coverage` | *Runs the suite under coverage, fails when the total falls below **95%**, and writes the HTML report under `.cache/coverage/html/` beside the JSON report the site serves the figure from* |
 | `mise lint` | *Reports every rewrite the formatter would make and every lint finding* |
 | `mise format` | *Rewrites the Python source to the house style* |
 | `mise serve` | *Serves the docs site under `docs/` and reloads a page as it is edited* |
 | `mise write` | *Writes each file the package declares into `docs/`, the identity's JSON and the theme's sheet among them, and each cited source's footnote definition from `src/squirtl/docs/references.bib` into every Markdown file git tracks, all of which `mise vet` holds to what it writes* |
 | `mise draw` | *Redraws the logo, the favicon, the navigation bar's mark, and the README's cards from the drawings that set them in the identity, then the README's preview of the front page's walks* |
-| `mise lockfile` | *Verifies `uv.lock`, each task script's lockfile, `.mise/mise.lock`, and `bun.lock` against their manifests, that every pinned tool installs from `.mise/mise.lock`, and that no advisory names a pinned tool beyond one `AUDIT_IGNORE` lists while `mise audit` names no fix for it and still finds it in the newest release of the pin's line* |
+| `mise lockfile` | *Verifies that every manifest holds resolution to releases at least 3 days old, that `uv.lock`, each task script's lockfile, `.mise/mise.lock`, and `bun.lock` match their manifests, that every pinned tool installs from `.mise/mise.lock`, that no advisory names a pinned tool beyond one `AUDIT_IGNORE` lists while `mise audit` names no fix for it and still finds it in the newest release of the pin's line, and that `mise audit` lists no pinned tool as unchecked* |
 | `mise relock` | *Re-resolves every lockfile after a change to `pyproject.toml`, `.mise/config.toml`, `package.json`, or a task script's inline metadata* |
 | `mise run gha:lint` | *Audits the workflows and the composite action under `.github/` through zizmor* |
 | `mise vet` | *Fails on each pin, label, workflow, heading of the pull request template, and layout rule a file departs from, printing each finding as an annotation on the file and line it concerns* |

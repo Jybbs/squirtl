@@ -20,6 +20,7 @@ export default defineConfig({
     dir                 : path.join(repoRoot(import.meta.url), 'tests', 'site'),
     expect              : { requireAssertions: true },
     include             : ['**/*.test.ts'],
+    isolate             : false,
     pool                : 'threads',
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,
@@ -49,7 +50,8 @@ export default defineConfig({
              : ['default'],
 
     setupFiles: [
-      '../tests/site/common/browser.ts', '../tests/site/common/clock.ts', '../tests/site/common/matchers.ts'
+      '../tests/site/common/browser.ts', '../tests/site/common/clock.ts', '../tests/site/common/matchers.ts',
+      '../tests/site/common/leftovers.ts'
     ]
   }
 })

@@ -864,13 +864,17 @@ class SiteLifts(Manager):
         deploy step pins against the `latest` dist-tag, then dates each pin
         lagging its newest release.
         """
-        # Matches a row from the package and its `(dev)` mark to the `Latest` cell.
+        # Matches a row from the package and its `(dev)` mark to the `Latest` cell,
+        # past the `*` Bun prints where the release-age window holds back a newer one.
         latest = {
             row["name"]: row["latest"]
             for row in finditer(
                 r"(?m)^\| (?P<name>[@\w]\S*)(?: \(\w+\))? +\| \S+ +\| \S+ +\| "
-                r"(?P<latest>\d\S*) +\|$",
-                check_output(["bun", "outdated"], text=True)
+                r"(?P<latest>\d\S*)(?: \*)? +\|$",
+                check_output(
+                    ["bun", "outdated", "--config=.mise/bunfig.toml"],
+                    text = True
+                )
             )
         }
         found = chain(
@@ -932,6 +936,7 @@ class SiteLifts(Manager):
                 "--dev",
                 "--exact",
                 "--lockfile-only",
+                "--config=.mise/bunfig.toml",
                 *packages
             )
 
