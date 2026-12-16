@@ -5,5 +5,5 @@
 
 [[ ! -e docs/node_modules ]] \
   || { echo "docs/node_modules predates the install at the repository root, so move it out of the checkout" >&2; exit 1; }
-bun install --frozen-lockfile
+bun install --config=.mise/bunfig.toml --frozen-lockfile
 bun prune
