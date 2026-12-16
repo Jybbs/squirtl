@@ -4,6 +4,9 @@
 # /// script
 # dependencies    = ["coverage==7.17.3"]
 # requires-python = ">=3.15"
+#
+# [tool.uv]
+# exclude-newer = "3 days"
 # ///
 """
 Combines the coverage data of a split run of the suite as the `py:combine`

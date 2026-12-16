@@ -3,20 +3,25 @@
 # /// script
 # dependencies    = ["minijinja==3.1.0"]
 # requires-python = ">=3.15"
+#
+# [tool.uv]
+# exclude-newer = "3 days"
 # ///
 """
 Writes the step summary of a workflow run and exits with the verdict of
 the jobs its `🎒 Brief` gate waited on, as the `gha:brief` task every gate
 job runs. `Brief` reads each job it waited on as a `Job` and fills in the
 template `.github/scripts/summaries/` holds under the name of the running
-workflow's file, or `base.md.j2` where it holds none. The task exits 1 where
-any job ended in anything but success.
+workflow's file, or `base.md.j2` where it holds none, beside a table of the
+tasks the jobs' `.cache/reports` files hold. The task exits 1 where any job
+ended in anything but success.
 """
 
 from contextlib  import nullcontext
 from dataclasses import dataclass
 from json        import loads
 from minijinja   import Environment, load_from_path
+from operator    import itemgetter
 from os          import environ
 from pathlib     import Path
 from typing      import Self
@@ -64,7 +69,8 @@ class Brief:
     def summary(self) -> str:
         """
         Fills in the workflow's template from the gate's fields, its
-        verdict, and the reports the workflow run attached.
+        verdict, the reports the workflow run attached, and the tasks the
+        jobs' reports hold.
         """
         summaries = Path(".github/scripts/summaries")
         named     = self.file.with_suffix(".md.j2").name
@@ -79,7 +85,26 @@ class Brief:
             named if (summaries / named).is_file() else "base.md.j2",
             **vars(self),
             passed  = self.passed,
-            reports = self.reports
+            reports = self.reports,
+            tasks   = self.tasks
+        )
+
+    @property
+    def tasks(self) -> list[dict]:
+        """
+        Collects every task the jobs' `mise run --report-file` reports hold,
+        read from each JSON file under `.cache/reports`.
+
+        Returns:
+            Each task's record as mise wrote it, in name order.
+        """
+        return sorted(
+            (
+                task
+                for file in Path(".cache/reports").rglob("*.json")
+                for task in loads(file.read_text(encoding="utf-8"))["tasks"]
+            ),
+            key = itemgetter("name")
         )
 
     @classmethod
