@@ -1227,19 +1227,56 @@ def test_a_manager_names_every_alert_each_lift_clears():
 )
 def test_a_prerelease_pin_follows_the_highest_dist_tag_at_or_above_it(
     followed : str,
-    fp       : FakeProcess,
     tags     : dict[str, str]
 ):
     """
     Pins the version a prerelease pin moves to, given every dist-tag the
     package carries.
     """
-    fp.register(
-        ["bun", "info", "vitepress", "dist-tags", "--json"],
-        stdout = dumps(tags)
+    checked = datetime(2026, 10, 4, tzinfo=UTC)
+
+    assert SiteLifts.followed(
+        "vitepress",
+        "2.0.0-alpha.20",
+        tags.values(),
+        dict.fromkeys(tags.values(), checked - timedelta(days=3)),
+        checked
+    ) == (followed, ())
+
+
+@mark.parametrize(
+    ("age", "newest", "waiting"),
+    [
+        param(259200, "2.0.0-alpha.22", False, id="exactly-three-days"),
+        param(259199, "2.0.0-alpha.21", True, id="fall-back-one-tag"),
+        param(None, "2.0.0-alpha.21", False, id="missing-time-cannot-clear")
+    ]
+)
+def test_a_prerelease_pin_follows_only_tags_past_the_window(
+    age     : int | None,
+    newest  : str,
+    waiting : bool
+):
+    """
+    Pins the first second at which the newest tag clears the window and
+    the older eligible tag a younger or undated release leaves in place.
+    """
+    checked  = datetime(2026, 10, 4, tzinfo=UTC)
+    released = {"2.0.0-alpha.21": checked - timedelta(days=4)}
+
+    if age is not None:
+        released["2.0.0-alpha.22"] = checked - timedelta(seconds=age)
+
+    chosen, held = SiteLifts.followed(
+        "vitepress",
+        "2.0.0-alpha.20",
+        ("2.0.0-alpha.21", "2.0.0-alpha.22"),
+        released,
+        checked
     )
 
-    assert SiteLifts.followed("vitepress", "2.0.0-alpha.20") == followed
+    assert chosen == newest
+    assert [row.version for row in held] == (["2.0.0-alpha.22"] if waiting else [])
 
 
 def test_a_read_gathers_every_report_beside_the_alerts_and_the_holds(
@@ -1294,16 +1331,24 @@ def test_a_repository_pinned_at_two_commits_reads_as_one_lift_per_commit(
     assert {lift.target for lift in lifts} == {TARGET}
 
 
-def test_a_site_lift_with_no_listed_time_stays_undated(fp: FakeProcess):
+def test_a_site_lift_with_no_listed_time_stays_undated(
+    checkout : Callable[[Mapping[str, str]], None],
+    fp       : FakeProcess
+):
     """
     Pins that a release `bun info` lists no time for reads an empty age.
     """
+    checkout({"package.json": dumps({"devDependencies": {"@types/node": "26.6.5"}})})
     fp.register(
-        ["bun", "info", "oxlint", "time", "--json"],
+        ["bun", "outdated", "--config=.mise/bunfig.toml"],
+        stdout = "| @types/node (dev) | 26.6.5 | 26.6.5 | 26.7.0 |"
+    )
+    fp.register(
+        ["bun", "info", "@types/node", "time", "--json"],
         stdout = dumps({"created": "2020-01-01T00:00:00Z"})
     )
 
-    assert SiteLifts.dated(lift_of("oxlint 1.0.0 1.2.0")).released is None
+    assert [lift.released for lift in SiteLifts.read().lifts] == [None]
 
 
 @mark.parametrize(
@@ -2785,6 +2830,40 @@ def test_a_lift_tries_and_writes_as_its_flags_ask(
     ]
 
 
+def test_the_site_lists_young_tags_as_waiting_when_no_lift_qualifies(
+    checkout : Callable[[Mapping[str, str]], None],
+    fp       : FakeProcess
+):
+    """
+    Pins that a prerelease tag and the deployer's latest tag both wait for
+    the window even when neither appears in the report from `bun outdated`.
+    """
+    checkout({".github/workflows/pages.yml": WORKFLOW, "package.json": SITE})
+    fp.register(["bun", "outdated", "--config=.mise/bunfig.toml"], stdout="")
+    fresh = datetime.now(UTC) - timedelta(hours=1)
+
+    for name, tag, version in (
+        ("vitepress", "next", "2.0.0-alpha.21"),
+        ("wrangler", "latest", "4.200.0")
+    ):
+        fp.register(
+            ["bun", "info", name, "dist-tags", "--json"],
+            stdout = dumps({tag: version})
+        )
+        fp.register(
+            ["bun", "info", name, "time", "--json"],
+            stdout = dumps({version: fresh.isoformat()})
+        )
+
+    site = SiteLifts.read()
+
+    assert site.lifts == ()
+    assert [(row.name, row.version, row.released) for row in site.waiting] == [
+        ("vitepress", "2.0.0-alpha.21", fresh),
+        ("wrangler", "4.200.0", fresh)
+    ]
+
+
 def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
     checkout : Callable[[Mapping[str, str]], None],
     fp       : FakeProcess
@@ -2834,8 +2913,7 @@ def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
                 "1.3.0"      : fresh.isoformat(),
                 "1.4.0-rc.1" : fresh.isoformat()
             }
-        ),
-        occurrences = 2
+        )
     )
 
     for name, newest in (

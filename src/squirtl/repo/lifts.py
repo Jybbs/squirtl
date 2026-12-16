@@ -1193,37 +1193,37 @@ class SiteLifts(Manager):
 
     ecosystem: ClassVar[str | None] = "npm"
 
-    @classmethod
-    def dated(cls, lift: Lift) -> Lift:
+    @staticmethod
+    def followed(
+        name     : str,
+        pin      : str,
+        tags     : Iterable[str],
+        released : dict[str, datetime],
+        checked  : datetime
+    ) -> tuple[str, tuple[Waiting, ...]]:
         """
-        Copies `lift` dated by the time `bun info` lists its newest release
-        under.
-        """
-        return lift.model_copy(
-            update = {
-                "released": cls.info("time", lift.name, dict[str, datetime]).get(
-                    lift.newest
-                )
-            }
-        )
-
-    @classmethod
-    def followed(cls, name: str, pin: str) -> str:
-        """
-        Picks the highest version a dist-tag of the package `name` names at
-        or above the prerelease `pin`, or `pin` itself where no tag names a
-        version past it.
+        Picks the highest tagged release past `pin` old enough to take,
+        keeping `pin` where no tag qualifies. A release without a published
+        time cannot clear the window. Each newer tag still inside it takes
+        a row in the waiting table, including a prerelease.
         """
         floor = Version(pin)
+        dated = {
+            tag: released[tag]
+            for tag in tags
+            if tag in released and (found := version_of(tag)) and found > floor
+        }
 
-        return max(
-            (
-                tagged
-                for tagged in cls.info("dist-tags", name, dict[str, str]).values()
-                if (found := version_of(tagged)) and found >= floor
-            ),
+        newest = max(
+            (tag for tag, when in dated.items() if checked - when >= WINDOW),
             default = pin,
             key     = Version
+        )
+
+        return newest, tuple(
+            Waiting(name=name, released=when, version=tag)
+            for tag, when in sorted(dated.items(), key=lambda item: item[1])
+            if checked - when < WINDOW and Version(tag) > Version(newest)
         )
 
     @classmethod
@@ -1255,59 +1255,60 @@ class SiteLifts(Manager):
                 )
             )
         }
-        latest = {name: row["latest"] for name, row in rows.items()}
-        found  = chain(
-            (
-                Lift(
-                    current = pin,
-                    home    = SiteManifest.file,
-                    name    = name,
-                    newest  = (
-                        cls.followed(name, pin)
-                        if Version(pin).is_prerelease
-                        else latest.get(name, pin)
-                    )
-                )
-                for name, pin in SiteManifest.read().pins.items()
-            ),
-            (
-                Lift(
-                    current = block.node.value,
-                    home    = path,
-                    name    = cls.deployer,
-                    newest  = cls.info(
-                        "dist-tags",
-                        cls.deployer,
-                        dict[str, str]
-                    )["latest"]
-                )
-                for path, step in Workflows.read().steps
-                if (block := step.at("with", cls.deployer_input))
-            )
+        pins = [
+            (SiteManifest.file, name, pin)
+            for name, pin in SiteManifest.read().pins.items()
+            if name in rows or Version(pin).is_prerelease
+        ]
+        pins.extend(
+            (path, cls.deployer, block.node.value)
+            for path, step in Workflows.read().steps
+            if (block := step.at("with", cls.deployer_input))
         )
 
-        return cls(
-            lifts = tuple(
-                concurrently(
-                    items = (lift for lift in found if lift.newest != lift.current),
-                    work  = cls.dated
-                )
-            ),
-            waiting = tuple(
-                chain.from_iterable(
-                    concurrently(
-                        items = sorted(
-                            name for name, row in rows.items() if row["star"]
-                        ),
-                        work = lambda name: Waiting.within(
-                            name,
-                            latest[name],
-                            cls.info("time", name, dict[str, datetime])
-                        )
-                    )
-                )
+        checked = datetime.now(UTC)
+        times   = dict(
+            concurrently(
+                items = sorted({name for _, name, _ in pins}),
+                work  = lambda name: (name, cls.info("time", name, dict[str, datetime]))
             )
         )
+        lifts   = []
+        waiting = []
+
+        for home, name, pin in pins:
+            released = times[name]
+
+            if home != SiteManifest.file or Version(pin).is_prerelease:
+                tags = cls.info("dist-tags", name, dict[str, str])
+
+                newest, held = cls.followed(
+                    name,
+                    pin,
+                    tags.values() if home == SiteManifest.file else (tags["latest"],),
+                    released,
+                    checked
+                )
+                waiting.extend(held)
+            else:
+                newest = rows[name]["latest"]
+
+                if rows[name]["star"]:
+                    waiting.extend(Waiting.within(name, newest, released, checked))
+
+            if newest != pin:
+                lifts.append(
+                    Lift(
+                        checked  = checked,
+                        current  = pin,
+                        home     = home,
+                        name     = name,
+                        newest   = newest,
+                        released = released.get(newest)
+                    )
+                )
+
+        return cls(lifts=tuple(lifts), waiting=tuple(dict.fromkeys(waiting)))
 
     def write(self, checkout: Checkout):
         """
