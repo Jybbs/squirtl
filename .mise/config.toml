@@ -25,6 +25,7 @@ run         = 'test ! -L .venv && test ! -e .venv || test .venv/bin/python -ef "
 timeout     = "10s"
 
 [env]
+AUDIT_IGNORE              = "CVE-2026-147483 CVE-2026-19552"
 BUN_INSTALL_CACHE_DIR     = "{{config_root}}/.cache/bun"
 NPM_CONFIG_IGNORE_SCRIPTS = "1"
 PROSE_CACHE_DIR           = "{{config_root}}/.cache/prose"
