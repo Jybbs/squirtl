@@ -62,16 +62,28 @@ export interface Results {
 }
 
 /**
+ * What one evaluation's sticky-action play measured, the share of its episodes
+ * reaching the goal and the mean steps those episodes took, `null` where none
+ * reached it.
+ */
+export interface Sticky {
+  reached : number
+  steps   : number | null
+}
+
+/**
  * What one evaluation of the agent measured, the share of its episodes
  * reaching the goal and their mean return, beside the share reaching it at
- * PPO's most likely press, `null` for the deep Q-network and PQN, at the step
- * of the run it read.
+ * PPO's most likely press, `null` for the deep Q-network and PQN, and what the
+ * sticky-action play measured, `null` for runs recorded before it was added,
+ * at the step of the run it read.
  */
 export interface Score {
   argmax  : number | null
   reached : number
   reward  : number
   step    : number
+  sticky? : Sticky | null
 }
 
 /**
@@ -80,7 +92,7 @@ export interface Score {
  */
 interface Trained {
   agent      : Agent
-  baseline   : Omit<Score, 'argmax' | 'step'> & { argmax: null, step: null }
+  baseline   : Omit<Score, 'argmax' | 'step' | 'sticky'> & { argmax: null, step: null, sticky?: null }
   curriculum : boolean
   name       : string
   scores     : readonly Score[]

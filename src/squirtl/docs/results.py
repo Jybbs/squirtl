@@ -54,46 +54,23 @@ class ReleaseSettings(Record):
             )
 
 
-class Score(Record):
+class Sticky(Record):
     """
-    What one evaluation measured, the share of its episodes reaching the
-    run's goal and their mean return, beside the share reaching it at PPO's
-    most likely action, at the step of the run it read.
-    """
-
-    argmax: float | None
-    """
-    The share of the same episodes reaching the run's goal where PPO took
-    its most likely action at every step, or `None` for the deep Q-network,
-    PQN, and the random baseline.
+    What the sticky play of one evaluation measured, the share of its
+    episodes reaching the run's goal and the mean steps the episodes
+    reaching it took, `None` where none reached it.
     """
 
     reached: float
     """
-    The share of the episodes reaching the run's goal.
+    The share of the sticky play's episodes reaching the run's goal.
     """
 
-    reward: float
+    steps: float | None
     """
-    The episodes' mean return.
+    The mean steps the sticky play's episodes reaching the goal took, or
+    `None` where none reached it.
     """
-
-    step: int | None
-    """
-    The steps the agent had taken, or `None` for the random baseline.
-    """
-
-    @classmethod
-    def of(cls, evaluation: Evaluation) -> Self:
-        """
-        Reads the score of `evaluation`.
-        """
-        return cls(
-            argmax  = None if (greedy := evaluation.greedy) is None else greedy.reached,
-            reached = evaluation.reached,
-            reward  = evaluation.reward,
-            step    = evaluation.step
-        )
 
 
 class Stop(Record):
@@ -167,6 +144,60 @@ class Stop(Record):
                     -item[1][0],
                     *(-1 if key is None else key for key in item[0])
                 )
+            )
+        )
+
+
+class Score(Record):
+    """
+    What one evaluation measured, the share of its episodes reaching the
+    run's goal and their mean return, beside the share reaching it at PPO's
+    most likely action and what the sticky play measured, at the step of the
+    run it read.
+    """
+
+    argmax: float | None
+    """
+    The share of the same episodes reaching the run's goal where PPO took
+    its most likely action at every step, or `None` for the deep Q-network,
+    PQN, and the random baseline.
+    """
+
+    reached: float
+    """
+    The share of the episodes reaching the run's goal.
+    """
+
+    reward: float
+    """
+    The episodes' mean return.
+    """
+
+    step: int | None
+    """
+    The steps the agent had taken, or `None` for the random baseline.
+    """
+
+    sticky: Sticky | None = None
+    """
+    What the same episodes played at the agent's most likely action under
+    sticky actions measured, or `None` for the random baseline and for a
+    run recorded before sticky actions were added.
+    """
+
+    @classmethod
+    def of(cls, evaluation: Evaluation) -> Self:
+        """
+        Reads the score of `evaluation`.
+        """
+        return cls(
+            argmax  = None if (greedy := evaluation.greedy) is None else greedy.reached,
+            reached = evaluation.reached,
+            reward  = evaluation.reward,
+            step    = evaluation.step,
+            sticky  = None if (played := evaluation.sticky_play) is None else Sticky(
+                reached = played.reached,
+                steps   = played.steps
             )
         )
 

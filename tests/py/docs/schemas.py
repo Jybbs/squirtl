@@ -131,6 +131,23 @@ def manuscript(checkout: Callable[[Mapping[str, str]], None]) -> Writer:
             id = "article-without-pages"
         ),
         param(
+            "article",
+            "machado2018",
+            {
+                "author"  : "Machado, M. and Bellemare, M. and Talvitie, E.",
+                "doi"     : "10.1613/jair.5699",
+                "journal" : "Journal of Artificial Intelligence Research",
+                "pages"   : "523--562",
+                "title"   : "R",
+                "volume"  : "61",
+                "year"    : "2018"
+            },
+            '[^machado2018]: Machado et al. 2018. "R." '
+            "*Journal of Artificial Intelligence Research* 61: 523–562. "
+            "<https://doi.org/10.1613/jair.5699>",
+            id = "article-without-number"
+        ),
+        param(
             "inproceedings",
             "pardo2018",
             {
