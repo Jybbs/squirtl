@@ -56,7 +56,7 @@ class Overworld(Env):
         self.game_boy.start()
         self.digest = self.game_boy.digest
 
-        self.action_space = Discrete(len(self.presses))
+        self.action_space = Discrete(len(environment.presses))
         self.metadata     = self.metadata | {"render_fps": environment.steps_per_second}
         self.observation_space = Box(0, 255, self.game_boy.grayscale.shape, uint8)
         self.render_mode       = render_mode
@@ -66,10 +66,10 @@ class Overworld(Env):
     @property
     def presses(self) -> tuple[Button | None, ...]:
         """
-        Lists each action's press, `None` and then each `Button` in its
-        declared order.
+        Lists each action's press, as `EnvironmentSettings.presses` orders
+        them.
         """
-        return (None, *Button)
+        return self.settings.presses
 
     @property
     def recording(self) -> Recording:
