@@ -19,6 +19,9 @@ Pins what `Results` reads from the run directories under
 - The truncated episodes of a run's last evaluation grouped by the flag last
   set and the map and scene they ended in, those ending while the game ignored
   the joypad counted among them, and an outcome without an ending kept apart
+- Each run's planned steps, the step of its last evaluation, whether it
+  stopped short of the steps it planned, and the shortfall sentence naming
+  each lane whose runs stopped short
 - The README's sentence on the runs, each agent's share from each start
   with the agents sharing a phrase joined
 """
@@ -43,20 +46,23 @@ def recorded(
     checkout : Callable[[Mapping[str, str]], None],
     rewards  : Iterable[float],
     second   : int,
-    baseline : Iterable[float] = (0.125,),
-    seed     : int | None      = None,
-    settings : RunSettings     = RunSettings()
+    baseline : Iterable[float]      = (0.125,),
+    seed     : int | None           = None,
+    settings : RunSettings          = RunSettings(),
+    steps    : Iterable[int] | None = None
 ) -> Path:
     """
     Writes under `docs/runs/` a run started `second` seconds past midnight
     UTC on 4 October 2026 under the seed `seed`, or `second` where none is
     given, holding one evaluation per return in `rewards`, each a single
-    episode reaching the run's goal where its return passes 0.5, beside a
-    baseline of one episode per return in `baseline`, each reaching the goal
-    where its return passes 0.5, and for PPO the same episode again at its
-    most likely action.
+    episode reaching the run's goal where its return passes 0.5 at the step
+    `steps` gives or counting from 1, beside a baseline of one episode per
+    return in `baseline`, each reaching the goal where its return passes
+    0.5, and for PPO the same episode again at its most likely action.
     """
-    run = Run(
+    rewards = tuple(rewards)
+    steps   = range(1, len(rewards) + 1) if steps is None else steps
+    run     = Run(
         digest   = "0",
         revision = Revision(commit="0", dirty=False, lockfile="0"),
         settings = settings.model_copy(
@@ -84,7 +90,7 @@ def recorded(
                     outcomes = [outcome(reward, terminated=reward > 0.5)],
                     step     = step
                 ).model_dump_json() + "\n"
-                for step, reward in enumerate(rewards, start=1)
+                for step, reward in zip(steps, rewards, strict=True)
             ),
             f"{folder}/run.json"          : run.model_dump_json()
         }
@@ -168,6 +174,56 @@ def test_a_run_holding_no_evaluation_is_refused(
 
     with raises(ValueError, match="holds no evaluation"):
         Trained.read(folder)
+
+
+def test_a_run_holding_an_evaluation_without_a_step_is_refused(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that a run whose evaluation records no step is refused, since each
+    lane states the step of its runs' last evaluation.
+    """
+    folder     = recorded(checkout, [0.75], 1)
+    evaluation = Evaluation.model_validate_json(
+        (folder / "evaluations.jsonl").read_text()
+    ).model_copy(update={"step": None})
+    (folder / "evaluations.jsonl").write_text(evaluation.model_dump_json() + "\n")
+
+    with raises(ValueError, match="holds an evaluation without a step"):
+        Trained.read(folder)
+
+
+def test_each_run_carries_its_planned_steps_and_last_evaluation_step(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that each run records the steps its settings planned beside the
+    step of its last evaluation, marking `short` only where that last
+    evaluation falls short of the planned count.
+    """
+    short = Trained.read(
+        recorded(
+            checkout = checkout,
+            rewards  = [0.25, 0.75],
+            second   = 1,
+            settings = RunSettings(steps=2_500_000),
+            steps    = [250_000, 750_000]
+        )
+    )
+    full = Trained.read(
+        recorded(
+            checkout = checkout,
+            rewards  = [0.25, 0.75],
+            second   = 2,
+            settings = RunSettings(steps=2_500_000),
+            steps    = [250_000, 2_502_656]
+        )
+    )
+
+    assert short is not None
+    assert full is not None
+    assert (short.planned, short.step, short.short) == (2_500_000, 750_000, True)
+    assert (full.planned, full.step, full.short) == (2_500_000, 2_502_656, False)
 
 
 def test_a_run_reading_another_cartridge_is_refused(
@@ -471,6 +527,148 @@ def test_the_recommended_run_is_one_of_the_committed_runs():
     settings.check_recommends({run.name for run in Results.read().runs})
 
     assert (Results.folder / settings.recommended_run / "run.json").is_file()
+
+
+def test_the_shortfall_states_when_no_run_or_every_lane_reaches_its_planned_steps(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that the shortfall sentence reports no committed run when none is
+    present and reports every lane reaching its planned steps once none
+    falls short.
+    """
+    checkout({})
+    empty = Results.read().shortfall
+
+    recorded(
+        checkout = checkout,
+        rewards  = [0.75],
+        second   = 1,
+        settings = RunSettings(steps=1_000_000),
+        steps    = [1_000_000]
+    )
+    full = Results.read().shortfall
+
+    assert (empty, full) == (
+        "No training run is committed yet.",
+        "Every lane's runs reached the steps they planned before their "
+        "last evaluation."
+    )
+
+
+def test_the_shortfall_names_a_single_lane_and_its_range_of_steps(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that a single lane whose runs stop short across a range of steps
+    is named with its start, step range, and planned steps, stating that
+    its verdict does not compare at an equal number of steps.
+    """
+    dqn = RunSettings(steps=2_500_000)
+    ppo = RunSettings(agent=AgentSettings(algorithm=Algorithm.PPO), steps=2_500_000)
+
+    recorded(
+        checkout = checkout,
+        rewards  = [0.25],
+        second   = 1,
+        settings = dqn,
+        steps    = [752_566]
+    )
+    recorded(
+        checkout = checkout,
+        rewards  = [0.25],
+        second   = 2,
+        settings = dqn,
+        steps    = [759_968]
+    )
+    recorded(
+        checkout = checkout,
+        rewards  = [0.75],
+        second   = 3,
+        settings = ppo,
+        steps    = [2_506_752]
+    )
+
+    assert Results.read().shortfall == (
+        "The DQN lane from the bedroom last evaluates between 752,566 and "
+        "759,968 steps rather than the 2,500,000 planned, so its verdict "
+        "against random presses does not compare with the other lanes' at "
+        "an equal number of steps."
+    )
+
+
+def test_the_shortfall_covers_partial_and_multiple_short_lanes(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that the shortfall sentence counts partial short lanes, ranges
+    differing planned counts, and joins two or three short lanes into two
+    sentences with plural verdicts.
+    """
+    along = CurriculumSettings(demonstration=Path("walk.json"))
+    dqn   = RunSettings(steps=2_500_000)
+    ppo   = RunSettings(agent=AgentSettings(algorithm=Algorithm.PPO), steps=1_000_000)
+    pqn   = RunSettings(
+        agent      = AgentSettings(algorithm=Algorithm.PQN),
+        curriculum = along,
+        steps      = 2_000_000
+    )
+
+    recorded(
+        checkout = checkout,
+        rewards  = [0.25],
+        second   = 1,
+        settings = dqn,
+        steps    = [750_000]
+    )
+    recorded(
+        checkout = checkout,
+        rewards  = [0.75],
+        second   = 2,
+        settings = ppo,
+        steps    = [500_000]
+    )
+    recorded(
+        checkout = checkout,
+        rewards  = [0.75],
+        second   = 3,
+        settings = ppo,
+        steps    = [1_000_000]
+    )
+    two = Results.read().shortfall
+
+    recorded(
+        checkout = checkout,
+        rewards  = [0.25],
+        second   = 4,
+        settings = pqn,
+        steps    = [800_000]
+    )
+    recorded(
+        checkout = checkout,
+        rewards  = [0.25],
+        second   = 5,
+        settings = pqn.model_copy(update={"steps": 2_500_000}),
+        steps    = [800_000]
+    )
+    three = Results.read().shortfall
+
+    assert two == (
+        "The DQN lane from the bedroom last evaluates at 750,000 steps rather "
+        "than the 2,500,000 planned and 1 of 2 runs in the PPO lane from the "
+        "bedroom stop short, last evaluating at 500,000 steps rather than the "
+        "1,000,000 planned. Their verdicts against random presses therefore "
+        "do not compare with the other lanes' at an equal number of steps."
+    )
+    assert three == (
+        "The DQN lane from the bedroom last evaluates at 750,000 steps rather "
+        "than the 2,500,000 planned, 1 of 2 runs in the PPO lane from the "
+        "bedroom stop short, last evaluating at 500,000 steps rather than the "
+        "1,000,000 planned, and the PQN lane along the curriculum last "
+        "evaluates at 800,000 steps rather than the 2,000,000 to 2,500,000 "
+        "planned. Their verdicts against random presses therefore do not "
+        "compare with the other lanes' at an equal number of steps."
+    )
 
 
 def test_the_summary_joins_the_agents_sharing_a_phrase(

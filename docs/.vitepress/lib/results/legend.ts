@@ -81,6 +81,19 @@ const FINALS: readonly KeyEntry[] = [
 ]
 
 /**
+ * The entry decoding a run whose last evaluation stopped short of the steps its
+ * settings planned: the stop bar closing its cells and the dashed span across
+ * its unrun steps.
+ */
+const SHORT: KeyEntry = {
+  mark : marked('<rect class="results-cell-3" x="1" y="5" width="7" height="8"/>'
+       + '<path class="results-unrun" d="M9,9H17"/>'
+       + '<path class="results-short" d="M8,3V15"/>'),
+  name : 'Stopped short of planned steps',
+  role : 'agent'
+}
+
+/**
  * The entries decoding a verdict, the odds of the higher return across their
  * interval and the tick at even odds.
  */
@@ -102,11 +115,12 @@ const VERDICT: readonly KeyEntry[] = [
  * hatching drawn through the pattern `hatch`.
  */
 export function legendOf(
-  groups : readonly Pick<Group, 'agent'>[],
+  groups : readonly (Pick<Group, 'agent'> & Partial<Pick<Group, 'runs'>>)[],
   random : Estimate,
   hatch  : string
 ): LegendRow[] {
   const agents = [...new Set(groups.map(group => group.agent))]
+  const short  = groups.some(group => group.runs?.some(run => run.step < run.planned))
   const band   = '<rect class="fill-random opacity-15" x="1" y="1" width="16" height="16"/>'
                + '<path class="stroke-random" d="M9,1V17" stroke-width="2"/>'
 
@@ -127,7 +141,7 @@ export function legendOf(
         ({ mark: swatchOf(shade), name, role: shade === 0 ? 'none' : 'agent' })),
       head    : 'Share reaching the goal'
     },
-    { entries: FINALS, head: 'Last evaluation' },
+    { entries: short ? [...FINALS, SHORT] : FINALS, head: 'Last evaluation' },
     {
       entries : [{ mark: marked(band), name: 'Across every seed', role: 'random', value: percent(random) }],
       head    : 'Random presses'

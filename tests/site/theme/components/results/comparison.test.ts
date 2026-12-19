@@ -3,8 +3,10 @@ import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/t
 import { afterEach, describe, expect, it }                          from 'vitest'
 import { nextTick }                                                 from 'vue'
 
-import * as browser from '../../../common/browser.ts'
-import { held }     from '../../../common/results.ts'
+import type { Results } from '../../../../../docs/.vitepress/lib/results/results.ts'
+import * as browser     from '../../../common/browser.ts'
+import { held }         from '../../../common/results.ts'
+import FIXTURE          from '../../../lib/results/fixtures/results.json' with { type: 'json' }
 
 const { ResultsComparison } = await import(
   '../../../../../docs/.vitepress/theme/components/results/comparison.tsx'
@@ -160,5 +162,34 @@ describe('ResultsComparison’s layout', () => {
 
     expect(wrapper.text()).toContain('Random presses')
     expect(wrapper.text()).toContain('10% [0, 25]')
+  })
+
+  it('draws each lane’s step label and marks a run that stopped short of its planned steps', async () => {
+    const base             = FIXTURE as unknown as Results
+    const [first, ...rest] = base.runs
+    const partial          = {
+      ...base,
+      runs: [
+        { ...first!, planned: 2_500_000, scores: first!.scores.slice(0, 1), step: 750_000 },
+        ...rest
+      ]
+    }
+    held.runs                = true
+    browser.preference.value = 'reduce'
+    const resize             = browser.stubSize()
+    const wrapper            = mount(ResultsComparison, {
+      attachTo : document.body,
+      props    : { results: partial }
+    })
+    await nextTick()
+    resize(688, 300)
+    await flushPromises()
+
+    expect(wrapper.find('svg').text()).toContain('0.75M steps')
+    expect(wrapper.find('svg').text()).toContain('1.5M steps')
+    expect(wrapper.find('svg').findAll('.results-short')).toHaveLength(1)
+    expect(wrapper.find('svg').findAll('.results-unrun')).toHaveLength(1)
+    expect(wrapper.find('svg').findAll('.results-short-ring')).toHaveLength(1)
+    expect(wrapper.text()).toContain('Stopped short of planned steps')
   })
 })
