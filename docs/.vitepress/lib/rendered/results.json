@@ -223,6 +223,8 @@
         "reward": 0.29354166666666653,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -307,6 +309,8 @@
         "reward": 0.29354166666666653,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -391,6 +395,8 @@
         "reward": 0.17651666666666666,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -475,6 +481,8 @@
         "reward": 0.17040833333333333,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -517,6 +525,8 @@
         "reward": 0.17651666666666666,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -601,6 +611,8 @@
         "reward": 0.13859166666666667,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -643,6 +655,8 @@
         "reward": 0.23399999999999993,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -685,6 +699,8 @@
         "reward": 0.29354166666666653,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -727,6 +743,8 @@
         "reward": 0.17651666666666666,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -769,6 +787,8 @@
         "reward": 0.17040833333333333,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -853,6 +873,8 @@
         "reward": 0.17040833333333333,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -937,6 +959,8 @@
         "reward": 0.13859166666666667,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -1021,6 +1045,8 @@
         "reward": 0.23399999999999993,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -1105,6 +1131,8 @@
         "reward": 0.13859166666666667,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -1189,6 +1217,8 @@
         "reward": 0.23399999999999993,
         "step": null
       },
+      "episodes": 30,
+      "flags": {},
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -1273,6 +1303,13 @@
         "reward": 0.17040833333333333,
         "step": null
       },
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
+      },
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -1348,6 +1385,13 @@
         "reached": 0.36666666666666664,
         "reward": 0.29354166666666653,
         "step": null
+      },
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 29,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 29,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 29,
+        "EVENT_GOT_STARTER": 29
       },
       "goal": "EVENT_GOT_STARTER",
       "scores": [
@@ -1433,6 +1477,13 @@
         "reward": 0.23399999999999993,
         "step": null
       },
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
+      },
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -1508,6 +1559,13 @@
         "reached": 0.2,
         "reward": 0.17651666666666666,
         "step": null
+      },
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
       },
       "goal": "EVENT_GOT_STARTER",
       "scores": [
@@ -1585,6 +1643,13 @@
         "reward": 0.13859166666666667,
         "step": null
       },
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
+      },
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -1660,6 +1725,13 @@
         "reached": 0.16666666666666666,
         "reward": 0.17040833333333333,
         "step": null
+      },
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
       },
       "goal": "EVENT_GOT_STARTER",
       "scores": [
@@ -1737,6 +1809,13 @@
         "reward": 0.13859166666666667,
         "step": null
       },
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
+      },
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -1812,6 +1891,13 @@
         "reached": 0.36666666666666664,
         "reward": 0.29354166666666653,
         "step": null
+      },
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
       },
       "goal": "EVENT_GOT_STARTER",
       "scores": [
@@ -1889,6 +1975,13 @@
         "reward": 0.23399999999999993,
         "step": null
       },
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
+      },
       "goal": "EVENT_GOT_STARTER",
       "scores": [
         {
@@ -1964,6 +2057,13 @@
         "reached": 0.2,
         "reward": 0.17651666666666666,
         "step": null
+      },
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
       },
       "goal": "EVENT_GOT_STARTER",
       "scores": [

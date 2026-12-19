@@ -103,6 +103,52 @@ def test_a_missing_folder_holds_no_run(checkout: Callable[[Mapping[str, str]], N
     assert Results.read() == Results(comparisons=(), random=None, runs=())
 
 
+def test_a_run_counts_the_flags_of_its_last_evaluation_alone(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that a run records the episodes and per-flag counts of its last
+    evaluation alone, in `Event` order and omitting flags no episode set.
+    """
+    folder = recorded(checkout, [0.75], 1)
+    first  = Evaluation(
+        argmax   = None,
+        goal     = Event.EVENT_GOT_STARTER,
+        outcomes = [outcome(flags={Event.EVENT_GOT_STARTER: 10}, terminated=True)],
+        step     = 1
+    )
+    last = Evaluation(
+        argmax   = None,
+        goal     = Event.EVENT_GOT_STARTER,
+        outcomes = [
+            outcome(
+                flags = {
+                    Event.EVENT_FOLLOWED_OAK_INTO_LAB  : 12,
+                    Event.EVENT_OAK_APPEARED_IN_PALLET : 4
+                }
+            ),
+            outcome(flags={Event.EVENT_OAK_APPEARED_IN_PALLET: 5}),
+            outcome()
+        ],
+        step = 2
+    )
+    (folder / "evaluations.jsonl").write_text(
+        first.model_dump_json() + "\n" + last.model_dump_json() + "\n",
+        encoding = "utf-8"
+    )
+
+    trained = Trained.read(folder)
+
+    assert trained is not None
+    assert (trained.episodes, list(trained.flags.items())) == (
+        3,
+        [
+            (Event.EVENT_OAK_APPEARED_IN_PALLET, 2),
+            (Event.EVENT_FOLLOWED_OAK_INTO_LAB, 1)
+        ]
+    )
+
+
 def test_a_run_following_a_demonstration_at_an_absolute_path_is_refused(
     checkout: Callable[[Mapping[str, str]], None]
 ):
