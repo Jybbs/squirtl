@@ -16,6 +16,7 @@ from typing   import Self
 
 from squirtl.emulator.schemas    import Range, Record, UnitInterval, processors
 from squirtl.environment.schemas import Snapshot
+from squirtl.reward.schemas      import Flag
 
 
 class Demotion(Record):
@@ -47,8 +48,9 @@ class Ending(Record):
 
     dead: bool
     """
-    Whether the rollout blacked out, or set no flag, reached no new square,
-    and ended on the map position and the `wTileMap` it started from.
+    Whether the rollout blacked out, or set no flag, reached no square new
+    since the newest flag, and ended on the map position and the `wTileMap`
+    it started from.
     """
 
     frames: bytes
@@ -64,8 +66,8 @@ class Ending(Record):
 
     reward: float
     """
-    The reward `Progress` pays the steps from Blue's bedroom to the
-    rollout's end, each new square and each flag included.
+    The reward `RewardSettings.total` pays the flags set from Blue's
+    bedroom to the rollout's end.
     """
 
     snapshot: Snapshot
@@ -222,7 +224,7 @@ class Iteration(Record):
 
     reward: float
     """
-    The winner's reward, which the demonstration earns.
+    The reward the flags set at the winner's node earned.
     """
 
     seconds: float
@@ -230,11 +232,18 @@ class Iteration(Record):
     The wall time of the iteration, in seconds.
     """
 
+    flags: list[Flag] = []
+    """
+    Each flag set at the winner's node, in the order `Event` declares them,
+    empty for a line recorded without them.
+    """
+
 
 class Particle(Record):
     """
     One copy of the game the search plays forward, which a group ranks by
-    its reward and then its uncertainty.
+    the reward its flags earned, then the squares its lineage reached since
+    setting its newest flag, and then its uncertainty.
     """
 
     node: int
@@ -244,8 +253,7 @@ class Particle(Record):
 
     reward: float
     """
-    The reward `Progress` pays the steps from Blue's bedroom to its node,
-    each new square and each flag included.
+    The reward the flags set on the way to its node have earned.
     """
 
     score: float
@@ -266,12 +274,29 @@ class Particle(Record):
         return len(self.snapshot.tally.events)
 
     @property
-    def rank(self) -> tuple[float, float]:
+    def progress(self) -> tuple[float, int]:
         """
-        Pairs the reward with the uncertainty, the order Mhammedi and
-        Cohan's lexicographic argmax compares the two in.
+        Pairs the reward the flags earned with the squares reached since
+        setting the newest flag, the part of `rank` before uncertainty.
         """
-        return self.reward, self.score
+        return self.reward, self.squares
+
+    @property
+    def rank(self) -> tuple[float, int, float]:
+        """
+        Orders the particle by the reward its flags earned, then the squares
+        its lineage reached since setting its newest flag, and then its
+        uncertainty.
+        """
+        return self.reward, self.squares, self.score
+
+    @property
+    def squares(self) -> int:
+        """
+        Counts the distinct squares the lineage reached since setting its
+        newest flag.
+        """
+        return len(self.snapshot.tally.since) // 3
 
     @classmethod
     def of(cls, ending: Ending, node: int, score: float) -> Self:

@@ -16,7 +16,7 @@ from time               import perf_counter
 from squirtl.emulator.schemas      import Cartridge
 from squirtl.environment.overworld import Overworld
 from squirtl.environment.schemas   import Entry
-from squirtl.reward.schemas        import RewardSettings
+from squirtl.reward.schemas        import Event, RewardSettings
 from squirtl.runs.driver           import Driver
 from squirtl.runs.handover         import SearchHandover
 from squirtl.runs.schemas          import Episode, Run
@@ -228,6 +228,9 @@ class Searcher(Driver):
         tree      = self.search.tree
         iteration = Iteration(
             demotions = self.search.demotions,
+            flags     = [
+                event for event in Event if event in winner.snapshot.tally.events
+            ],
             length    = len(self.search.demonstration.presses),
             loss      = loss,
             memory    = tree.nbytes,
