@@ -226,7 +226,10 @@ class Overworld(Env):
             additional_wrappers = (
                 ShrinkObservation.wrapper_spec(shape=environment.frame_shape),
                 FrameStackObservation.wrapper_spec(stack_size=environment.frame_stack),
-                ProgressObservation.wrapper_spec(size=environment.grid_size),
+                ProgressObservation.wrapper_spec(
+                    cells = environment.grid_cells,
+                    size  = environment.grid_size
+                ),
                 LimitBedroom.wrapper_spec(),
                 *following,
                 RecordEpisodeStatistics.wrapper_spec(),

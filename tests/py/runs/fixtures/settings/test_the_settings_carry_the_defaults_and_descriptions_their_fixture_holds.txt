@@ -325,9 +325,16 @@
           "default": 34,
           "description": "The flag whose first setting ends an episode, each flag `Event` declares\nbefore it paying the milestone, whose default is the starter and whose\nfarthest is the Pokédex, since the old man lying across Viridian City's\nroad north turns Blue back until `EVENT_GOT_POKEDEX` is set, as pret/pokered's\n`scripts/ViridianCity.asm` holds."
         },
+        "grid_cells": {
+          "default": 2,
+          "description": "The cells along each side of one square of the grid of reached\npositions, by default 2, repeating each square of `grid_size` into a 2\nby 2 block so 24 squares a side fill the 48 by 48 entry Pleines et al.\nobserve.",
+          "exclusiveMinimum": 0,
+          "title": "Grid Cells",
+          "type": "integer"
+        },
         "grid_size": {
-          "default": 48,
-          "description": "The side in squares of the grid of reached positions centered on the\nplayer, by default one square per cell of the 48 by 48 crop Pleines et\nal. observe.",
+          "default": 24,
+          "description": "The side in squares of the grid of reached positions centered on the\nplayer, by default the 24 by 24 crop Pleines et al. observe, repeated\ninto 2 by 2 cells through `grid_cells` to fill a 48 by 48 entry.",
           "exclusiveMinimum": 0,
           "title": "Grid Size",
           "type": "integer"

@@ -281,19 +281,22 @@ class ProgressObservation(ObservationWrapper, RecordConstructorArgs):
     - `GRID`, one deep, from `Progress.grid`, marking each position reached
     """
 
-    def __init__(self, env: Env, size: int):
+    def __init__(self, env: Env, size: int, cells: int = 1):
         """
-        Wraps `env`, whose observation is the frame stack, with a grid
-        `size` squares a side.
+        Wraps `env`, whose observation is the frame stack, with a grid of
+        `size` squares a side at `cells` cells per square along each side.
         """
-        RecordConstructorArgs.__init__(self, size=size)
+        RecordConstructorArgs.__init__(self, cells=cells, size=size)
         ObservationWrapper.__init__(self, env)
 
+        side = size * cells
+
+        self.cells             = cells
         self.observation_space = Dict(
             {
                 Entry.FLAGS  : MultiBinary((1, len(Event))),
                 Entry.FRAMES : env.observation_space,
-                Entry.GRID   : MultiBinary((1, size, size))
+                Entry.GRID   : MultiBinary((1, side, side))
             }
         )
         self.size = size
@@ -323,7 +326,7 @@ class ProgressObservation(ObservationWrapper, RecordConstructorArgs):
         return {
             Entry.FLAGS  : progress.flags[None],
             Entry.FRAMES : observation,
-            Entry.GRID   : progress.grid(self.size)[None]
+            Entry.GRID   : progress.grid(self.size, self.cells)[None]
         }
 
     def reset(
