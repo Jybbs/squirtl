@@ -4,18 +4,21 @@ since a worker process imports this module:
 
 - `SearchRollout`, the presses one worker plays from a snapshot, and
   `Ending`, what they reach
-- `Particle`, one copy of the game the search plays forward
+- `Particle`, one copy of the game the search plays forward, and `Square`,
+  the highest-ranked particle reached on one square under one set of flags
+  beside its outer-step count
 - `Frontier`, the particles and counters a checkpoint holds
 - `Iteration`, one iteration as a line of a run's `iterations`, and
   `Demotion`, a group it moved to a winner holding fewer flags
 - `SearchSettings`, the settings a search reads
 """
 
-from pydantic import Field, PositiveFloat, PositiveInt
+from pydantic import Field, NonNegativeInt, PositiveFloat, PositiveInt
 from typing   import Self
 
 from squirtl.emulator.schemas    import Range, Record, UnitInterval, processors
 from squirtl.environment.schemas import Snapshot
+from squirtl.reward.schemas      import Event, Position
 
 
 class Demotion(Record):
@@ -288,6 +291,37 @@ class Particle(Record):
         )
 
 
+class Square(Record):
+    """
+    One square reached under one set of flags, holding the highest-ranked
+    particle reached there and the outer steps that found a particle on it.
+    """
+
+    particle: Particle
+    """
+    The highest-ranked particle reached on the square under those flags.
+    """
+
+    seen: NonNegativeInt
+    """
+    The outer steps that found a particle on the square under those flags.
+    """
+
+    @property
+    def flags(self) -> frozenset[Event]:
+        """
+        Reads the flags set on the square.
+        """
+        return self.particle.snapshot.tally.events
+
+    @property
+    def position(self) -> Position:
+        """
+        Reads the map and coordinates of the square.
+        """
+        return self.particle.snapshot.tally.position
+
+
 class Frontier(Record):
     """
     What a search holds at the end of an iteration beside its arrays and its
@@ -307,7 +341,7 @@ class Frontier(Record):
     planning: dict[str, object]
     """
     The state of the generator drawing each rollout, each outer step's
-    count, and each rollback.
+    count, each lagging group's square, and each rollback.
     """
 
     presses: int
@@ -323,4 +357,11 @@ class Frontier(Record):
     winner: Particle
     """
     The best particle across the groups so far.
+    """
+
+    squares: list[Square] = []
+    """
+    Each square reached under each set of flags, holding its highest-ranked
+    particle and the count of outer steps that found a particle on it, empty
+    for a checkpoint recorded without them.
     """
