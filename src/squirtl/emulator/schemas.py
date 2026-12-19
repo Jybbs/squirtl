@@ -186,12 +186,15 @@ class EmulatorSettings(Record):
     unless its SHA-1 is the one pret/pokered lists.
     """
 
-    hold: PositiveInt = 2
+    hold: PositiveInt = 4
     """
     The frames a press holds its button down, since pret/pokered's
     `OverworldLoop` calls `DelayFrame` twice before each `JoypadOverworld`,
-    so the overworld reads the joypad every second frame and misses a press
-    held for one frame that falls between two reads.
+    reading the joypad every second frame, so four frames span two reads
+    and a direction Blue is not facing turns him on the first and starts
+    his walk on the second, while A or B still counts once at a prompt or
+    menu because `JoypadLowSensitivity` in `home/joypad2.asm` repeats a
+    held button only after 30 frames.
     """
 
     open_window: bool = False
