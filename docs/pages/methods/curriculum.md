@@ -19,6 +19,26 @@ A segment counts as solved once its window has reached Blue's bedroom and 95% of
 
 The drawing below plays a run made up for it over the site's model of the walk to the starter, in which a seeded model of an agent improving with training decides whether each episode succeeds, so it shows how the windows move rather than how fast a real run moves them. The model sets the flag for following Oak in on the press that brings Blue to the table behind him, and the flag for Oak asking Blue to choose on the press of A or B that closes the last of the four text boxes Oak's speech shows there, as the game does. Each segment takes a lane, which holds one episode of the batch at its start.
 
+## Holding Windows in Place
+
+Florensa et al.[^florensa2017] draw starts where the agent sometimes succeeds and never return them toward the goal, whereas Mhammedi and Cohan[^mhammedi2026] move a window forward wherever fewer than 20% of its recent episodes succeed. Setting `--curriculum.forward` to `0.01, 0.01` holds each window in place where it would otherwise move forward, since a 25-step window moves by a quarter step, which rounds to none, while every other curriculum setting and the reward stay as they are.
+
+The five PPO runs trained along the default curriculum first reach at least 29 of 30 sampled evaluation episodes at 753,664 to 1,261,568 steps, against 262,144 to 507,904 from the bedroom. Comparing them against five PPO seeds trained with `--curriculum.forward 0.01 0.01` scores each run by the step of the first evaluation in which at least 29 of 30 sampled episodes reach the goal. An evaluation about every 250,000 steps cannot separate runs closer than that.
+
+Held-window runs committed under `docs/runs/` stay out of the [Results](../results/index.md) pages' PPO lane along the curriculum, which keeps only runs trained at the default curriculum settings so no published comparison changes. The table below sets each seed's first evaluation reaching at least 29 of 30 sampled episodes from the bedroom, with moving windows, and with held windows beside its held run's directory under `docs/runs/`, and `mise write` rewrites it.
+
+<!-- held -->
+
+| **Seed** | **Bedroom** | **Moving Windows** | **Held Windows** | **Held Run** |
+|---|---|---|---|---|
+| 1 | 507,904 | 753,664 | not recorded | none |
+| 2 | 262,144 | 1,015,808 | not recorded | none |
+| 3 | 507,904 | 1,261,568 | not recorded | none |
+| 4 | 507,904 | 1,261,568 | not recorded | none |
+| 5 | 507,904 | 1,015,808 | not recorded | none |
+
+<!-- /held -->
+
 ## Playing Back a Start
 
 `squirtl watch` plays an episode that started along a demonstration from the bedroom, playing the demonstration's presses up to its start before the episode's own, while the return it reports counts the episode's own steps alone.
@@ -48,3 +68,5 @@ The table below is written from the help `squirtl train` prints for each `--curr
 [^salimans2018]: Salimans and Chen 2018. "Learning Montezuma's Revenge from a Single Demonstration." arXiv:1812.03381. <https://arxiv.org/abs/1812.03381>
 
 [^mhammedi2026]: Mhammedi and Cohan 2026. "Decoupling Exploration and Policy Optimization: Uncertainty Guided Tree Search for Hard Exploration." arXiv:2603.22273v4. <https://arxiv.org/abs/2603.22273v4>
+
+[^florensa2017]: Florensa et al. 2017. "Reverse Curriculum Generation for Reinforcement Learning." *Proceedings of the 1st Annual Conference on Robot Learning*, PMLR 78: 482–495. <https://proceedings.mlr.press/v78/florensa17a.html>

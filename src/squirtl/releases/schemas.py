@@ -33,7 +33,9 @@ from urllib.request  import Request, urlopen
 
 from squirtl.agent.checkpoint import Weights
 from squirtl.agent.schemas    import Algorithm
-from squirtl.docs.results     import ReleaseSettings, Results, addresses
+from squirtl.docs.results     import (
+    ReleaseSettings, Results, addresses, default_curriculum
+)
 from squirtl.emulator.schemas import EmulatorSettings, Record
 from squirtl.runs.schemas     import Run, RunListing, Start
 
@@ -254,7 +256,10 @@ class ReleaseManifest(ReleaseSettings):
             Run.read(Run.folder / directory.name)
             for directory in Results.directories()
         ]
-        trained = [run for run in committed if not run.searches]
+        trained = [
+            run for run in committed
+            if not run.searches and default_curriculum(run.settings.curriculum)
+        ]
         settings.check_recommends({run.name for run in trained})
         followed = sorted(
             {run.name for run in committed if run.searches}
