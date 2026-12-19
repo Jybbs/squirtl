@@ -4,12 +4,16 @@ import { configDefaults, defineConfig } from 'vitest/config'
 
 import { projectFacts }                 from '../lib/config/manifest.ts'
 import { cacheDir, docsDir, repoRoot }  from '../lib/config/paths.ts'
+import { failSkips }                    from '../lib/config/skips.ts'
 
 const { gate } = projectFacts(import.meta.url)
 
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
-  plugins  : [vueJsx()],
+  plugins  : [
+    vueJsx(),
+    { name: 'fail-skips', configureVitest: ({ vitest }) => { vitest.config.reporters.push(failSkips()) } }
+  ],
   server   : { fs: { allow: [repoRoot(import.meta.url)] } },
   test     : {
     css                 : { include: [/\?raw$/u] },
