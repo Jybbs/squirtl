@@ -681,8 +681,17 @@ def test_the_default_hold_and_frames_per_step_turn_and_step_across_reads(
     }
 
     class OverworldCadence(StandIn):
+        """
+        Models `OverworldLoop`'s two-frame joypad read cadence, its
+        eight-pass walk, and `JoypadLowSensitivity`'s 30-frame button repeat
+        on top of `StandIn`.
+        """
 
         def __init__(self, gamerom: object, **options: object):
+            """
+            Places Blue on `(3, 6)` facing down with `(3, 5)` blocked and
+            starts the read clock at `phase`.
+            """
             super().__init__(gamerom, **options)
             self.blocked      = {(3, 5)}
             self.facing       = Button.DOWN
@@ -699,12 +708,21 @@ def test_the_default_hold_and_frames_per_step_turn_and_step_across_reads(
             stand(self.memory, Position(map=0, x=self.x, y=self.y))
 
         def button(self, input: str, delay: int = 1):
+            """
+            Holds `input` down for `delay` frames and resets the prompt
+            repeat counter.
+            """
             super().button(input, delay)
             self.held      = input
             self.held_for  = 0
             self.held_left = delay
 
         def tick(self, count: int):
+            """
+            Advances `count` frames, reading the pad on every second tick
+            to turn, walk, or clear motion, and counting prompt presses once
+            until `JoypadLowSensitivity`'s 30-frame repeat.
+            """
             super().tick(count)
 
             for _ in range(count):
