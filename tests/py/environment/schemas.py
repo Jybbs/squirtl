@@ -299,6 +299,17 @@ def test_the_pace_starts_at_the_first_length_and_limits_at_the_multiple_plus_the
     assert (pace.average, pace.limit(settings)) == (approx(29), 2058)
 
 
+def test_the_settings_default_party_off_when_absent_from_json():
+    """
+    Asserts that environment settings serialized before `party` was added
+    load with `party` off, so recorded runs and checkpoints remain readable.
+    """
+    recorded = loads(EnvironmentSettings().model_dump_json())
+    recorded.pop("party")
+
+    assert EnvironmentSettings.model_validate(recorded).party is False
+
+
 def test_the_settings_read_the_screen_and_the_clock_pyboy_declares():
     """
     Asserts that the settings keep a frame shape of PyBoy's `ROWS`

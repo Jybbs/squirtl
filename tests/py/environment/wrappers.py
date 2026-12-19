@@ -564,6 +564,31 @@ def test_a_snapshot_restores_the_observation_the_environment_held(
         assert_array_equal(restored[entry], values, err_msg=entry)
 
 
+def test_a_snapshot_restores_the_party_observation(made: Callable[..., Env]):
+    """
+    Asserts that a snapshot captured with `party` enabled restores the
+    emulator's party memory so the restored observation carries the same
+    party HP and level shares even after later steps overwrite memory.
+    """
+    env    = made(party=True)
+    memory = env.unwrapped.game_boy.emulator.memory
+
+    env.reset(seed=0)
+    memory[Symbol.W_PARTY_COUNT] = 1
+    memory[Symbol.W_PARTY_MONS + 1 : Symbol.W_PARTY_MONS + 3] = (12).to_bytes(2)
+    memory[Symbol.W_PARTY_MONS + 0x21] = 7
+    memory[Symbol.W_PARTY_MONS + 0x22 : Symbol.W_PARTY_MONS + 0x24] = (24).to_bytes(2)
+    observed, *_ = env.step(0)
+    snapshot     = env.get_wrapper_attr("capture")()
+
+    memory[Symbol.W_PARTY_COUNT] = 0
+    env.step(0)
+    restored, _ = env.reset(options={"snapshot": snapshot})
+
+    assert env.get_wrapper_attr("capture")() == snapshot
+    assert_array_equal(restored[Entry.PARTY], observed[Entry.PARTY], strict=True)
+
+
 def test_a_start_along_a_demonstration_takes_no_bedroom_limit(
     following: Callable[..., Env]
 ):
