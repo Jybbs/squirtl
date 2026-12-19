@@ -73,7 +73,7 @@ jobs:
     steps:
       - &checkout
         name : Check out the repository
-        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with : { persist-credentials: false }
 
       - name : Provision the tools and the caches the task reads
@@ -86,13 +86,13 @@ jobs:
 
       - name : Attach the task report
         if   : ${{ !cancelled() }}
-        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with : { if-no-files-found: error, name: "report-check-${{ strategy.job-index }}", path: .cache/reports, retention-days: 1 }
 
       - name : Attach the coverage report
         id   : attach
         if   : ${{ !cancelled() && matrix.report }}
-        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with : { name: "${{ matrix.report.name }}", path: "${{ matrix.report.path }}", retention-days: 14 }
 
   suite:
@@ -120,12 +120,12 @@ jobs:
 
       - name : Attach the task report
         if   : ${{ !cancelled() }}
-        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with : { if-no-files-found: error, name: "report-suite-${{ matrix.group }}", path: .cache/reports, retention-days: 1 }
 
       - name : Attach the coverage data
         if   : ${{ !cancelled() }}
-        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with : { if-no-files-found: error, name: "coverage-data-${{ matrix.group }}", path: .cache/coverage/data, retention-days: 1 }
 
   combine:
@@ -144,7 +144,7 @@ jobs:
         with : { tools: *package }
 
       - name : Download the coverage data of every machine
-        uses : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with : { path: .cache/coverage/parts, pattern: coverage-data-* }
 
       - name : mise run py:combine
@@ -153,7 +153,7 @@ jobs:
       - name : Attach the coverage report
         id   : attach
         if   : ${{ !cancelled() }}
-        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with : { name: coverage, path: .cache/coverage/html, retention-days: 14 }
 
   brief:
@@ -171,7 +171,7 @@ jobs:
         with : { tools: *package }
 
       - name : Download the task report of every job
-        uses : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with : { path: .cache/reports, pattern: report-* }
 
       - name : Write the summary and exit with the verdict
