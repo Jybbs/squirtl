@@ -21,21 +21,39 @@ const CURSOR = [
   '</span>'
 ].join('')
 
+const RULE = '<span class="fold-rule" aria-hidden="true"></span>'
+
+const TAG = /<details(?:\s[^>]*)?>|<summary>(.*?)<\/summary>|<\/details>/gu
+
 /**
  * Sets the game's menu cursor ahead of each `<summary>` a page writes, the
  * solid ▶ while its fold is shut and the ▼ once it opens, both drawn from the
- * game's font and hidden from assistive technology, with the words in a span
- * of their own, so `fold.css` swaps the two and the page stays bare HTML that
- * reads whole on GitHub.
+ * game's font and hidden from assistive technology, followed by the words in a
+ * span of their own and a hidden trailing hairline rule, and wraps each fold's
+ * content in `<div class="fold-body">` so `fold.css` swaps the cursor and drops
+ * a Denim margin rail beneath it while the page stays bare HTML that reads
+ * whole on GitHub.
  */
 export function foldCursors(md: MarkdownRenderer) {
   md.core.ruler.push('fold-cursors', state => {
+    const folds: boolean[] = []
     for (const token of state.tokens) {
       if (token.type !== 'html_block') continue
-      token.content = token.content.replaceAll(
-        /<summary>(.*?)<\/summary>/gu,
-        `<summary>${CURSOR}<span>$1</span></summary>`
-      )
+      token.content = token.content.replaceAll(TAG, (match, label?: string) => {
+        if (match.startsWith('<details')) {
+          folds.push(false)
+          return match
+        }
+        if (label !== undefined) {
+          const summary = `<summary>${CURSOR}<span class="fold-label">${label}</span>${RULE}</summary>`
+          if (folds.length > 0 && !folds.at(-1)) {
+            folds[folds.length - 1] = true
+            return `${summary}<div class="fold-body">`
+          }
+          return summary
+        }
+        return folds.pop() ? '</div></details>' : match
+      })
     }
   })
 }
