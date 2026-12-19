@@ -1,5 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Audit the workflows and the composite action through zizmor, as annotations under GitHub Actions, passing any further arguments to zizmor"
+#MISE sources     = [".github/**", ".mise/config.toml", ".mise/mise.lock"]
 
 format=plain
 [[ -z "${GITHUB_ACTIONS:-}" ]] || format=github
