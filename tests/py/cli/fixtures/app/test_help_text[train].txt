@@ -322,6 +322,12 @@ Each of these exits 1 before any directory is made:
 │ --environment                 The steps after which TimeLimit truncates an   │
 │   .max-episode-steps INT      episode, by default the budget Pleines et al.  │
 │                               start each episode with. [default: 10240]      │
+│ --environment.party           Whether each observation includes beside the   │
+│                               frames each of the six party slots' HP as a    │
+│                               share of its maximum and its level as a share  │
+│                               of 100, every slot past wPartyCount reading as │
+│                               zero, as Pleines et al. observe. [default:     │
+│                               False]                                         │
 │ --evaluation.environments     The environments an evaluation plays its       │
 │   INT                         episodes across in parallel, each in a worker  │
 │                               process of its own, which defaults to the CPUs │
