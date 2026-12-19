@@ -101,6 +101,42 @@ describe('lanesOf’s lanes', () => {
 
 })
 
+describe('lanesOf’s steps and short runs', () => {
+  it('names each lane’s last evaluation steps and marks only runs that stopped short of their planned '
+   + 'steps', () => {
+    const dqn    = GROUPS[0]!
+    const first  = dqn.runs[0]!
+    const scores = first.scores.slice(0, 1)
+    const short  = {
+      ...dqn,
+      runs: [
+        { ...first, planned: 2_500_000, scores, step: 752_566 },
+        { ...first, planned: 2_500_000, scores, seed: 8, step: 759_968 }
+      ]
+    }
+    const drawn = lanesOf([short, ...GROUPS.slice(1)], 688, finalsWidth(688, null))
+
+    expect(drawn.lanes.map(lane => [lane.finals.step.text, lane.tab.step.text])).toStrictEqual([
+      ['0.75–0.76M steps', '0.75–0.76M'],
+      ['1.5M steps', '1.5M'],
+      ['1.5M steps', '1.5M'],
+      ['1.5M steps', '1.5M'],
+      ['1.5M steps', '1.5M']
+    ])
+    expect(drawn.lanes[0]!.rows.map(row => row.short!.end < row.short!.planned))
+      .toStrictEqual([true, true])
+    expect(drawn.lanes[0]!.bells.map(bell => bell.short)).toStrictEqual([true, true])
+    expect(drawn.lanes.slice(1).flatMap(lane => lane.rows.map(row => row.short))).toStrictEqual([
+      null, null, null, null, null, null
+    ])
+    expect(drawn.lanes.slice(1).flatMap(lane => lane.bells.map(bell => bell.short))).toStrictEqual([
+      false, false, false, false, false, false
+    ])
+    expect(axis(drawn.steps)).toContain('2.5')
+  })
+
+})
+
 describe('lanesOf’s axes', () => {
   it('titles both axes with the variable and its unit', () => {
     const drawn = at(688, null)

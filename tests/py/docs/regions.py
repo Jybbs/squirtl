@@ -169,6 +169,22 @@ def test_a_pair_of_identity_markers_takes_the_table_of_its_field():
     )
 
 
+def test_a_pair_of_shortfall_markers_takes_the_sentence_on_short_lanes():
+    """
+    Asserts that a page's pair of `shortfall` markers holds the sentence
+    `Results.shortfall` spells from the committed runs once written.
+    """
+    region = Region(
+        path = Path("page.md"),
+        text = "<!-- shortfall -->\n<!-- /shortfall -->\n"
+    )
+
+    assert region.written(TRAIN) == (
+        "<!-- shortfall -->\n\n" + table("shortfall", TRAIN) + "\n\n<!-- /shortfall -->\n"
+    )
+    assert table("shortfall", TRAIN) == Results.read().shortfall
+
+
 def test_a_pair_of_symbols_markers_takes_the_table_of_the_addresses():
     """
     Asserts that a page's pair of `symbols` markers holds the table of the

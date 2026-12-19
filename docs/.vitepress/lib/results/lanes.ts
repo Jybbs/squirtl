@@ -15,12 +15,14 @@ export type Side = 'curves' | 'finals'
 
 /**
  * One seed's run at the last evaluation, a line from its random share at
- * `from` to its own at `to` along the height `y`.
+ * `from` to its own at `to` along the height `y`, marked `short` where its
+ * last evaluation fell short of the steps it planned.
  */
 interface Bell {
-  from : number
-  to   : number
-  y    : number
+  from  : number
+  short : boolean
+  to    : number
+  y     : number
 }
 
 /**
@@ -62,7 +64,7 @@ export interface Lane {
   heads  : readonly PlotLabel[]
   odds   : readonly OddsLine[]
   rows   : readonly SeedRow[]
-  tab    : OddsLine
+  tab    : Tab
 }
 
 /**
@@ -92,14 +94,24 @@ export interface OddsLine {
 }
 
 /**
- * One seed's row of cells along the steps, the beat it traces out on, and the
- * clip it traces out through.
+ * The tab a folded last evaluation keeps, its verdict against random presses
+ * beneath the step at which the lane's runs last evaluated.
+ */
+export interface Tab extends OddsLine {
+  step : PlotLabel
+}
+
+/**
+ * One seed's row of cells along the steps, the beat it traces out on, the clip
+ * it traces out through, and where it stopped short of its planned steps,
+ * `null` where it reached them.
  */
 export interface SeedRow {
   cells : readonly Cell[]
   clip  : { width: number, x: number, y: number }
   hatch : { width: number, x: number } | null
   order : number
+  short : { end: number, planned: number } | null
   y     : number
 }
 
@@ -115,14 +127,16 @@ export interface Axis {
 /**
  * A lane's last evaluation: the group's interval as a band and its
  * interquartile mean as a line, random presses' interval and interquartile
- * mean behind it, each from left to right where the interval is `null`, and
- * the height the lane spans.
+ * mean behind it, each from left to right where the interval is `null`, the
+ * height the lane spans, and the label naming the steps at which its runs last
+ * evaluated.
  */
 interface Finals {
   interval : readonly [number, number]
   mean     : number
   random   : { interval: readonly [number, number], mean: number }
   span     : readonly [number, number]
+  step     : PlotLabel
 }
 
 /**
@@ -130,12 +144,13 @@ interface Finals {
  * the least height of a lane and the gap between lanes, the gap between the
  * two sides, the column of names at the left, the height of a name over a lane
  * that stacks, the column of verdicts and its gap, the tab a folded side
- * keeps, the room under the lanes for the axes, the drop of a verdict set over
- * its lane, the width under which the figure stacks, the share of the width the
- * last evaluation takes at rest, and the width over which a side folds.
+ * keeps, the room over the first lane for its step label and under the lanes
+ * for the axes, the drop of a verdict set over its lane, the width under which
+ * the figure stacks, the share of the width the last evaluation takes at rest,
+ * and the width over which a side folds.
  */
 export const LANES = {
-  drop    : 42,
+  drop    : 58,
   facts   : 212,
   factsAt : 12,
   fold    : 160,
@@ -145,11 +160,12 @@ export const LANES = {
   head    : 16,
   label   : 150,
   lane    : 45,
-  laneGap : 14,
+  laneGap : 26,
   rest    : 0.46,
   row     : 7,
   rowGap  : 2.5,
   tab     : 92,
+  top     : 18,
   wide    : 560
 } as const
 

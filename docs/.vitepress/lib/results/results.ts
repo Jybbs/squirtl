@@ -76,15 +76,18 @@ export interface Score {
 
 /**
  * One committed run, the agent's score at each evaluation beside the random
- * baseline's under the same seeds.
+ * baseline's under the same seeds, the environment steps its settings planned,
+ * and the step of its last evaluation.
  */
 interface Trained {
   agent      : Agent
   baseline   : Omit<Score, 'argmax' | 'step'> & { argmax: null, step: null }
   curriculum : boolean
   name       : string
+  planned    : number
   scores     : readonly Score[]
   seed       : number
+  step       : number
 }
 
 /**
@@ -164,6 +167,30 @@ export function meansOf(group: Group) {
       step    : interquartile(scores.map(score => score.step))
     }
   })
+}
+
+/**
+ * Formats a step count in millions from 100,000, in thousands from 1,000, and
+ * as an integer under it, trimming trailing zeros past two decimal places.
+ */
+function stepParts(step: number): readonly [string, string] {
+  if (step >= 100_000) return [String(Number((step / 1_000_000).toFixed(2))), 'M']
+  if (step >= 1_000) return [String(Number((step / 1_000).toFixed(1))), 'k']
+  return [count(step), '']
+}
+
+/**
+ * Spells the step at which `runs` last evaluated, as one figure where they
+ * agree and as a range from least to most otherwise.
+ */
+export function stepsOf(runs: readonly Pick<Trained, 'step'>[]): string {
+  const steps               = runs.map(run => run.step)
+  const [lowNum, lowUnit]   = stepParts(Math.min(...steps))
+  const [highNum, highUnit] = stepParts(Math.max(...steps))
+  if (lowNum === highNum && lowUnit === highUnit) return `${lowNum}${lowUnit}`
+  return lowUnit === highUnit
+    ? `${lowNum}–${highNum}${highUnit}`
+    : `${lowNum}${lowUnit}–${highNum}${highUnit}`
 }
 
 /**

@@ -81,6 +81,19 @@ describe('percent', () => {
   })
 })
 
+describe('stepsOf', () => {
+  it.each([
+    [[2_506_752, 2_506_752], '2.51M'],
+    [[2_502_656], '2.5M'],
+    [[753_503, 756_666, 752_566, 759_968, 755_609], '0.75–0.76M'],
+    [[50_000, 75_500], '50–75.5k'],
+    [[50_000, 1_500_000], '50k–1.5M'],
+    [[500], '500']
+  ] as const)('spells last evaluation steps %j as %s', (steps, text) => {
+    expect(results.stepsOf(steps.map(step => ({ step })))).toBe(text)
+  })
+})
+
 describe('verdictOf', () => {
   it.each([
     [[0.6, 1], 'above'],

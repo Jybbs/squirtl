@@ -198,6 +198,7 @@
       },
       "curriculum": false,
       "name": "dqn-bedroom-1",
+      "planned": 1500000,
       "scores": [
         {
           "argmax": null,
@@ -218,7 +219,8 @@
           "step": 1500000
         }
       ],
-      "seed": 1
+      "seed": 1,
+      "step": 1500000
     },
     {
       "agent": "ppo",
@@ -230,6 +232,7 @@
       },
       "curriculum": false,
       "name": "ppo-bedroom-2",
+      "planned": 1500000,
       "scores": [
         {
           "argmax": 0,
@@ -250,7 +253,8 @@
           "step": 1500000
         }
       ],
-      "seed": 2
+      "seed": 2,
+      "step": 1500000
     },
     {
       "agent": "ppo",
@@ -262,6 +266,7 @@
       },
       "curriculum": false,
       "name": "ppo-bedroom-3",
+      "planned": 1500000,
       "scores": [
         {
           "argmax": 0.25,
@@ -282,7 +287,8 @@
           "step": 1500000
         }
       ],
-      "seed": 3
+      "seed": 3,
+      "step": 1500000
     },
     {
       "agent": "ppo",
@@ -294,6 +300,7 @@
       },
       "curriculum": true,
       "name": "ppo-curriculum-4",
+      "planned": 1500000,
       "scores": [
         {
           "argmax": 0.75,
@@ -314,7 +321,8 @@
           "step": 1500000
         }
       ],
-      "seed": 4
+      "seed": 4,
+      "step": 1500000
     },
     {
       "agent": "ppo",
@@ -326,6 +334,7 @@
       },
       "curriculum": true,
       "name": "ppo-curriculum-5",
+      "planned": 1500000,
       "scores": [
         {
           "argmax": 1,
@@ -346,7 +355,8 @@
           "step": 1500000
         }
       ],
-      "seed": 5
+      "seed": 5,
+      "step": 1500000
     },
     {
       "agent": "pqn",
@@ -358,6 +368,7 @@
       },
       "curriculum": false,
       "name": "pqn-bedroom-6",
+      "planned": 1500000,
       "scores": [
         {
           "argmax": null,
@@ -378,7 +389,8 @@
           "step": 1500000
         }
       ],
-      "seed": 6
+      "seed": 6,
+      "step": 1500000
     },
     {
       "agent": "pqn",
@@ -390,6 +402,7 @@
       },
       "curriculum": true,
       "name": "pqn-curriculum-7",
+      "planned": 1500000,
       "scores": [
         {
           "argmax": null,
@@ -410,7 +423,8 @@
           "step": 1500000
         }
       ],
-      "seed": 7
+      "seed": 7,
+      "step": 1500000
     }
   ]
 }
