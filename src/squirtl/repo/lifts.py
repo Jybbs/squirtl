@@ -825,7 +825,7 @@ class ActionLifts(Manager):
                 copy2(file, root / file)
 
             before = cls.pins(Path.cwd())
-            run(cls.pinact, check=True, cwd=root)
+            run(cls.pinact, capture_output=True, check=True, cwd=root)
             after = cls.pins(root)
 
         lifts = {
@@ -856,7 +856,7 @@ class ActionLifts(Manager):
         checkout.run(
             *self.pinact,
             *chain.from_iterable(
-                ("-i", f"^{escape(lift.name)}(/|@)") for lift in self.lifts
+                ("-i", f"^{escape(lift.name)}(/|$)") for lift in self.lifts
             )
         )
 
@@ -1401,14 +1401,14 @@ class ToolLifts(Manager):
         Reads mise's report of the tools the project config pins, which
         `--local` keeps to the project, then of the floor named at the
         release the config sets, keeping each entry naming a newer release,
-        and dates each.
+        and dates each. Queries each pinned tool and the floor with
+        `--minimum-release-age 0` so releases still inside the window appear
+        as waiting.
         """
+        floor    = MiseConfig.read().min_version
         reported = {
             tool: entry
-            for arguments in (
-                ["--local"],
-                [f"{cls.floor}@{MiseConfig.read().min_version}"]
-            )
+            for arguments in (["--local"], [f"{cls.floor}@{floor}"])
             for tool, entry in parsed(
                 dict[str, OutdatedTool],
                 "mise",
@@ -1421,15 +1421,18 @@ class ToolLifts(Manager):
         }
 
         pinned = {
-            tool: entries[0]["requested_version"]
-            for tool, entries in loads_json(
-                check_output(["mise", "ls", "--local", "--json"], text=True)
-            ).items()
+            cls.floor: floor,
+            **{
+                tool: entries[0]["requested_version"]
+                for tool, entries in loads_json(
+                    check_output(["mise", "ls", "--local", "--json"], text=True)
+                ).items()
+            }
         }
 
         def held(tool: str) -> tuple[Waiting, ...]:
             return Waiting.within(
-                tool,
+                "mise" if tool == cls.floor else tool,
                 reported[tool].bump if tool in reported else pinned[tool],
                 {
                     release.version: release.created
@@ -1438,6 +1441,8 @@ class ToolLifts(Manager):
                         "mise",
                         "ls-remote",
                         "--json",
+                        "--minimum-release-age",
+                        "0",
                         tool
                     )
                 }

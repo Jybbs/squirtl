@@ -150,11 +150,14 @@ def pinact(monkeypatch: MonkeyPatch):
                 def move(line):
                     found = re.search(r"uses *: *(\\S+?)@[0-9a-f]{{40}}", line)
                     if found and any(
-                        re.search(pattern, found[1] + "@") for pattern in only
+                        re.search(pattern, found[1]) for pattern in only
                     ):
-                        return re.sub(
+                        updated = re.sub(
                             r"@[0-9a-f]{{40}}( *#.*)?$", "@{TARGET} # v5.0.0", line
                         )
+                        if updated != line:
+                            sys.stderr.write(f"-{{line}}\\n+{{updated}}\\n")
+                        return updated
                     return line
 
                 for file in Path(".github").rglob("*.yml"):
@@ -1364,6 +1367,7 @@ def test_a_site_lift_with_no_listed_time_stays_undated(
     ]
 )
 def test_an_action_lift_reads_its_current_version_from_the_comment_on_its_pin(
+    capsys   : CaptureFixture[str],
     checkout : Callable[[Mapping[str, str]], None],
     comment  : str,
     current  : str,
@@ -1371,8 +1375,9 @@ def test_an_action_lift_reads_its_current_version_from_the_comment_on_its_pin(
 ):
     """
     Pins the version a commit pin reads as, the commit itself where no
-    comment follows it, and that the lift moves it to the commit and the
-    version `pinact` writes.
+    comment follows it, that the lift moves it to the commit and the version
+    `pinact` writes, and that read-only runs capture `pinact` output off
+    standard error.
     """
     checkout(
         {
@@ -1390,10 +1395,13 @@ def test_an_action_lift_reads_its_current_version_from_the_comment_on_its_pin(
         }
     )
 
-    (lift,) = ActionLifts.read().lifts
+    (lift,)  = ActionLifts.read().lifts
+    captured = capsys.readouterr()
 
     assert (lift.current, lift.newest, lift.target) == (current, "v5.0.0", TARGET)
     assert lift.home == Path(".github")
+    assert captured.out == ""
+    assert captured.err == ""
 
 
 @mark.parametrize(
@@ -1735,6 +1743,8 @@ def test_an_action_write_moves_the_commit_in_every_file_naming_it(
                     runs-on: ubuntu-latest
                     steps:
                       - uses: actions/checkout@{PINNED}
+                      - uses: actions/checkout/sub@{PINNED}
+                      - uses: actions/checkout-extra@{other}
                       - uses: other/action@{other}
                 """
             )
@@ -1760,6 +1770,8 @@ def test_an_action_write_moves_the_commit_in_every_file_naming_it(
         encoding = "utf-8"
     )
     assert f"actions/checkout@{TARGET} # v5.0.0" in written
+    assert f"actions/checkout/sub@{TARGET} # v5.0.0" in written
+    assert f"actions/checkout-extra@{other}" in written
     assert f"other/action@{other}" in written
 
 
@@ -3078,11 +3090,20 @@ def test_the_tools_read_each_entry_naming_a_newer_release_beside_the_floor(
     when = datetime.now(UTC) - timedelta(hours=1)
 
     fp.register(
-        ["mise", "ls-remote", "--json", "node"],
+        ["mise", "ls-remote", "--json", "--minimum-release-age", "0", "aqua:jdx/mise"],
+        stdout = dumps(
+            [
+                {"created_at": "2026-10-01T00:00:00Z", "version": "2026.10.25"},
+                {"created_at": when.isoformat(), "version": "2026.10.26"}
+            ]
+        )
+    )
+    fp.register(
+        ["mise", "ls-remote", "--json", "--minimum-release-age", "0", "node"],
         stdout = dumps([{"created_at": "2026-01-01T00:00:00Z", "version": "26.12.1"}])
     )
     fp.register(
-        ["mise", "ls-remote", "--json", "uv"],
+        ["mise", "ls-remote", "--json", "--minimum-release-age", "0", "uv"],
         stdout = dumps(
             [
                 {"created_at": "2026-10-01T00:00:00Z", "version": "0.13.0"},
@@ -3108,7 +3129,10 @@ def test_the_tools_read_each_entry_naming_a_newer_release_beside_the_floor(
     tools     = ToolLifts.read()
     floor, uv = tools.lifts
 
-    assert [(wait.name, wait.version) for wait in tools.waiting] == [("uv", "0.13.1")]
+    assert [(wait.name, wait.version) for wait in tools.waiting] == [
+        ("mise", "2026.10.26"),
+        ("uv", "0.13.1")
+    ]
     assert tools.waiting[0].cells[2] == f"{when + timedelta(days=3):%Y-%m-%d %H:%M} UTC"
 
     assert (floor.name, floor.current, floor.newest, floor.released) == (
