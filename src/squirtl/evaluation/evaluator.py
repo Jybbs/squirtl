@@ -26,6 +26,8 @@ from squirtl.environment.schemas import Outcome
 from squirtl.environment.workers import ignore_interrupts
 from squirtl.evaluation.schemas  import Evaluation, EvaluationSettings
 
+STICKY = 0.25
+
 
 class Policy(Record):
     """
@@ -39,6 +41,9 @@ class Policy(Record):
       `network` scores highest the rest of the time, the highest value of a
       Q-network or the largest logit of PPO's policy
 
+    Where `sticky` is nonzero, each step past an episode's first repeats
+    the previous step's action with probability `sticky` instead of taking
+    the policy's choice, as Gymnasium's `StickyAction` repeats an action.
     Each environment's random draws come from that environment's own action
     space, which the evaluation seeds for each episode.
     """
@@ -65,8 +70,19 @@ class Policy(Record):
     PPO's policy, in place of the epsilon-greedy choice.
     """
 
+    sticky: UnitInterval = 0.0
+    """
+    The chance that each step past an episode's first repeats the previous
+    step's action in place of the policy's choice.
+    """
+
     @inference_mode()
-    def act(self, observations: Mapping[str, ndarray], spaces: Sequence[Discrete]) -> ndarray:
+    def act(
+        self,
+        observations : Mapping[str, ndarray],
+        spaces       : Sequence[Discrete],
+        previous     : Sequence[int | None] | None = None
+    ) -> ndarray:
         """
         Chooses each environment's action from the batch of `observations`,
         which the network scores without building an autograd graph.
@@ -75,27 +91,47 @@ class Policy(Record):
         - Where `sampled` holds, takes the largest of each logit plus Gumbel
           noise that space's generator draws, which samples an action from the
           softmax of the logits as PPO's training does
-        - Otherwise samples an action from each space and then draws from its
-          generator whether to keep it or take the action the network scores
-          highest
+        - Otherwise where `epsilon` is nonzero, samples an action from each
+          space and draws from its generator whether to keep it or take the
+          action the network scores highest, and where `epsilon` is zero
+          takes the highest-scoring action directly
+        - Where `sticky` is nonzero and `previous` holds an episode's last
+          action, repeats that action with probability `sticky` using the
+          space's generator, as Gymnasium's `StickyAction` does
 
         Returns:
             One action per environment, a `(len(spaces),)` array of `int64`.
         """
         if self.network is None:
-            return array([space.sample() for space in spaces])
+            chosen = array([space.sample() for space in spaces])
+        else:
+            scores = self.network(tensors(self.device, observations))
 
-        scores = self.network(tensors(self.device, observations))
+            if self.sampled:
+                noise = array(
+                    [space.np_random.gumbel(size=space.n) for space in spaces]
+                )
+                chosen = (scores.numpy(force=True) + noise).argmax(1)
+            elif self.epsilon:
+                actions = array([space.sample() for space in spaces])
+                explore = array(
+                    [space.np_random.random() < self.epsilon for space in spaces]
+                )
+                chosen = where(explore, actions, scores.argmax(1).numpy(force=True))
+            else:
+                chosen = scores.argmax(1).numpy(force=True)
 
-        if self.sampled:
-            noise = array([space.np_random.gumbel(size=space.n) for space in spaces])
+        if not self.sticky or previous is None:
+            return chosen
 
-            return (scores.numpy(force=True) + noise).argmax(1)
-
-        actions = array([space.sample() for space in spaces])
-        explore = array([space.np_random.random() < self.epsilon for space in spaces])
-
-        return where(explore, actions, scores.argmax(1).numpy(force=True))
+        return array(
+            [
+                last
+                if last is not None and space.np_random.random() < self.sticky
+                else action
+                for action, last, space in zip(chosen, previous, spaces, strict=True)
+            ]
+        )
 
 
 class Evaluator(AbstractContextManager):
@@ -169,7 +205,8 @@ class Evaluator(AbstractContextManager):
             argmax   = None,
             goal     = self.goal,
             outcomes = self.play(Policy()),
-            step     = None
+            step     = None,
+            sticky   = None
         )
 
     def evaluate(self, weights: Weights) -> Evaluation:
@@ -179,9 +216,12 @@ class Evaluator(AbstractContextManager):
         for PPO sampling each action from its policy, as Schulman et al.
         score PPO, and again taking its most likely action at every step, as
         Mhammedi and Cohan play the rollouts choosing their best checkpoint
-        and as Stable-Baselines3's `evaluate_policy` plays by default. The
-        network is built anew, under a fork of PyTorch's global generator,
-        so the evaluation leaves the agent and that generator as they were.
+        and as Stable-Baselines3's `evaluate_policy` plays by default, and
+        for every agent once more at its most likely action under sticky
+        actions repeating the previous step's action with probability 0.25,
+        as Machado et al. test robustness in Section 5.2. The network is
+        built anew, under a fork of PyTorch's global generator, so the
+        evaluation leaves the agent and that generator as they were.
 
         Raises:
             ValueError: Where the entries of `weights` differ from the
@@ -205,14 +245,14 @@ class Evaluator(AbstractContextManager):
             network = network.to(self.device),
             sampled = sampled
         )
+        greedy = policy.model_copy(update={"epsilon": 0.0, "sampled": False})
 
         return Evaluation(
-            argmax = self.play(
-                policy.model_copy(update={"sampled": False})
-            ) if sampled else None,
+            argmax   = self.play(greedy) if sampled else None,
             goal     = self.goal,
             outcomes = self.play(policy),
-            step     = weights.step
+            step     = weights.step,
+            sticky   = self.play(greedy.model_copy(update={"sticky": STICKY}))
         )
 
     def play(self, policy: Policy) -> list[Outcome]:
@@ -228,8 +268,9 @@ class Evaluator(AbstractContextManager):
         Returns:
             What each episode reached, in the order of their numbers.
         """
-        numbers  = count()
-        playing  = [next(numbers) for _ in range(self.envs.num_envs)]
+        numbers = count()
+        playing = [next(numbers) for _ in range(self.envs.num_envs)]
+        previous: list[int | None] = [None] * len(playing)
         spaces   = [deepcopy(self.envs.single_action_space) for _ in playing]
         ended    = ones(len(playing), bool)
         outcomes = {}
@@ -237,6 +278,7 @@ class Evaluator(AbstractContextManager):
         while len(outcomes) < self.settings.episodes:
             if ended.any():
                 for slot in flatnonzero(ended):
+                    previous[slot] = None
                     spaces[slot].seed(self.seeds(playing[slot])[1])
 
                 observations, _ = self.envs.reset(
@@ -244,9 +286,9 @@ class Evaluator(AbstractContextManager):
                     seed    = [self.seeds(number)[0] for number in playing]
                 )
 
-            observations, _, terminated, truncated, info = self.envs.step(
-                policy.act(observations, spaces)
-            )
+            actions  = policy.act(observations, spaces, previous)
+            previous = actions.tolist()
+            observations, _, terminated, truncated, info = self.envs.step(actions)
             ended = terminated | truncated
 
             for slot in flatnonzero(ended):
