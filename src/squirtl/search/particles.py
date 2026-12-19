@@ -160,8 +160,7 @@ class Search:
         """
         Reads whether the winner has set the goal, as it has once a particle
         sets it and the iteration consolidates, since consolidating makes
-        the highest-ranked particle holding the goal the winner, even where
-        one without it has earned more through its extra new squares.
+        the highest-ranked particle holding the goal the winner.
         """
         return self.goal in self.winner.snapshot.tally.events
 
@@ -244,18 +243,18 @@ class Search:
 
     def iterate(self) -> Generator[int, None, float | None]:
         """
-        Runs one iteration of Algorithm 2, yielding the presses taken after
-        each outer step. The predictor first starts the updates owed for
-        what earlier iterations observed, which run while the workers play
-        the iteration's rollouts, so each score until the iteration's end
-        reads the predictor as it stood before them. A group ranking below
-        the winner on reward then moves to it, recorded in `demotions`
-        where the winner holds fewer flags, and each group draws its outer
-        steps. Once each has played them, or the search has finished, the
-        updates are waited for, each group consolidates on its winner, and
-        the best of those and the last winner, scored afresh by the updated
-        predictor, becomes the winner, or the best particle holding the goal
-        where one does.
+        Runs one iteration of Algorithm 2, yielding the presses taken
+        after each outer step. The predictor first starts the updates owed
+        for what earlier iterations observed, which run while the workers
+        play the iteration's rollouts, so each score until the iteration's
+        end reads the predictor as it stood before them. A group ranking
+        strictly below the winner before uncertainty then moves to it,
+        recorded in `demotions` where the winner holds fewer flags, and
+        each group draws its outer steps. Once each has played them, or
+        the search has finished, the updates are waited for, each group
+        consolidates on its winner, and the best of those and the last
+        winner, scored afresh by the updated predictor, becomes the winner,
+        or the best particle holding the goal where one does.
 
         Returns:
             The mean loss over the predictor's updates, as `Novelty.wait`
@@ -266,7 +265,7 @@ class Search:
         self.demotions = []
 
         for index, group in enumerate(self.groups):
-            if (winner := group.winner).reward < self.winner.reward:
+            if (winner := group.winner).progress < self.winner.progress:
                 if winner.flags > self.winner.flags:
                     self.demotions.append(
                         Demotion(

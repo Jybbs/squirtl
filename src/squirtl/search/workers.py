@@ -57,8 +57,8 @@ def roll(rollout: SearchRollout) -> Ending:
     last Pokémon, and where `rollout` halts and a press has set a flag the
     reward pays. A new square leaves the rollout playing, whereas line 8 of
     Mhammedi and Cohan's Algorithm 1 halts on any rise in reward. The ending
-    holds the total `Progress` pays every term, and depends on `rollout`
-    alone, whichever process runs it.
+    holds the reward `RewardSettings.total` pays the flags set, and depends
+    on `rollout` alone, whichever process runs it.
     """
     observation, _ = environment.reset(options={"snapshot": rollout.snapshot})
 
@@ -69,8 +69,7 @@ def roll(rollout: SearchRollout) -> Ending:
     frames      = [observation[Entry.FRAMES][-1]]
     pressed     = bytearray()
     blackout    = False
-    # Prose flags this until https://github.com/Jybbs/prose/issues/733 ships
-    start = progress.total, game_boy.tiles  # prose: ignore[inlinable-bindings]
+    start       = len(progress.since), game_boy.tiles
 
     for action in rollout.presses:
         observation, *_ = environment.step(action)
@@ -87,10 +86,10 @@ def roll(rollout: SearchRollout) -> Ending:
         dead = blackout or (
             progress.events       == rollout.snapshot.tally.events
             and progress.position == rollout.snapshot.tally.position
-            and (progress.total, game_boy.tiles) == start
+            and (len(progress.since), game_boy.tiles) == start
         ),
         frames   = b"".join(frames[1:]),
         presses  = bytes(pressed),
-        reward   = progress.total,
+        reward   = overworld.reward.total(progress.earned),
         snapshot = environment.get_wrapper_attr("capture")()
     )

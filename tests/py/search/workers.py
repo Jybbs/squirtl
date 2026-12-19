@@ -243,7 +243,8 @@ def test_a_rollout_back_on_its_square_past_a_new_one_is_alive(
 ):
     """
     Asserts that a rollout stepping onto a new square and back onto the one
-    it started on survives, since the new square raised its total.
+    it started on survives, whereas a second rollout retracing that same
+    square and back ends dead until a new flag reopens it.
     """
     def step(game_boy: GameBoy):
         """
@@ -253,7 +254,54 @@ def test_a_rollout_back_on_its_square_past_a_new_one_is_alive(
 
     pressing_after(step, monkeypatch)
 
-    assert not playing(b"\x00\x00", halting=False).dead
+    first  = playing(b"\x00\x00", halting=False)
+    second = playing(b"\x00\x00", halting=False, snapshot=first.snapshot)
+
+    assert (first.dead, second.dead) == (False, True)
+
+
+@mark.usefixtures("booted")
+def test_a_rollout_retracing_a_square_reopened_by_a_flag_is_alive(
+    playing: Callable[..., Ending]
+):
+    """
+    Asserts that after a flag sets, a rollout stepping onto a square visited
+    before the flag and back onto its starting square survives because the
+    square is new since the newest flag.
+    """
+    def step(game_boy: GameBoy):
+        """
+        Moves the player one square across and back on alternate presses.
+        """
+        game_boy.emulator.memory[Symbol.W_X_COORD] ^= 1
+
+    with MonkeyPatch.context() as patch:
+        pressing_after(step, patch)
+
+        explored = playing(b"\x00\x00", halting=False)
+
+    assert not explored.dead
+
+    with MonkeyPatch.context() as patch:
+        pressing_after(
+            effect = lambda game_boy: set_event(
+                Event.EVENT_OAK_APPEARED_IN_PALLET,
+                game_boy.emulator.memory
+            ),
+            monkeypatch = patch
+        )
+
+        flagged = playing(b"\x00", snapshot=explored.snapshot)
+
+    assert not flagged.dead
+
+    with MonkeyPatch.context() as patch:
+        pressing_after(step, patch)
+
+        reopened = playing(b"\x00\x00", halting=False, snapshot=flagged.snapshot)
+
+    assert not reopened.dead
+    assert len(reopened.snapshot.tally.since_flag) == 2
 
 
 @mark.usefixtures("booted")
@@ -350,23 +398,22 @@ def test_a_rollout_stops_at_the_press_setting_a_flag(playing: Callable[..., Endi
     Asserts that a rollout of the button moving six squares a press plays on
     past the new squares its first two presses reach and stops on its third,
     which reaches square 18 and the first milestone, the reward it reports
-    paying that flag and the three new squares.
+    paying that flag alone.
     """
     ended = playing(b"\x06" * 8)
 
-    assert (ended.presses, ended.reward) == (b"\x06" * 3, approx(0.1 + 3 * 0.00025))
+    assert (ended.presses, ended.reward) == (b"\x06" * 3, approx(0.1))
 
 
 @mark.usefixtures("booted", "game")
 def test_a_rollout_that_does_not_halt_plays_every_press(playing: Callable[..., Ending]):
     """
     Asserts that a rollout bringing back a node plays every press past the
-    one setting a flag, the reward it reports paying the flag and each of
-    the eight new squares.
+    one setting a flag, the reward it reports paying the flag alone.
     """
     ended = playing(b"\x06" * 8, halting=False)
 
-    assert (ended.presses, ended.reward) == (b"\x06" * 8, approx(0.1 + 8 * 0.00025))
+    assert (ended.presses, ended.reward) == (b"\x06" * 8, approx(0.1))
 
 
 @mark.usefixtures("booted", "game")

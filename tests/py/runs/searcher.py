@@ -23,7 +23,6 @@ from common.processes import starts_processes
 from common.search    import PoolStandIn, assert_same_checkpoint, finish, iterations, lines, stop_at_thirty
 from common.search    import terminate_at_twenty
 from itertools        import pairwise
-from math             import fsum
 from multiprocessing  import get_context
 from pathlib          import Path
 from pytest           import MonkeyPatch, approx, mark, raises
@@ -31,7 +30,7 @@ from re               import findall
 from signal           import SIGINT, SIGTERM, Signals, getsignal, raise_signal
 
 from squirtl.emulator.schemas  import Cartridge
-from squirtl.reward.schemas    import RewardSettings
+from squirtl.reward.schemas    import Event, RewardSettings
 from squirtl.runs.schemas      import Run
 from squirtl.runs.searcher     import Searcher
 from squirtl.runs.settings     import RunSettings, Stream
@@ -221,19 +220,19 @@ def test_a_search_pays_its_winner_at_the_runs_reward_settings(
     searcher: Callable[..., Searcher]
 ):
     """
-    Asserts that a search run at a novelty of its own pays its winner what
-    those settings pay the terms its path earned, so the `reward` settings
+    Asserts that a search run at reward settings of its own pays its winner
+    what those settings pay the flags its path set, so the `reward` settings
     reach the search as they reach training.
     """
-    reward = RewardSettings(novelty=0.0005)
-    built  = searcher(reward=reward)
+    reward = RewardSettings(goal=0.4, milestone=0.15)
+    built  = searcher(reward=reward, steps=100_000)
 
     finish(built)
 
     earned = built.search.winner.snapshot.tally.earned
 
-    assert earned
-    assert built.search.winner.reward == approx(fsum(reward.shares(earned).values()))
+    assert reward.total(earned) > 0.0
+    assert built.search.winner.reward == approx(reward.total(earned))
 
 
 def test_a_search_reaching_its_goal_ends_writing_the_path_as_an_episode(
@@ -241,21 +240,31 @@ def test_a_search_reaching_its_goal_ends_writing_the_path_as_an_episode(
 ):
     """
     Asserts that a search whose presses reach the run's goal ends well short
-    of its steps, and writes the path its winner took as the one episode of
-    its `episodes`, which reaches the goal from Blue's bedroom and earns the
-    winner's reward, the novelty of each position it passes included.
+    of its steps, and writes the path its winner took as the one episode
+    of its `episodes`, which reaches the goal from Blue's bedroom and earns
+    the winner's flag reward beside the novelty of each position it passes,
+    while the iteration log records the winner's flags on every line.
     """
     built = searcher(steps=100_000)
     run   = finish(built)
 
     [episode] = run.recorded
+    recorded  = iterations(run)
 
     assert built.search.reached
     assert built.step < 100_000
     assert episode.recording == built.search.demonstration
     assert episode.length == len(built.search.demonstration.presses)
     assert run.settings.environment.goal in episode.flags
-    assert episode.reward == approx(built.search.winner.reward)
+    assert episode.reward > built.search.winner.reward
+    assert built.run.settings.reward.total(
+        built.search.winner.snapshot.tally.earned
+    ) == approx(built.search.winner.reward)
+    assert recorded[-1].flags == [
+        event for event in Event
+        if event in built.search.winner.snapshot.tally.events
+    ]
+    assert run.settings.environment.goal in recorded[-1].flags
 
 
 def test_a_search_records_itself_as_one_with_its_settings(

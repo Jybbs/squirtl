@@ -139,19 +139,25 @@ def ending(
     presses : bytes           = b"\x01",
     reward  : float           = 0.0,
     shade   : int             = 0,
+    squares : int             = 1,
     x       : int             = 0
 ) -> Ending:
     """
     Builds what a rollout of `presses` reached, one frame of `shade` per
     press and the environment `snapshot` builds from `events`, `shade`,
-    and `x`.
+    `squares`, and `x`.
     """
     return Ending(
         dead     = dead,
         frames   = bytes([shade]) * (72 * 80 * len(presses)),
         presses  = presses,
         reward   = reward,
-        snapshot = snapshot(events, shade, x)
+        snapshot = snapshot(
+            events  = events,
+            shade   = shade,
+            squares = squares,
+            x       = x
+        )
     )
 
 
@@ -188,21 +194,22 @@ def lines(run: Run) -> list[Iteration]:
 
 
 def particle(
-    node   : int   = 0,
-    reward : float = 0.0,
-    score  : float = 0.0,
+    node    : int   = 0,
+    reward  : float = 0.0,
+    score   : float = 0.0,
     *,
-    events : Iterable[Event] = ()
+    events  : Iterable[Event] = (),
+    squares : int             = 1
 ) -> Particle:
     """
     Builds a particle on `node` holding `reward` and `score`, on the
-    environment `snapshot` builds from `events` and `node`.
+    environment `snapshot` builds from `events`, `squares`, and `node`.
     """
     return Particle(
         node     = node,
         reward   = reward,
         score    = score,
-        snapshot = snapshot(events, x=node)
+        snapshot = snapshot(events, squares=squares, x=node)
     )
 
 
@@ -219,18 +226,31 @@ def searched(search: Search) -> Search:
     return search
 
 
-def snapshot(events: Iterable[Event] = (), shade: int = 0, x: int = 0) -> Snapshot:
+def snapshot(
+    events  : Iterable[Event] = (),
+    shade   : int             = 0,
+    squares : int             = 1,
+    x       : int             = 0
+) -> Snapshot:
     """
     Builds the environment holding frames of `shade`, with the player on
-    square `x` of map 0 and `events` set, and with no state any emulator
-    could load.
+    square `x` of map 0, `squares` distinct squares reached since the newest
+    flag, and `events` set, and with no state any emulator could load.
     """
-    position = Position(map=0, x=x, y=0)
+    since = {Position(map=0, x=x, y=row) for row in range(squares)}
 
     return Snapshot(
-        frames    = compress(full((4, 72, 80), shade, uint8).tobytes()),
-        state     = b"",
-        tally     = ProgressTally.of({}, set(events), {}, position, {position}, 0),
+        frames = compress(full((4, 72, 80), shade, uint8).tobytes()),
+        state  = b"",
+        tally  = ProgressTally.of(
+            {},
+            set(events),
+            {},
+            Position(map=0, x=x, y=0),
+            since,
+            0,
+            since
+        ),
         timer_div = 3
     )
 
