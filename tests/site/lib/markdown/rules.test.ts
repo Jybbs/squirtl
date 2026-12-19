@@ -26,4 +26,13 @@ describe('markdownRules', () => {
 
     expect(html).toContain('class="footnote-run"')
   })
+
+  it('sets the cursor ahead of each fold’s summary', async () => {
+    const md   = await createMarkdownRenderer(process.cwd(), { config: markdownRules, math: true })
+    const html = await md.renderAsync('<details>\n<summary>A</summary>\n</details>\n', {
+      relativePath: 'a.md'
+    })
+
+    expect(html).toContain('<summary><span class="fold-cursor" aria-hidden="true">')
+  })
 })
