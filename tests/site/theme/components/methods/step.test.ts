@@ -24,10 +24,10 @@ describe('MethodsStep', () => {
     const wrapper = mount(MethodsStep)
 
     expect([status(wrapper), input.sliderState(wrapper)]).toStrictEqual([
-      'Step 10 of 10 · frame 17 of 17', ['169', 'Step 10, Left, frame 17 of 17']
+      'Step 10 of 10 · frame 19 of 19', ['189', 'Step 10, Left, frame 19 of 19']
     ])
     expect(wrapper.findAllComponents({ name: 'Chip' }).map(chip => chip.text()))
-      .toStrictEqual(['Heldframes1–2', 'Readframe1 or 2', 'Not drawnframes1–16', 'Returnedframe17'])
+      .toStrictEqual(['Heldframes1–4', 'Readframe1 or 2', 'Not drawnframes1–18', 'Returnedframe19'])
     const names: Record<string, string> = {
       a     : 'A',
       down  : 'Down',
@@ -69,7 +69,7 @@ describe('MethodsStep’s slider', () => {
     await control.trigger('pointermove', { buttons: 1, clientX: 165, clientY: 35, pointerType: 'mouse' })
     await control.trigger('pointermove', { buttons: 0, clientX: 5, clientY: 5, pointerType: 'mouse' })
 
-    expect(status(wrapper)).toBe('Step 4 of 10 · frame 17 of 17')
+    expect(status(wrapper)).toBe('Step 4 of 10 · frame 19 of 19')
   })
 
   it('steps back to the start of a row on Page Down', async () => {
@@ -80,7 +80,7 @@ describe('MethodsStep’s slider', () => {
     await input.pressKeys(thumb, 'PageDown')
     await nextTick()
 
-    expect(status(wrapper)).toBe('Step 10 of 10 · frame 1 of 17')
+    expect(status(wrapper)).toBe('Step 10 of 10 · frame 1 of 19')
   })
 })
 
@@ -102,7 +102,7 @@ describe('MethodsStep’s playback', () => {
 
     expect([first, held, status(wrapper)])
       .toStrictEqual([
-        'Step 1 of 10 · frame 1 of 17', 'Step 1 of 10 · frame 1 of 17', 'Step 1 of 10 · frame 2 of 17'
+        'Step 1 of 10 · frame 1 of 19', 'Step 1 of 10 · frame 1 of 19', 'Step 1 of 10 · frame 2 of 19'
       ])
   })
 
@@ -121,6 +121,6 @@ describe('MethodsStep’s playback', () => {
     await nextTick()
 
     expect([rested, status(wrapper)])
-      .toStrictEqual(['Step 1 of 10 · frame 17 of 17', 'Step 10 of 10 · frame 17 of 17'])
+      .toStrictEqual(['Step 1 of 10 · frame 19 of 19', 'Step 10 of 10 · frame 19 of 19'])
   })
 })

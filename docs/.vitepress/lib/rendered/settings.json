@@ -60,7 +60,7 @@
   },
   "emulator": {
     "cartridge": "data/rom.gb",
-    "hold": 2,
+    "hold": 4,
     "open_window": false
   },
   "environment": {
@@ -72,7 +72,7 @@
       80
     ],
     "frame_stack": 4,
-    "frames_per_step": 17,
+    "frames_per_step": 19,
     "goal": "EVENT_GOT_STARTER",
     "grid_size": 48,
     "max_episode_steps": 10240

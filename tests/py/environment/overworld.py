@@ -653,3 +653,140 @@ def test_the_unwrapped_environment_passes_gymnasiums_checks(made: Callable[..., 
     second close.
     """
     check_env(made().unwrapped)
+
+
+@mark.parametrize(
+    "phase",
+    [param(0, id="read-on-frame-1"), param(1, id="read-on-frame-2")]
+)
+def test_the_default_hold_and_frames_per_step_turn_and_step_across_reads(
+    cartridge   : Cartridge,
+    monkeypatch : MonkeyPatch,
+    phase       : int,
+    settings    : RewardSettings
+):
+    """
+    Asserts that at the default `hold` of 4 and `frames_per_step` of 19,
+    under `OverworldLoop`'s two-frame joypad read cadence, a direction
+    Blue is not facing turns him and moves him one square on open ground on
+    either read phase, the press after a turn still moves him, a direction
+    into a blocked square only turns him, and A or B at a prompt counts once
+    under `JoypadLowSensitivity`'s 30-frame repeat.
+    """
+    moves = {
+        Button.DOWN  : (0, 1),
+        Button.LEFT  : (-1, 0),
+        Button.RIGHT : (1, 0),
+        Button.UP    : (0, -1)
+    }
+
+    class OverworldCadence(StandIn):
+        """
+        Models `OverworldLoop`'s two-frame joypad read cadence, its
+        eight-pass walk, and `JoypadLowSensitivity`'s 30-frame button repeat
+        on top of `StandIn`.
+        """
+
+        def __init__(self, gamerom: object, **options: object):
+            """
+            Places Blue on `(3, 6)` facing down with `(3, 5)` blocked and
+            starts the read clock at `phase`.
+            """
+            super().__init__(gamerom, **options)
+            self.blocked      = {(3, 5)}
+            self.facing       = Button.DOWN
+            self.clock        = phase
+            self.held         = None
+            self.held_for     = 0
+            self.held_left    = 0
+            self.moving       = None
+            self.prompts      = 0
+            self.target       = None
+            self.walk_counter = 0
+            self.x            = 3
+            self.y            = 6
+            stand(self.memory, Position(map=0, x=self.x, y=self.y))
+
+        def button(self, input: str, delay: int = 1):
+            """
+            Holds `input` down for `delay` frames and resets the prompt
+            repeat counter.
+            """
+            super().button(input, delay)
+            self.held      = input
+            self.held_for  = 0
+            self.held_left = delay
+
+        def tick(self, count: int):
+            """
+            Advances `count` frames, reading the pad on every second tick
+            to turn, walk, or clear motion, and counting prompt presses once
+            until `JoypadLowSensitivity`'s 30-frame repeat.
+            """
+            super().tick(count)
+
+            for _ in range(count):
+                pressed = self.held if self.held_left > 0 else None
+
+                if pressed in (Button.A, Button.B):
+                    if self.held_for == 0 or self.held_for >= 30:
+                        self.prompts += 1
+
+                    self.held_for += 1
+                else:
+                    self.held_for = 0
+
+                if self.clock % 2 == 0:
+                    if self.walk_counter > 0:
+                        self.walk_counter -= 1
+
+                        if self.walk_counter == 0 and self.target is not None:
+                            self.x, self.y = self.target
+                            self.target    = None
+                            stand(self.memory, Position(map=0, x=self.x, y=self.y))
+                    elif pressed in moves:
+                        if pressed != self.moving:
+                            self.facing = pressed
+                            self.moving = pressed
+                        else:
+                            self.facing = pressed
+                            dx, dy      = moves[pressed]
+                            nxt         = (self.x + dx, self.y + dy)
+
+                            if nxt not in self.blocked:
+                                self.target       = nxt
+                                self.walk_counter = 7
+                    else:
+                        self.moving = None
+
+                if self.held_left > 0:
+                    self.held_left -= 1
+
+                self.clock += 1
+
+    monkeypatch.setattr(console, "PyBoy", OverworldCadence)
+    env = Overworld(cartridge, EmulatorSettings(), EnvironmentSettings(), settings)
+    env.reset(seed=0)
+    emulator = env.game_boy.emulator
+    actions  = {button: index for index, button in enumerate(env.presses)}
+
+    for button, expected in (
+        (Button.RIGHT, (4, 6)),
+        (Button.RIGHT, (5, 6)),
+        (Button.UP,    (5, 5)),
+        (Button.LEFT,  (4, 5)),
+        (Button.DOWN,  (4, 6)),
+        (Button.LEFT,  (3, 6))
+    ):
+        env.step(actions[button])
+
+        assert (emulator.x, emulator.y, emulator.walk_counter) == (*expected, 0)
+
+    env.step(actions[Button.UP])
+
+    assert (emulator.x, emulator.y, emulator.facing) == (3, 6, Button.UP)
+
+    env.step(actions[Button.A])
+    env.step(actions[Button.B])
+
+    assert emulator.prompts == 2

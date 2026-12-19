@@ -246,8 +246,8 @@
           "type": "string"
         },
         "hold": {
-          "default": 2,
-          "description": "The frames a press holds its button down, since pret/pokered's\n`OverworldLoop` calls `DelayFrame` twice before each `JoypadOverworld`,\nso the overworld reads the joypad every second frame and misses a press\nheld for one frame that falls between two reads.",
+          "default": 4,
+          "description": "The frames a press holds its button down, since pret/pokered's\n`OverworldLoop` calls `DelayFrame` twice before each `JoypadOverworld`,\nreading the joypad every second frame, so four frames span two reads\nand a direction Blue is not facing turns him on the first and starts\nhis walk on the second, while A or B still counts once at a prompt or\nmenu because `JoypadLowSensitivity` in `home/joypad2.asm` repeats a\nheld button only after 30 frames.",
           "exclusiveMinimum": 0,
           "title": "Hold",
           "type": "integer"
@@ -314,8 +314,8 @@
           "type": "integer"
         },
         "frames_per_step": {
-          "default": 17,
-          "description": "The frames a step advances from its press, by default the fewest under\nwhich a direction pressed on open ground moves the player one square\nwhichever frame the press lands on.",
+          "default": 19,
+          "description": "The frames a step advances from its press, by default the fewest under\nwhich a direction pressed on open ground moves Blue one square\nwhichever way he faced and whichever frame the press lands on, covering\nthe two-frame `OverworldLoop` turn pass before the 16-frame walk.",
           "exclusiveMinimum": 0,
           "title": "Frames Per Step",
           "type": "integer"
