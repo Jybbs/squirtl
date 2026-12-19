@@ -134,8 +134,9 @@ export function takeawayOf(groups: readonly Reached[], step: number): string {
     : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`
   const rest   = groups.length - hits.length
   if (rest === 0) return `All ${groups.length} groups reach this flag: ${joined}.`
-  return `${hits.length} of ${groups.length} groups reach this flag: ${joined}. `
-       + `The remaining ${rest} stay at 0%.`
+  const verb   = hits.length === 1 ? 'reaches' : 'reach'
+  const tail   = rest === 1 ? 'The remaining group stays at 0%.' : `The remaining ${rest} stay at 0%.`
+  return `${hits.length} of ${groups.length} groups ${verb} this flag: ${joined}. ${tail}`
 }
 
 /**

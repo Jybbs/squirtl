@@ -98,19 +98,22 @@ describe('milestones formatting', () => {
     expect(milestones.episodesOf(ppoCur, 3)).toBe('59 of 60 episodes')
     expect(milestones.runsOf(ppoCur, 3)).toBe('2 of 2 runs')
 
-    const partial = milestones.takeawayOf(data.groups, 3)
-    const zeroMix = milestones.takeawayOf(data.groups, 4)
-    const zeroEq  = milestones.takeawayOf(equal, 4)
-    const allHit  = milestones.takeawayOf(three, 3)
+    const partial  = milestones.takeawayOf(data.groups, 3)
+    const oneLeft  = milestones.takeawayOf(data.groups.slice(0, 2), 3)
+    const zeroMix  = milestones.takeawayOf(data.groups, 4)
+    const zeroEq   = milestones.takeawayOf(equal, 4)
+    const allHit   = milestones.takeawayOf(three, 3)
 
     expect(partial)
       .toBe('2 of 5 groups reach this flag: PPO (60/60) and PPO, curriculum (59/60). '
           + 'The remaining 3 stay at 0%.')
+    expect(oneLeft)
+      .toBe('1 of 2 groups reaches this flag: PPO (60/60). The remaining group stays at 0%.')
     expect(zeroMix).toBe('No run has set it yet, with all 5 groups at 0%.')
     expect(zeroEq).toBe('No run has set it yet, with all 2 groups at 0 of 60 episodes.')
     expect(allHit)
       .toBe('All 3 groups reach this flag: PPO (60/60), PPO, curriculum (59/60), and Deep Q-network (30/30).')
 
-    for (const line of [partial, zeroMix, zeroEq, allHit]) expect(line).toBePublishedProse()
+    for (const line of [partial, oneLeft, zeroMix, zeroEq, allHit]) expect(line).toBePublishedProse()
   })
 })

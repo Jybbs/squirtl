@@ -173,15 +173,16 @@
 }
 
 .results-milestones-dial {
-  align-items   : center;
-  background    : var(--color-ground);
-  border        : var(--border-width-hairline) solid var(--color-rule);
-  border-radius : var(--radius-2);
-  display       : grid;
-  gap           : var(--spacing-2);
-  justify-items : center;
-  padding       : var(--spacing-3) var(--spacing-2);
-  text-align    : center;
+  align-items        : center;
+  background         : var(--color-ground);
+  border             : var(--border-width-hairline) solid var(--color-rule);
+  border-radius      : var(--radius-2);
+  display            : grid;
+  gap                : var(--spacing-2);
+  grid-template-rows : auto 1fr;
+  justify-items      : center;
+  padding            : var(--spacing-3) var(--spacing-2);
+  text-align         : center;
 }
 
 .results-milestones-dial:hover { border-color: var(--color-quiet); }
@@ -208,10 +209,19 @@
 .results-milestones-ring-val { position: absolute; }
 
 .results-milestones-dial-meta {
+  align-content : space-between;
+  align-self    : stretch;
   display       : grid;
   gap           : var(--spacing-1);
   justify-items : center;
 }
+
+.results-milestones-dial-detail {
+  display       : grid;
+  justify-items : center;
+}
+
+.results-milestones-dial-sep { display: none; }
 
 .results-milestones-who {
   align-items     : center;
@@ -284,10 +294,11 @@
   border-color : var(--color-link);
 }
 
-@container (width < 40rem) {
+@container (width < 36rem) {
   .results-milestones-dial:last-child:nth-child(odd) {
     grid-column           : 1 / -1;
     grid-template-columns : auto minmax(0, 1fr);
+    grid-template-rows    : auto;
     justify-items         : start;
     padding               : var(--spacing-2) var(--spacing-3);
     text-align            : start;
@@ -299,24 +310,36 @@
   }
 
   .results-milestones-dial:last-child:nth-child(odd) .results-milestones-dial-meta {
-    justify-items: start;
+    align-content : center;
+    align-self    : center;
+    justify-items : start;
+  }
+
+  .results-milestones-dial:last-child:nth-child(odd) .results-milestones-dial-detail {
+    display : inline;
+  }
+
+  .results-milestones-dial:last-child:nth-child(odd) .results-milestones-dial-sep {
+    display : inline;
   }
 }
 
-@container (width >= 40rem) {
+@container (width >= 36rem) {
   .results-milestones-rail {
-    gap                   : var(--spacing-3);
+    gap                   : var(--spacing-2);
     grid-template-columns : minmax(0, 1fr) auto;
-    padding               : var(--spacing-3) var(--spacing-4);
+    padding               : var(--spacing-3);
   }
 
   .results-milestones-nav-label { display: none; }
 
   .results-milestones-steps { gap: var(--spacing-1); }
 
+  .results-milestones-step { align-content: start; }
+
   .results-milestones-frontier {
     gap            : var(--spacing-1);
-    padding-inline : var(--spacing-2);
+    padding-inline : var(--spacing-1);
   }
 
   .results-milestones-frontier::before,
@@ -332,15 +355,12 @@
   }
 
   .results-milestones-step-caption {
-    color           : var(--color-quiet);
-    display         : block;
-    font-size       : var(--text-label);
-    line-height     : var(--leading-tight);
-    max-inline-size : 100%;
-    overflow        : hidden;
-    text-align      : center;
-    text-overflow   : ellipsis;
-    white-space     : nowrap;
+    color       : var(--color-quiet);
+    display     : block;
+    font-size   : var(--text-label);
+    line-height : var(--leading-tight);
+    text-align  : center;
+    text-wrap   : balance;
   }
 
   .results-milestones-step[data-state='on'] .results-milestones-step-caption {
@@ -357,8 +377,10 @@
     grid-template-columns : repeat(5, minmax(0, 1fr));
   }
 
+  .results-milestones-dial { padding: var(--spacing-3) var(--spacing-1); }
+
   .results-milestones-dial-name {
-    letter-spacing : var(--tracking-caps);
+    letter-spacing : calc(var(--tracking-caps) * 0.5);
     text-wrap      : balance;
     white-space    : normal;
   }
@@ -370,24 +392,6 @@
   }
 
   .results-milestones-seeds { grid-column: 1 / -1; }
-}
-
-@container (width >= 48rem) {
-  .results-milestones-rail { padding: var(--spacing-3) var(--spacing-5); }
-
-  .results-milestones-body {
-    gap     : var(--spacing-5);
-    padding : var(--spacing-5);
-  }
-
-  .results-milestones-dials { gap: var(--spacing-3); }
-
-  .results-milestones-tray {
-    grid-template-columns : minmax(0, 1fr) auto auto;
-    padding               : var(--spacing-3) var(--spacing-5);
-  }
-
-  .results-milestones-seeds { grid-column: auto; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

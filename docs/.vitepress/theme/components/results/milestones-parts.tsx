@@ -221,7 +221,11 @@ export function drawDial(entry: milestones.Reached, stops: number, n: number, pr
           <span aria-hidden="true" class={GLYPH} innerHTML={glyphOf(group)} />
           <span class="results-milestones-dial-name font-code font-semibold uppercase">{group.name}</span>
         </span>
-        <span class={DETAIL}>{`${milestones.runsOf(entry, n)} · ${entry.frontier + 1}/${stops}`}</span>
+        <span class={[DETAIL, 'results-milestones-dial-detail']}>
+          <span>{milestones.runsOf(entry, n)}</span>
+          <span aria-hidden="true" class="results-milestones-dial-sep">{' · '}</span>
+          <span>{`${entry.frontier + 1}/${stops}`}</span>
+        </span>
       </span>
     </button>
   )
