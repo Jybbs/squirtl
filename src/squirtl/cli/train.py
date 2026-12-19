@@ -58,7 +58,8 @@ def train(
       evaluation line that names no `argmax`
     - A `--curriculum.demonstration` directory holding no run, a run
       holding no episodes that no published release attaches, a run whose
-      episodes end at another `--environment.goal` than this run's, no
+      episodes end at another `--environment.goal` than this run's or that
+      recorded another action set than this run's, no
       episode reaching that goal from Blue's bedroom, or one whose presses
       on replay never set it or set it before the last of them
     - A checkpoint damaged, already holding the run's steps, or differing

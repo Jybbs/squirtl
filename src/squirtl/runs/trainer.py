@@ -148,8 +148,9 @@ class Trainer(Driver):
         Raises:
             FileNotFoundError: Where the directory they name holds no run.
             ValueError: Where its run ends its episodes at another goal than
-                        this run's, or holds no episode reaching its goal
-                        from Blue's bedroom.
+                        this run's, recorded another action set than this
+                        run's, or holds no episode reaching its goal from
+                        Blue's bedroom.
         """
         if (directory := self.settings.curriculum.demonstration) is None:
             return None
@@ -164,6 +165,26 @@ class Trainer(Driver):
             raise ValueError(
                 f"the demonstration {directory} ends its episodes at "
                 f"{theirs.name}, where this run ends them at {ours.name}"
+            )
+
+        recorded, chosen = (
+            settings.environment.presses
+            for settings in (demonstrated.settings, self.settings)
+        )
+
+        if recorded != chosen:
+            first, second = (
+                f"{len(presses)} presses ("
+                + ", ".join(
+                    "no press" if press is None else press.name for press in presses
+                )
+                + ")"
+                for presses in (recorded, chosen)
+            )
+
+            raise ValueError(
+                f"the demonstration {directory} recorded {first}, where this run "
+                f"chooses among {second}"
             )
 
         return demonstrated.demonstration

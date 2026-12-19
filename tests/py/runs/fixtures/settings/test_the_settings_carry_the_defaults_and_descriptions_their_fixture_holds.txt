@@ -181,7 +181,7 @@
             }
           ],
           "default": null,
-          "description": "The directory of the run whose shortest episode reaching the goal each\ntraining episode starts along, a run ending its episodes at the same\ngoal, or `None` to start every episode in Blue's bedroom.",
+          "description": "The directory of the run whose shortest episode reaching the goal each\ntraining episode starts along, a run ending its episodes at the same\ngoal and choosing among the same presses, or `None` to start every\nepisode in Blue's bedroom.",
           "title": "Demonstration"
         },
         "forward": {
@@ -284,6 +284,12 @@
           "$ref": "#/$defs/UnitInterval",
           "default": 0.9,
           "description": "The weight the moving average of the lengths of the bedroom episodes\nthat reached the goal gives each new length, whose default is the\nsmoothing factor of Mhammedi and Cohan's Table 8."
+        },
+        "buttons_only": {
+          "default": false,
+          "description": "Whether each step chooses among the six buttons alone, dropping the no\npress that otherwise stands as action 0 before A, B, and the four\ndirections. By default the no press stays, so every run and checkpoint\nrecorded before the setting loads and plays as it did.",
+          "title": "Buttons Only",
+          "type": "boolean"
         },
         "frame_shape": {
           "default": [
