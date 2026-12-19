@@ -40,17 +40,17 @@ jobs:
     steps:
       - &checkout
         name : Check out the repository
-        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with : { persist-credentials: false }
 
       - name : Install the subset and save its archive
         uses : $/.github/actions/provision
         with : { caches: "${{ matrix.caches }}", tools: "${{ matrix.tools }}" }
 
-      - name : Build each wheel `uv.lock` resolves from source and leave only those wheels and the index responses in uv's cache
+      - name : Build each dependency wheel `uv.lock` resolves from source and leave only those wheels and the index responses in uv's cache
         if   : matrix.caches == 'uv'
         run  : |
-          mise x -- uv sync --locked
+          mise x -- uv sync --locked --no-install-project
           mise x -- uv cache prune --ci
           find "$(mise x -- uv cache dir)" -path '*/sdists-v*/*' -type d -name src -prune -exec rm -rf {} +
 

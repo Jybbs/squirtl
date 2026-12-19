@@ -2,6 +2,9 @@ import { createMarkdownRenderer } from 'vitepress'
 import { describe, expect, it }   from 'vitest'
 
 import { markdownRules } from '../../../../docs/.vitepress/lib/markdown/rules.ts'
+import { freshRenderer } from '../../common/markdown.ts'
+
+freshRenderer()
 
 describe('markdownRules', () => {
   it('renders GitHub’s math and lays out the front page through one renderer', async () => {
@@ -22,5 +25,14 @@ describe('markdownRules', () => {
     )
 
     expect(html).toContain('class="footnote-run"')
+  })
+
+  it('sets the cursor ahead of each fold’s summary', async () => {
+    const md   = await createMarkdownRenderer(process.cwd(), { config: markdownRules, math: true })
+    const html = await md.renderAsync('<details>\n<summary>A</summary>\n</details>\n', {
+      relativePath: 'a.md'
+    })
+
+    expect(html).toContain('<summary><span class="fold-cursor" aria-hidden="true">')
   })
 })

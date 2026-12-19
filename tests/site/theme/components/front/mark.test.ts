@@ -47,6 +47,10 @@ beforeEach(() => {
 
 enableAutoUnmount(afterEach)
 
+afterEach(() => {
+  Reflect.deleteProperty(document, 'fonts')
+})
+
 describe('HeroMark', () => {
   test('draws the R and the L with Blue walking in each, under a label naming them', async () => {
     const { wrapper } = await staged()

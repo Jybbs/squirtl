@@ -56,8 +56,7 @@ const STRIP_PARTS = {
          + 'pl-1 text-left motion-safe:transition-opacity',
   list   : [LIST, 'flex flex-wrap gap-x-3 gap-y-1'],
   mark   : 'grid size-key-mark flex-none place-items-center',
-  name   : 'font-code text-label leading-snug font-semibold tracking-caps whitespace-nowrap uppercase '
-         + '@max-sm:whitespace-normal',
+  name   : 'font-code text-label leading-snug font-semibold tracking-caps uppercase',
   swatch : SWATCH,
   told   : 'visually-hidden',
   value  : 'font-code text-small leading-snug font-medium whitespace-nowrap text-ink tabular-nums'

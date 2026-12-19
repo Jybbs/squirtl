@@ -40,9 +40,10 @@ from pytest             import fixture, mark, param, raises
 from re                 import escape
 from types              import SimpleNamespace
 
+from squirtl.emulator.schemas      import Symbol
 from squirtl.environment.overworld import Overworld
-from squirtl.environment.schemas   import Entry, EnvironmentSettings, Outcome, Recording, Snapshot, Starts, Takeover
-from squirtl.environment.schemas   import Window
+from squirtl.environment.schemas   import Entry, EnvironmentSettings, Finale, Outcome, Recording, Snapshot, Starts
+from squirtl.environment.schemas   import Takeover, Window
 from squirtl.environment.wrappers  import FollowDemonstration, RecordOutcome, ShrinkObservation
 from squirtl.reward.schemas        import Event, Position, Term
 
@@ -134,8 +135,17 @@ def test_a_truncated_episode_reports_its_outcome_at_its_last_step_alone(recorded
     reaching a new square at 0.0625, reports no outcome before its last step
     and there the three steps, the four positions its start included, the
     return of 0.1875 the novelty pays, the time `RecordEpisodeStatistics`
-    records, and no termination.
+    records, no termination, and the state the game's memory holds at
+    that step: the square, the two scenes, the party, the battle, and the
+    joypad it ignores.
     """
+    memory = recorded.get_wrapper_attr("game_boy").emulator.memory
+    memory[Symbol.W_IS_IN_BATTLE]           = 1
+    memory[Symbol.W_JOY_IGNORE]             = 0xFF
+    memory[Symbol.W_OAKS_LAB_CUR_SCRIPT]    = 4
+    memory[Symbol.W_PALLET_TOWN_CUR_SCRIPT] = 7
+    memory[Symbol.W_PARTY_COUNT]            = 2
+    stand(memory, Position(map=0x00, x=5, y=6))
     infos = [recorded.step(0)[4] for _ in range(3)]
 
     assert ["outcome" in info for info in infos] == [False, False, True]
@@ -145,6 +155,14 @@ def test_a_truncated_episode_reports_its_outcome_at_its_last_step_alone(recorded
         recorded.get_wrapper_attr("recording").timer_div
     )
     assert infos[-1]["outcome"] == Outcome(
+        ending = Finale(
+            battle        = 1,
+            joy_ignore    = 0xFF,
+            lab_script    = 4,
+            pallet_script = 7,
+            party         = 2,
+            position      = Position(map=0x00, x=8, y=6)
+        ),
         length     = 3,
         positions  = 4,
         reward     = 0.1875,
