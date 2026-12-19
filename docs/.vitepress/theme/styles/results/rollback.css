@@ -1,0 +1,202 @@
+@keyframes results-rollback-land {
+  from {
+    opacity: 0;
+    r: 9;
+  }
+}
+
+.results-rollback-sprite {
+  block-size  : var(--spacing-5);
+  display     : inline-grid;
+  flex        : none;
+  inline-size : var(--spacing-5);
+}
+
+.results-rollback-sprite > svg {
+  image-rendering : pixelated;
+  inline-size     : 100%;
+}
+
+.results-rollback-dot {
+  background    : currentColor;
+  block-size    : var(--spacing-2);
+  display       : inline-block;
+  inline-size   : var(--spacing-2);
+}
+
+.results-rollback-race {
+  align-items           : center;
+  column-gap            : var(--spacing-4);
+  display               : grid;
+  grid-template-columns : auto minmax(0, 1fr);
+  row-gap               : var(--spacing-2);
+}
+
+.results-rollback-play { inline-size: var(--spacing-results-rollback-play); }
+
+.results-rollback-slider { min-inline-size: 0; }
+
+.results-rollback-control {
+  block-size       : var(--spacing-7);
+  margin-inline-end: var(--spacing-6);
+  position         : relative;
+}
+
+.results-rollback-track {
+  background    : var(--color-rule);
+  block-size    : var(--spacing-1);
+  inset-inline  : 0;
+  position      : absolute;
+  top           : 50%;
+  translate     : 0 -50%;
+}
+
+.results-rollback-range {
+  background : var(--color-denim-mark);
+  block-size : 100%;
+}
+
+.results-rollback-thumb {
+  background    : transparent;
+  block-size    : var(--spacing-6);
+  border-radius : var(--radius-1);
+  cursor        : grab;
+  inline-size   : var(--spacing-6);
+  top           : 50%;
+}
+
+.results-rollback-thumb[data-orientation] { translate: 0 -80%; }
+
+.results-rollback-blue {
+  block-size      : 100%;
+  display         : block;
+  image-rendering : pixelated;
+  inline-size     : 100%;
+}
+
+.results-rollback-at {
+  grid-column  : 1 / -1;
+  justify-self : end;
+}
+
+.results-rollback-asleep .results-rollback-sprite {
+  filter  : grayscale(1);
+  opacity : 0.35;
+}
+
+.results-rollback-grid {
+  display : grid;
+  gap     : var(--spacing-6);
+}
+
+.results-rollback-bars { order: 2; }
+
+.results-rollback-seeds {
+  display               : grid;
+  gap                   : var(--spacing-4);
+  grid-template-columns : minmax(0, 1fr);
+}
+
+.results-rollback-seed {
+  border-block-start    : var(--border-width-hairline) solid var(--color-rule);
+  column-gap            : var(--spacing-4);
+  display               : grid;
+  grid-template-columns : repeat(2, minmax(0, 1fr));
+  padding-block-start   : var(--spacing-2);
+  row-gap               : var(--spacing-2);
+}
+
+.results-rollback-seed > :first-child { grid-column: 1 / -1; }
+
+.results-rollback-bar-row {
+  align-items           : center;
+  column-gap            : var(--spacing-2);
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr) var(--spacing-5);
+}
+
+.results-rollback-bar {
+  block-size : var(--spacing-2);
+  display    : block;
+}
+
+.results-rollback-bar > span {
+  background    : currentColor;
+  block-size    : 100%;
+  border-radius : var(--border-width-hairline);
+  display       : block;
+}
+
+.results-rollback-flag {
+  align-items           : center;
+  border-block-start    : var(--border-width-hairline) solid var(--color-rule);
+  column-gap            : var(--spacing-3);
+  display               : grid;
+  grid-template-areas   : 'name' 'stats' 'track';
+  grid-template-columns : minmax(0, 1fr);
+  padding-block-start   : var(--spacing-2);
+  row-gap               : var(--spacing-1);
+}
+
+.results-rollback-goal {
+  border-block-start: var(--border-width-ring) solid var(--color-denim-mark);
+}
+
+.results-rollback-name { grid-area: name; }
+
+.results-rollback-stats {
+  column-gap      : var(--spacing-3);
+  display         : flex;
+  grid-area       : stats;
+  justify-content : start;
+}
+
+.results-rollback-track-box { grid-area: track; }
+
+@container (width >= 40rem) {
+  .results-rollback-race {
+    grid-template-columns: auto minmax(0, 1fr) var(--spacing-results-rollback-at);
+  }
+
+  .results-rollback-at { grid-column: auto; }
+
+  .results-rollback-seeds { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+  .results-rollback-seed { grid-template-columns: minmax(0, 1fr); }
+
+  .results-rollback-flag {
+    align-items           : start;
+    grid-template-areas   : 'name track stats';
+    grid-template-columns : var(--spacing-results-rollback-name) minmax(0, 1fr)
+      var(--spacing-results-rollback-stats);
+  }
+
+  .results-rollback-stats {
+    display         : grid;
+    justify-content : end;
+    justify-items   : end;
+  }
+}
+
+@container (width >= 60rem) {
+  .results-rollback-flag {
+    grid-template-columns : var(--spacing-results-rollback-name-wide) minmax(0, 1fr)
+      var(--spacing-results-rollback-at);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .results-rollback-grow {
+    transition: inline-size calc(var(--default-transition-duration) * 2) var(--ease-glide);
+  }
+
+  .results-rollback-land {
+    animation: results-rollback-land calc(var(--default-transition-duration) * 3) var(--ease-glide) both;
+  }
+
+  .results-rollback-woke .results-rollback-sprite {
+    transition:
+      opacity calc(var(--default-transition-duration) * 2) var(--ease-glide),
+      filter calc(var(--default-transition-duration) * 2) var(--ease-glide);
+  }
+}
