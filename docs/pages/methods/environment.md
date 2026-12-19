@@ -4,9 +4,9 @@ The environment is the game from Blue's bedroom to the run's goal as a [Gymnasiu
 
 ## A Step
 
-Each step makes one press and advances the game 17 frames, about 0.28 seconds of play at the Game Boy's 59.7 frames a second. A press holds its button down for the first 2 of those frames, because [pret/pokered](https://github.com/pret/pokered)'s `OverworldLoop` calls `DelayFrame` twice before each `JoypadOverworld`, so the overworld reads the joypad every second frame and misses a press held for one frame that falls between two reads. Seventeen is the fewest frames under which a direction pressed on open ground moves Blue one square whichever frame the press lands on.
+Each step makes one press and advances the game 19 frames, about 0.32 seconds of play at the Game Boy's 59.7 frames a second. A press holds its button down for the first 4 of those frames. Because [pret/pokered](https://github.com/pret/pokered)'s `OverworldLoop` in `home/overworld.asm` calls `DelayFrame` twice before each `JoypadOverworld`, the overworld reads the joypad every second frame: a two-frame hold spans one read, so a direction Blue is not facing only turns him in place, whereas a four-frame hold spans two reads, turning him on the first and starting his 16-frame walk on the second. One direction press on open ground therefore moves Blue one square whichever way he faced, as Pleines et al.[^pleines2025] hold each press 8 frames in a 24-frame step and as Kalyanakrishnan et al.[^kalyanakrishnan2021] analyze action repetition as trading a task-dependent price of inertia for a shorter decision horizon.
 
-A press of a direction Blue is not already facing from rest turns him in place without a step, as `OverworldLoop` in pret/pokered's `home/overworld.asm` sets a new facing before it moves him, so the step after a turn is the one that moves him.
+Nineteen is the fewest frames under which a direction pressed on open ground completes both the two-frame turn pass and the 16-frame walk whichever frame the press lands on, leaving Blue ready for the next press to move him again. A direction into a wall, a sign, or a person still only turns him in place, and a press of A or B still counts once at a prompt or menu because `JoypadLowSensitivity` in `home/joypad2.asm` repeats a held button only after 30 frames.
 
 ## The Presses
 
@@ -16,7 +16,7 @@ The agent chooses among seven actions each step, no press, A, B, and the four di
 
 The agent never reads where Blue stands. Each observation holds three entries:
 
-- The last four frames of the screen in gray, each shrunk to 72 by 80 pixels by averaging the block of pixels each cell covers, the half-resolution screen Pleines et al.[^pleines2025] observe
+- The last four frames of the screen in gray, each shrunk to 72 by 80 pixels by averaging the block of pixels each cell covers, the half-resolution screen Pleines et al. observe
 - A grid of 48 by 48 squares centered on Blue, marking each square of the current map the episode has reached, the crop Pleines et al. observe
 - A flag for each event `Event` declares, from Oak appearing in Pallet Town to the Pokédex, set once the game sets it
 
@@ -41,7 +41,7 @@ The table below is written from the help `squirtl train` prints for each `--envi
 | `--environment.bedroom-smoothing` | `0.9` | *The weight the moving average of the lengths of the bedroom episodes that reached the goal gives each new length, whose default is the smoothing factor of Mhammedi and Cohan's Table 8.* |
 | `--environment.frame-shape` | `72, 80` | *The height and width in pixels each frame shrinks to, each dividing the screen's own, whose default is the half-resolution grayscale screen Pleines et al. observe.* |
 | `--environment.frame-stack` | `4` | *The frames each observation stacks, the newest last, whose default follows Mnih et al.* |
-| `--environment.frames-per-step` | `17` | *The frames a step advances from its press, by default the fewest under which a direction pressed on open ground moves the player one square whichever frame the press lands on.* |
+| `--environment.frames-per-step` | `19` | *The frames a step advances from its press, by default the fewest under which a direction pressed on open ground moves Blue one square whichever way he faced and whichever frame the press lands on, covering the two-frame `OverworldLoop` turn pass before the 16-frame walk.* |
 | `--environment.goal` | `event-got-starter` | *The flag whose first setting ends an episode, each flag `Event` declares before it paying the milestone, whose default is the starter and whose farthest is the Pokédex, since the old man lying across Viridian City's road north turns Blue back until `EVENT_GOT_POKEDEX` is set, as pret/pokered's `scripts/ViridianCity.asm` holds.* |
 | `--environment.grid-size` | `48` | *The side in squares of the grid of reached positions centered on the player, by default one square per cell of the 48 by 48 crop Pleines et al. observe.* |
 | `--environment.max-episode-steps` | `10240` | *The steps after which `TimeLimit` truncates an episode, by default the budget Pleines et al. start each episode with.* |
@@ -55,12 +55,14 @@ The table below is written from the help `squirtl train` prints for each `--emul
 | **Flag** | **Default** | **What It Sets** |
 |---|---|---|
 | `--emulator.cartridge` | `data/rom.gb` | *The file holding the user's own ROM of the English Pokémon Blue, refused unless its SHA-1 is the one pret/pokered lists.* |
-| `--emulator.hold` | `2` | *The frames a press holds its button down, since pret/pokered's `OverworldLoop` calls `DelayFrame` twice before each `JoypadOverworld`, so the overworld reads the joypad every second frame and misses a press held for one frame that falls between two reads.* |
+| `--emulator.hold` | `4` | *The frames a press holds its button down, since pret/pokered's `OverworldLoop` calls `DelayFrame` twice before each `JoypadOverworld`, reading the joypad every second frame, so four frames span two reads and a direction Blue is not facing turns him on the first and starts his walk on the second, while A or B still counts once at a prompt or menu because `JoypadLowSensitivity` in `home/joypad2.asm` repeats a held button only after 30 frames.* |
 | `--emulator.open-window` | `false` | *Whether PyBoy draws the last frame of each step in an SDL2 window, pacing the steps at sixty a second, where otherwise a run draws nothing and advances as fast as the machine allows.* |
 
 <!-- /settings:emulator -->
 
 [^pleines2025]: Pleines et al. 2025. "Pokémon Red via Reinforcement Learning." *2025 IEEE Conference on Games (CoG)*: 1–8. <https://doi.org/10.1109/cog64752.2025.11114399>
+
+[^kalyanakrishnan2021]: Kalyanakrishnan et al. 2021. "An Analysis of Frame-skipping in Reinforcement Learning." arXiv:2102.03718. <https://arxiv.org/abs/2102.03718>
 
 [^pardo2018]: Pardo et al. 2018. "Time Limits in Reinforcement Learning." *Proceedings of the 35th International Conference on Machine Learning*, PMLR 80: 4045–4054. <https://proceedings.mlr.press/v80/pardo18a.html>
 

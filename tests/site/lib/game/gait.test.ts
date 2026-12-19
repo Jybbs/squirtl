@@ -40,7 +40,7 @@ function stepped(
 
 describe('STEP', () => {
   it('runs each step over the frames the settings tick, holding its button for the emulator’s hold', () => {
-    expect(gait.STEP).toStrictEqual({ frames: 17, hold: 2 })
+    expect(gait.STEP).toStrictEqual({ frames: 19, hold: 4 })
   })
 })
 
@@ -50,14 +50,27 @@ describe('Gait.step', () => {
       .toStrictEqual([8, 9, 10, 11, 12, 13, 14, 15])
   })
 
-  it('walks the next step on the other foot and the one after on the plain frame again', () => {
+  it('walks consecutive steps, alternating feet once the walk carries its counters across steps', () => {
     const walker = new gait.Gait('down')
     const steps  = [0, 1, 2].map(n => stepped(walker, n, 'down'))
 
     expect(steps.map(stances => strides(stances))).toStrictEqual([
       [[8, 9, 10, 11, 12, 13, 14, 15], []],
-      [[], [7, 8, 9, 10, 11, 12, 13, 14]],
-      [[6, 7, 8, 9, 10, 11, 12, 13], []]
+      [[9, 10, 11, 12, 13, 14, 15, 16], []],
+      [[], [6, 7, 8, 9, 10, 11, 12, 13]]
+    ])
+  })
+
+  it('turns Blue on the first read and walks on the second at a four-frame hold, '
+    + 'leaving the next press free to walk', () => {
+    const walker = new gait.Gait('down')
+    const first  = stepped(walker, 0, 'right', false, true)
+    const second = stepped(walker, 1, 'up', false, true)
+
+    expect(walker.facing).toBe('up')
+    expect([strides(first), strides(second)]).toStrictEqual([
+      [[10, 11, 12, 13, 14, 15, 16, 17], []],
+      [[], [9, 10, 11, 12, 13, 14, 15, 16]]
     ])
   })
 
@@ -135,7 +148,7 @@ describe('stancesOf', () => {
     expect(presses.map(stances => strides(stances))).toStrictEqual([
       [[], []],
       [[9, 10, 11, 12, 13, 14, 15, 16], []],
-      [[], [8, 9, 10, 11, 12, 13, 14, 15]]
+      [[], [6, 7, 8, 9, 10, 11, 12, 13]]
     ])
   })
 

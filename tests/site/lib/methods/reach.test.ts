@@ -35,7 +35,7 @@ describe('RUN', () => {
 describe('the loop', () => {
   it('walks Blue up the column a square a press', () => {
     expect([reach.STRIDE.length, reach.STRIDE[0], reach.STRIDE.at(-1)])
-      .toStrictEqual([reach.PRESSES * 17, { stance: 'standing', y: 112 }, { stance: 'standing', y: 16 }])
+      .toStrictEqual([reach.PRESSES * 19, { stance: 'standing', y: 112 }, { stance: 'standing', y: 16 }])
   })
 
   it('fades in, walks each pass, lands its values under the bubble, and fades out', () => {

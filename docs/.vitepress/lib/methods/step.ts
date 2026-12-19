@@ -30,12 +30,13 @@ export interface SheetStep {
 /**
  * Where the sheet's walk starts, Blue on his bedroom square having last stopped
  * facing left, and its ten presses round the floor and back, each change of
- * direction a step that only turns him, a press of A facing open floor and a
- * step with no press among them, so the loop starts again where it ends.
+ * direction turning and stepping in one press at a hold of four frames, with a
+ * press of A facing open floor and a step with no press among them, so the
+ * loop starts again where it ends.
  */
 export const START = { at: [3, 6] as rooms.Square, facing: 'left' as rooms.Direction }
 
-const SCRIPT: readonly Press[] = ['right', 'right', 'up', 'up', 'a', 'down', 'down', null, 'left', 'left']
+const SCRIPT: readonly Press[] = ['right', 'right', 'up', 'up', 'a', 'left', 'down', 'down', null, 'left']
 
 /**
  * The frames a step ticks and holds its press for.
@@ -62,23 +63,34 @@ export const TEMPO = { rest: 700, tick: 90 } as const
 
 /**
  * Runs `script` from `start` frame by frame through Blue's gait, a direction
- * other than the one he last stopped in only turning him and the game reading
- * the pad on frame 1 or frame 2 as the step is even or odd, since a step ticks
- * an odd count of frames.
+ * other than the one he last stopped in turning him on the first read and
+ * starting his walk on the second where the hold spans two reads and the
+ * square ahead is passable, and the game reading the pad from frame 1 or
+ * frame 2 as the step is even or odd, since a step ticks an odd count of
+ * frames.
  */
-export function stepsOf(script: readonly Press[] = SCRIPT, start = START): SheetStep[] {
+export function stepsOf(
+  script : readonly Press[] = SCRIPT,
+  start                     = START,
+  place  : rooms.Place      = 'bedroom'
+): SheetStep[] {
   const gait   = new Gait(start.facing)
   let at       = start.at
   let lastStop = start.facing
   return script.map((press, n) => {
     const direction = rooms.DIRECTIONS.find(each => each === press)
     const turn      = direction !== undefined && direction !== lastStop
-    const move      = direction && !turn ? rooms.MOVES[direction] : null
-    const frames    = Array.from(gait.frames(n, press, !move, turn), ({ f, read }): StepFrame => ({
-      facing : gait.facing,
-      pixels : move && f > read ? Math.min(SQUARE, PACE * Math.ceil((f - read) / 2)) : 0,
-      stance : gait.stance
-    }))
+    const open      = direction !== undefined && rooms.passable(rooms.neighbor(at, direction), place)
+    const walks     = open && (!turn || HOLD >= 4)
+    const move      = walks ? rooms.MOVES[direction] : null
+    const frames    = Array.from(gait.frames(n, press, !walks, turn), ({ f, read }): StepFrame => {
+      const startWalk = turn ? read + 2 : read
+      return {
+        facing : gait.facing,
+        pixels : move && f > startWalk ? Math.min(SQUARE, PACE * Math.ceil((f - startWalk) / 2)) : 0,
+        stance : gait.stance
+      }
+    })
     const step = { frames, from: at, move, press, read: 1 + (n % 2) }
     if (direction) lastStop = direction
     if (move) at = rooms.neighbor(at, direction!)

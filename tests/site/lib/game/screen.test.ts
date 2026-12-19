@@ -154,7 +154,9 @@ describe('GameScreen.follow', () => {
     }
     const walking = frameFor('player', 'up', 'walking').grid
 
-    expect([halfway(), halfway()]).toStrictEqual([['walking', walking, false], ['mirrored', walking, true]])
+    expect([halfway(), halfway(), halfway()]).toStrictEqual([
+      ['walking', walking, false], ['walking', walking, false], ['mirrored', walking, true]
+    ])
   })
 
   it('runs Blue’s gait through a press that leaves him on his square, and stands him once it ends', () => {
