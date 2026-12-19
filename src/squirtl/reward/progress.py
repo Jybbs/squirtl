@@ -9,7 +9,7 @@ from math        import fsum
 from numpy       import array, int8, ndarray, zeros
 
 from squirtl.emulator.console import GameBoy
-from squirtl.reward.schemas   import Event, Position, ProgressTally, RewardSettings, Score, Term
+from squirtl.reward.schemas   import Event, Map, Position, ProgressTally, RewardSettings, Score, Term
 
 
 class Progress:
@@ -54,9 +54,8 @@ class Progress:
         losing the rival's battle there blacks nobody out and pret/pokered's
         `OaksLab.asm` heals the party before setting the flag.
         """
-        # `OAKS_LAB` is map $28.
         return self.game_boy.fainted and (
-            self.position.map != 0x28
+            self.position.map != Map.OAKS_LAB
             or Event.EVENT_BATTLED_RIVAL_IN_OAKS_LAB in self.events
         )
 

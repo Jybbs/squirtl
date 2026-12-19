@@ -16,6 +16,9 @@ Pins what `Results` reads from the run directories under
   which `Results.read` refuses
 - The run `ReleaseSettings` recommends by default, one of the runs
   committed under `docs/runs/`
+- The truncated episodes of a run's last evaluation grouped by the flag last
+  set and the map and scene they ended in, those ending while the game ignored
+  the joypad counted among them, and an outcome without an ending kept apart
 - The README's sentence on the runs, each agent's share from each start
   with the agents sharing a phrase joined
 """
@@ -27,11 +30,11 @@ from pathlib           import Path
 from pytest            import approx, mark, param, raises
 
 from squirtl.agent.schemas       import AgentSettings, Algorithm
-from squirtl.docs.results        import ReleaseSettings, Results, Trained
+from squirtl.docs.results        import ReleaseSettings, Results, Stop, Trained
 from squirtl.emulator.schemas    import EmulatorSettings
-from squirtl.environment.schemas import EnvironmentSettings, Outcome
+from squirtl.environment.schemas import EnvironmentSettings, Finale, Outcome
 from squirtl.evaluation.schemas  import Evaluation
-from squirtl.reward.schemas      import Event
+from squirtl.reward.schemas      import Event, Position
 from squirtl.runs.schemas        import Revision, Run
 from squirtl.runs.settings       import CurriculumSettings, RunSettings
 
@@ -119,6 +122,25 @@ def test_a_run_following_a_demonstration_at_an_absolute_path_is_refused(
 
     with raises(ValueError, match="/home/demo"):
         Trained.read(folder)
+
+
+def test_a_run_groups_the_truncated_episodes_of_its_last_evaluation_alone(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that a run's stops come from its last evaluation, holding one for a
+    last evaluation of truncated episodes and none where its last evaluation
+    reaches the goal, whatever the evaluations before it held.
+    """
+    truncated = Trained.read(recorded(checkout, [0.75, 0.25], 1))
+    reached   = Trained.read(recorded(checkout, [0.25, 0.75], 2))
+
+    assert truncated is not None
+    assert reached is not None
+    assert (
+        [(stop.count, stop.map) for stop in truncated.stops],
+        reached.stops
+    ) == ([(1, None)], ())
 
 
 def test_a_run_holding_no_baseline_is_refused(
@@ -225,35 +247,6 @@ def test_comparisons_follow_the_agents_name_and_then_the_curriculum(
     ] == [(Algorithm.PPO, False), (Algorithm.PQN, False), (Algorithm.PQN, True)]
 
 
-def test_each_score_carries_ppos_share_at_its_most_likely_action(
-    checkout: Callable[[Mapping[str, str]], None]
-):
-    """
-    Pins that a score reads the share of PPO's episodes at its most likely
-    action reaching the goal beside the sampled share each comparison reads,
-    and `None` for an evaluation holding no such episodes, the baseline's
-    among them.
-    """
-    folder = recorded(
-        checkout = checkout,
-        rewards  = [0.25],
-        second   = 1,
-        settings = RunSettings(agent=AgentSettings(algorithm=Algorithm.PPO))
-    )
-    evaluation = Evaluation.model_validate_json(
-        (folder / "evaluations.jsonl").read_text()
-    ).model_copy(update={"argmax": [outcome(0.75, terminated=True)]})
-    (folder / "evaluations.jsonl").write_text(evaluation.model_dump_json() + "\n")
-
-    run = Trained.read(folder)
-
-    assert run is not None
-    assert [(score.argmax, score.reached) for score in (*run.scores, run.baseline)] == [
-        (1.0, 0.0),
-        (None, 0.0)
-    ]
-
-
 @mark.parametrize(
     ("algorithm", "argmax"),
     [
@@ -285,6 +278,35 @@ def test_an_evaluation_whose_argmax_episodes_do_not_match_its_agent_is_refused(
 
     with raises(ValueError, match=rf"of {algorithm.name} whose episodes"):
         Trained.read(folder)
+
+
+def test_each_score_carries_ppos_share_at_its_most_likely_action(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that a score reads the share of PPO's episodes at its most likely
+    action reaching the goal beside the sampled share each comparison reads,
+    and `None` for an evaluation holding no such episodes, the baseline's
+    among them.
+    """
+    folder = recorded(
+        checkout = checkout,
+        rewards  = [0.25],
+        second   = 1,
+        settings = RunSettings(agent=AgentSettings(algorithm=Algorithm.PPO))
+    )
+    evaluation = Evaluation.model_validate_json(
+        (folder / "evaluations.jsonl").read_text()
+    ).model_copy(update={"argmax": [outcome(0.75, terminated=True)]})
+    (folder / "evaluations.jsonl").write_text(evaluation.model_dump_json() + "\n")
+
+    run = Trained.read(folder)
+
+    assert run is not None
+    assert [(score.argmax, score.reached) for score in (*run.scores, run.baseline)] == [
+        (1.0, 0.0),
+        (None, 0.0)
+    ]
 
 
 def test_estimates_hold_whatever_order_the_runs_names_list_in(
@@ -540,4 +562,70 @@ def test_the_summary_spells_each_agents_share_from_each_start(
         "bedroom, PQN in 0% [0, 84] from the bedroom and in 100% [16, 100] along "
         "the curriculum, DQN in 0% [0, 84] from the bedroom, and random presses "
         "in 50% [50, 50]."
+    )
+
+
+def test_truncated_episodes_group_by_their_last_flag_map_and_scene():
+    """
+    Asserts that the truncated episodes among those given group by the
+    flag set last, the map, and the scene, the largest group first with the
+    episodes ending while the game ignored the joypad counted in it, that an
+    outcome without an ending groups apart with no map or scene, and that an
+    episode reaching the goal counts in none.
+    """
+    def ended(joy_ignore: int, map: int) -> Finale:
+        """
+        Builds the ending of an episode standing on `map`, its Pallet Town
+        script 5 and its lab's 3.
+        """
+        return Finale(
+            battle        = 0,
+            joy_ignore    = joy_ignore,
+            lab_script    = 3,
+            pallet_script = 5,
+            party         = 0,
+            position      = Position(map=map, x=1, y=1)
+        )
+
+    starter = {Event.EVENT_GOT_STARTER: 9, Event.EVENT_OAK_ASKED_TO_CHOOSE_MON: 4}
+    chosen  = {Event.EVENT_OAK_ASKED_TO_CHOOSE_MON: 4}
+
+    assert Stop.of(
+        [
+            outcome(ending=ended(0xFC, 0x00), flags=chosen),
+            outcome(ending=ended(0, 0x00), flags=chosen),
+            outcome(ending=ended(0, 0x28), flags=chosen),
+            outcome(flags=chosen),
+            outcome(),
+            outcome(ending=ended(0xFF, 0x28), flags=starter, terminated=True)
+        ]
+    ) == (
+        Stop(
+            count    = 2,
+            flag     = Event.EVENT_OAK_ASKED_TO_CHOOSE_MON,
+            ignoring = 1,
+            map      = 0x00,
+            scene    = 5
+        ),
+        Stop(
+            count    = 1,
+            flag     = None,
+            ignoring = 0,
+            map      = None,
+            scene    = None
+        ),
+        Stop(
+            count    = 1,
+            flag     = Event.EVENT_OAK_ASKED_TO_CHOOSE_MON,
+            ignoring = 0,
+            map      = None,
+            scene    = None
+        ),
+        Stop(
+            count    = 1,
+            flag     = Event.EVENT_OAK_ASKED_TO_CHOOSE_MON,
+            ignoring = 0,
+            map      = 0x28,
+            scene    = 3
+        )
     )

@@ -2,9 +2,10 @@
 Defines `Results`, the measured runs the site's Results section draws, read
 from the run directories committed under `docs/runs/`, which `squirtl write
 docs` writes into the site as JSON and spells as the README's sentence on
-them, beside `Trained`, one of those runs, `Comparison`, the runs of one
-agent set against their baselines, and `ReleaseSettings`, which names the
-run among them a release plays.
+them, beside `Stop`, the truncated episodes of an evaluation that ended in
+one state, `Trained`, one of those runs, `Comparison`, the runs of one agent
+set against their baselines, and `ReleaseSettings`, which names the run
+among them a release plays.
 
 It also defines `addresses`, which reads the addresses the package metadata
 names.
@@ -19,12 +20,13 @@ from operator           import attrgetter
 from pathlib            import Path
 from typing             import ClassVar, Self
 
-from squirtl.agent.schemas      import Algorithm
-from squirtl.emulator.schemas   import EmulatorSettings, Record
-from squirtl.evaluation.report  import Estimate
-from squirtl.evaluation.schemas import Evaluation
-from squirtl.reward.schemas     import Event, Flag
-from squirtl.runs.schemas       import Run, RunListing
+from squirtl.agent.schemas       import Algorithm
+from squirtl.emulator.schemas    import EmulatorSettings, Record
+from squirtl.environment.schemas import Outcome
+from squirtl.evaluation.report   import Estimate
+from squirtl.evaluation.schemas  import Evaluation
+from squirtl.reward.schemas      import Event, Flag
+from squirtl.runs.schemas        import Run, RunListing
 
 
 class ReleaseSettings(Record):
@@ -100,6 +102,81 @@ class Score(Record):
         )
 
 
+class Stop(Record):
+    """
+    The truncated episodes of one evaluation that ended alike, in the same
+    map and scene with the same flag last set, each field `None` where the
+    episodes' outcomes recorded no ending or no flag.
+    """
+
+    count: int
+    """
+    The episodes that ended so.
+    """
+
+    flag: Flag | None
+    """
+    The flag whose first setting came last in each episode, or `None` where
+    none set one.
+    """
+
+    ignoring: int
+    """
+    The episodes among them that ended while the game ignored the joypad.
+    """
+
+    map: int | None
+    """
+    The map the player stood on, as `wCurMap` holds it.
+    """
+
+    scene: int | None
+    """
+    The scene the map played, as `Finale.scene` reads it.
+    """
+
+    @classmethod
+    def of(cls, outcomes: Iterable[Outcome]) -> tuple[Self, ...]:
+        """
+        Groups the truncated episodes among `outcomes` by their last flag,
+        map, and scene, the largest group first.
+        """
+        tally: dict[tuple[Flag | None, int | None, int | None], list[int]] = {}
+
+        for outcome in outcomes:
+            if outcome.terminated:
+                continue
+
+            ending = outcome.ending
+            counts = tally.setdefault(
+                (
+                    outcome.last_flag,
+                    ending and ending.position.map,
+                    ending and ending.scene
+                ),
+                [0, 0]
+            )
+            counts[0] += 1
+            counts[1] += bool(ending and ending.ignoring)
+
+        return tuple(
+            cls(
+                count    = count,
+                flag     = flag,
+                ignoring = ignoring,
+                map      = map,
+                scene    = scene
+            )
+            for (flag, map, scene), (count, ignoring) in sorted(
+                tally.items(),
+                key = lambda item: (
+                    -item[1][0],
+                    *(-1 if key is None else key for key in item[0])
+                )
+            )
+        )
+
+
 class Trained(RunListing):
     """
     One run the Results section draws, the agent's score at each of its
@@ -120,6 +197,13 @@ class Trained(RunListing):
     scores: tuple[Score, ...]
     """
     The agent's score at each evaluation, in the order the run played them.
+    """
+
+    stops: tuple[Stop, ...] = ()
+    """
+    The truncated episodes of the agent's last evaluation, grouped by the
+    state they ended in, none for a run whose last evaluation holds no
+    truncated episode.
     """
 
     @property
@@ -163,8 +247,10 @@ class Trained(RunListing):
                 f"{run.directory} followed the demonstration {demonstration}"
             )
 
-        if not (scores := tuple(map(Score.of, run.evaluated))):
+        if not (evaluations := tuple(run.evaluated)):
             raise ValueError(f"{run.directory} holds no evaluation")
+
+        scores = tuple(map(Score.of, evaluations))
 
         if any(
             (score.argmax is None) is run.settings.agent.algorithm.sampled
@@ -183,7 +269,8 @@ class Trained(RunListing):
             run,
             baseline = Score.of(baseline),
             goal     = run.settings.environment.goal,
-            scores   = scores
+            scores   = scores,
+            stops    = Stop.of(evaluations[-1].outcomes)
         )
 
     @classmethod

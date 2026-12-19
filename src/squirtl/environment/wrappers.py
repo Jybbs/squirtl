@@ -18,7 +18,7 @@ from itertools        import pairwise
 from numpy            import full, ndarray, ndindex, stack, uint32, uint8
 from typing           import Any
 
-from squirtl.environment.schemas import Entry, Outcome, Recording, Snapshot, Starts, Takeover
+from squirtl.environment.schemas import Entry, Finale, Outcome, Recording, Snapshot, Starts, Takeover
 from squirtl.reward.schemas      import Event, Term
 
 
@@ -349,12 +349,13 @@ class ProgressObservation(ObservationWrapper, RecordConstructorArgs):
 
 class RecordOutcome(Wrapper, RecordConstructorArgs):
     """
-    Reports what each episode reached as an `Outcome` in the info dict
-    of its last step under `outcome`, reading the return, the length, and
-    the time from the statistics `RecordEpisodeStatistics` adds beneath
-    it, and the positions and the shares from the unwrapped environment's
-    `Progress`, beside the episode's `Recording` under `recording`, which
-    the step's info holds before an automatic reset clears it.
+    Reports what each episode reached as an `Outcome` in the info dict of
+    its last step under `outcome`, reading the return, the length, and the
+    time from the statistics `RecordEpisodeStatistics` adds beneath it, the
+    positions and the shares from the unwrapped environment's `Progress`,
+    and the game's state from its console, beside the episode's `Recording`
+    under `recording`, which the step's info holds before an automatic reset
+    clears it.
     """
 
     def __init__(self, env: Env):
@@ -376,6 +377,7 @@ class RecordOutcome(Wrapper, RecordConstructorArgs):
             progress        = self.get_wrapper_attr("progress")
             statistics      = info["episode"]
             info["outcome"] = Outcome(
+                ending     = Finale.read(self.get_wrapper_attr("game_boy")),
                 flags      = progress.firsts,
                 length     = statistics["l"],
                 positions  = len(progress.positions),
