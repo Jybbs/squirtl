@@ -468,6 +468,7 @@ def test_a_run_records_its_settings_revision_and_start(clone: Path):
         "resumes"  : None,
         "revision" : Revision.checked_out().model_dump(),
         "searches" : False,
+        "shortens" : None,
         "started"  : "2026-10-04T12:30:05.123456Z",
         "settings" : settings.model_dump(mode="json")
     }
