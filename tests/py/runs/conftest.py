@@ -70,7 +70,11 @@ def demonstrated(clone: Path) -> Path:
     Returns:
         The run's directory.
     """
-    run = Run.start("0", RunSettings(), datetime(2026, 10, 3, tzinfo=UTC))
+    run = Run.start(
+        "0",
+        RunSettings(environment=EnvironmentSettings(frames_per_step=64)),
+        datetime(2026, 10, 3, tzinfo=UTC)
+    )
     run.append(run.episodes, idled())
 
     return run.directory
