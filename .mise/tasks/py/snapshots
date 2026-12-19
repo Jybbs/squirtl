@@ -1,4 +1,20 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Select every collected test and skip each one, failing where syrupy finds a snapshot no collected test bears, and passing any further arguments to pytest"
+#MISE sources     = [
+#MISE   ".gitattributes",
+#MISE   ".github/**",
+#MISE   ".gitignore",
+#MISE   ".mise/**",
+#MISE   "CITATION.cff",
+#MISE   "LICENSE.md",
+#MISE   "bun.lock",
+#MISE   "docs/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "package.json",
+#MISE   "pyproject.toml",
+#MISE   "src/**",
+#MISE   "tests/**",
+#MISE   "uv.lock"
+#MISE ]
 
 pytest -p common.skipped "$@"

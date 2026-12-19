@@ -39,6 +39,28 @@ Held-window runs committed under `docs/runs/` stay out of the [Results](../resul
 
 <!-- /held -->
 
+## Shortening a Demonstration
+
+A window moves back from each segment's end to Blue's bedroom, by 12.5 steps on average and 32 episodes at a time, so the steps a run trains for a segment ending at step *e* come to about 1.28*e*² + 16*e* when every move goes back and each episode takes as long as the demonstration does from its start. A demonstration's detours lengthen every segment after them, and the cost grows with the square of that length. Ecoffet et al.[^ecoffet2019] keep the shorter of two trajectories reaching one cell with the same score for the same reason, and report that robustification drops a demonstration's detours to dead ends.
+
+For a short segment the estimate counts at least the first and last batches of 32 episodes. The first draws starts uniformly from the window at the segment's end, and the last starts every episode in the bedroom. A segment ending at step 0 takes just one batch of 32 presses. At step 1 the first batch averages 1.5 presses per episode and the last takes 2, giving 112 presses together.
+
+`squirtl shorten` cuts each stretch between two steps of a search's demonstration that stand on the same square of the same map with the same flags set and no battle under way, taking the stretch from the first such step to the last one sharing its square. The game's random numbers read counters a cut advances, so a press after a cut can play another square, as where a wild battle starts at another step. The command then searches over presses, breadth first and through the battle where one starts, for a later step on the same square with the same flags, and drops the cut where `--bound` states are expanded before it finds one. It plays the result again from Blue's bedroom and refuses it unless it sets every flag in the same order and reaches the goal.
+
+The shortened demonstration is a run of its own under `data/runs/`, whose record names the search it shortens and whose settings, the reward among them, are the search's. `--curriculum.demonstration` reads it and `squirtl watch` plays it as it plays any search. The command logs each segment's end before and after shortening, beside the steps the curriculum would train at the demonstration's pace.
+
+The search run `20261114T150123.008714Z` reaches `EVENT_GOT_POKEDEX` in 10,429 presses and its shortened demonstration in 2,060. The seven segments of each end at the steps below, which at that pace train about 213 million steps before shortening and 10.5 million after.
+
+| **Segment** | **Ends at Step** | **Steps Trained** | **Ends Once Shortened** | **Steps Trained Once Shortened** |
+|---|---|---|---|---|
+| 0 | 391 | 201,944 | 126 | 22,337 |
+| 1 | 486 | 310,107 | 221 | 66,052 |
+| 2 | 612 | 489,208 | 347 | 159,676 |
+| 3 | 806 | 844,430 | 541 | 383,288 |
+| 4 | 1,354 | 2,368,308 | 1,089 | 1,535,403 |
+| 5 | 7,349 | 69,247,569 | 1,500 | 2,904,000 |
+| 6 | 10,428 | 139,358,124 | 2,059 | 5,459,480 |
+
 ## Playing Back a Start
 
 `squirtl watch` plays an episode that started along a demonstration from the bedroom, playing the demonstration's presses up to its start before the episode's own, while the return it reports counts the episode's own steps alone.
@@ -70,3 +92,5 @@ The table below is written from the help `squirtl train` prints for each `--curr
 [^mhammedi2026]: Mhammedi and Cohan 2026. "Decoupling Exploration and Policy Optimization: Uncertainty Guided Tree Search for Hard Exploration." arXiv:2603.22273v4. <https://arxiv.org/abs/2603.22273v4>
 
 [^florensa2017]: Florensa et al. 2017. "Reverse Curriculum Generation for Reinforcement Learning." *Proceedings of the 1st Annual Conference on Robot Learning*, PMLR 78: 482–495. <https://proceedings.mlr.press/v78/florensa17a.html>
+
+[^ecoffet2019]: Ecoffet et al. 2019. "Go-Explore: a New Approach for Hard-Exploration Problems." arXiv:1901.10995v4. <https://arxiv.org/abs/1901.10995v4>
