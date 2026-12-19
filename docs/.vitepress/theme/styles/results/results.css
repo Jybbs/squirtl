@@ -59,7 +59,8 @@
 }
 
 .results-pick,
-.results-seed { box-shadow: inset 0 0 0 var(--border-width-hairline) var(--color-rule); }
+.results-seed,
+.results-sticky-seed { box-shadow: inset 0 0 0 var(--border-width-hairline) var(--color-rule); }
 
 .results-pick[data-picked] { box-shadow: inset 0 0 0 var(--border-width-ring) var(--color-ink); }
 
