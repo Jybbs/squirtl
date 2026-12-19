@@ -12,8 +12,8 @@ clone holds, `evaluators` every test of a run's evaluation that starts no
 worker process, `in_process` every test stepping a run's environments in its
 own process and `pooled` every one putting them back in worker processes,
 `github` every test reading a release, `pools` and `game` every test of a
-search that starts none, and `played` every test reading or changing a run
-it need not play again.
+search that starts none, `maze` every test of a shortened demonstration, and
+`played` every test reading or changing a run it need not play again.
 """
 
 from _pytest.nodeid    import NodeId
@@ -45,6 +45,12 @@ CLEARED = (
     "GITHUB_STEP_SUMMARY", "LINES", "NO_COLOR", "TTY_COMPATIBLE",
     "TTY_INTERACTIVE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
 )
+MOVES = {
+    Button.DOWN  : (0, 1),
+    Button.LEFT  : (-1, 0),
+    Button.RIGHT : (1, 0),
+    Button.UP    : (0, -1)
+}
 VECTORIZED = "squirtl.evaluation.evaluator", "squirtl.runs.trainer"
 
 
@@ -309,6 +315,58 @@ def game(monkeypatch: MonkeyPatch):
         return press(game_boy, button, frames)
 
     monkeypatch.setattr(GameBoy, "press", play)
+
+
+@fixture
+def maze(monkeypatch: MonkeyPatch) -> Callable[..., None]:
+    """
+    Builds a function that makes every press on the cartridge `rom` play a
+    walk on a grid, whose arguments are the rows a slip adds and the counts
+    of presses at which a battle is under way. A direction moves the player
+    one square, other presses stay put, a count of presses in the memory at
+    `0xD000` rises by one with each, and the player stepping onto column 3
+    on an even count slips that many rows down, as a random encounter moves
+    the player in the game. Column 4 sets `EVENT_OAK_APPEARED_IN_PALLET` and
+    column 8 sets `EVENT_FOLLOWED_OAK_INTO_LAB`, so the walk's squares and
+    flags are decided by the memory of the console and the presses alone.
+    """
+    press = GameBoy.press
+
+    def install(slip: int, battle: range = range(0)):
+        """
+        Makes each press play the walk, a slip adding `slip` rows and a
+        battle under way at each count in `battle`.
+        """
+        def play(game_boy: GameBoy, button: Button | None, frames: int, /) -> ndarray:
+            """
+            Counts the press, moves the player as `button` does, slips it
+            where the count is even on column 3, sets each flag the column
+            earns, then presses as `GameBoy.press` does.
+            """
+            memory = game_boy.emulator.memory
+
+            memory[0xD000]                = (memory[0xD000] + 1) % 256
+            memory[Symbol.W_IS_IN_BATTLE] = int(memory[0xD000] in battle)
+
+            if button in MOVES:
+                column, row              = MOVES[button]
+                memory[Symbol.W_X_COORD] = (memory[Symbol.W_X_COORD] + column) % 256
+                memory[Symbol.W_Y_COORD] = (memory[Symbol.W_Y_COORD] + row) % 256
+
+                if column and memory[Symbol.W_X_COORD] == 3 and not memory[0xD000] % 2:
+                    memory[Symbol.W_Y_COORD] = (memory[Symbol.W_Y_COORD] + slip) % 256
+
+            if memory[Symbol.W_X_COORD] >= 4:
+                set_event(Event.EVENT_OAK_APPEARED_IN_PALLET, memory)
+
+            if memory[Symbol.W_X_COORD] >= 8:
+                set_event(Event.EVENT_FOLLOWED_OAK_INTO_LAB, memory)
+
+            return press(game_boy, button, frames)
+
+        monkeypatch.setattr(GameBoy, "press", play)
+
+    return install
 
 
 @fixture
