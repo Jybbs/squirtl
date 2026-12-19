@@ -15,7 +15,7 @@ An episode from a start succeeds once the reward for the flags it sets reaches w
 - At 20% or more, the window moves back toward the bedroom by between a quarter and three quarters of its span, drawn uniformly
 - Below 20%, it moves forward by between half and all of its span
 
-A segment counts as solved once its window has reached Blue's bedroom and 95% of the recent episodes from there succeed, after which no episode starts from it. An episode from a start also truncates after twice the moving average of the lengths of the episodes that succeeded, plus 500 steps.
+A segment counts as solved once its window has reached Blue's bedroom and 95% of the recent episodes from there succeed, after which its window leaves the active starts. While any other segment remains unsolved, `--curriculum.replay` sets a share of training episodes drawn from the solved segments instead, each starting at a step that segment's windows covered and ending at its flag, following Florensa et al.[^florensa2017], defaulting to none. An episode from a start also truncates after twice the moving average of the lengths of the episodes that succeeded, plus 500 steps.
 
 The drawing below plays a run made up for it over the site's model of the walk to the starter, in which a seeded model of an agent improving with training decides whether each episode succeeds, so it shows how the windows move rather than how fast a real run moves them. The model sets the flag for following Oak in on the press that brings Blue to the table behind him, and the flag for Oak asking Blue to choose on the press of A or B that closes the last of the four text boxes Oak's speech shows there, as the game does. Each segment takes a lane, which holds one episode of the batch at its start.
 
@@ -38,6 +38,7 @@ The table below is written from the help `squirtl train` prints for each `--curr
 | `--curriculum.forward` | `0.5, 1.0` | *The least and the most a window moves forward, each a multiple of `window`, between which each move draws uniformly, whose default is the increase multipliers of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.multiplier` | `2.0` | *The multiple of the moving average of successful lengths an episode from a start takes before `buffer` and then truncates, whose default is the early termination multiplier of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.recent` | `32` | *The episodes from a window whose share of successes moves it, after which the count starts again, whose default is the minimum rollouts for an update of Mhammedi and Cohan's Table 8.* |
+| `--curriculum.replay` | `0.0` | *The share of training episodes drawn from the solved segments while any segment remains unsolved, each starting at a step that segment's windows covered and ending at that segment's flag, whose default draws none.* |
 | `--curriculum.required` | `0.2` | *The share of the recent episodes from a window that have to succeed for it to move back, where a smaller share moves it forward, whose default is the required success rate of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.smoothing` | `0.9` | *The weight the moving average of successful lengths gives each new length, the smoothing constant of single exponential smoothing in section 6.4.3.1 of the NIST/SEMATECH e-Handbook of Statistical Methods, whose default is the smoothing factor of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.tolerance` | `0.0` | *The reward an episode from a start may fall short of the demonstration's from the same step and still succeed, whose default is the failure reward tolerance of Mhammedi and Cohan's Table 8.* |
@@ -48,3 +49,5 @@ The table below is written from the help `squirtl train` prints for each `--curr
 [^salimans2018]: Salimans and Chen 2018. "Learning Montezuma's Revenge from a Single Demonstration." arXiv:1812.03381. <https://arxiv.org/abs/1812.03381>
 
 [^mhammedi2026]: Mhammedi and Cohan 2026. "Decoupling Exploration and Policy Optimization: Uncertainty Guided Tree Search for Hard Exploration." arXiv:2603.22273v4. <https://arxiv.org/abs/2603.22273v4>
+
+[^florensa2017]: Florensa et al. 2017. "Reverse Curriculum Generation for Reinforcement Learning." *Proceedings of the 1st Annual Conference on Robot Learning*, PMLR 78: 482–495. <https://proceedings.mlr.press/v78/florensa17a.html>

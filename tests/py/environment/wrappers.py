@@ -42,8 +42,8 @@ from types              import SimpleNamespace
 
 from squirtl.emulator.schemas      import Symbol
 from squirtl.environment.overworld import Overworld
-from squirtl.environment.schemas   import Entry, EnvironmentSettings, Finale, Outcome, Recording, Snapshot, Starts
-from squirtl.environment.schemas   import Takeover, Window
+from squirtl.environment.schemas   import Entry, EnvironmentSettings, Finale, Outcome, Recording, Snapshot, Solved
+from squirtl.environment.schemas   import Starts, Takeover, Window
 from squirtl.environment.wrappers  import FollowDemonstration, RecordOutcome, ShrinkObservation
 from squirtl.reward.schemas        import Event, Position, Term
 
@@ -344,6 +344,41 @@ def test_a_played_back_bedroom_episode_keeps_the_limit_it_started_with(
     assert [env.step(0)[3] for _ in range(2)] == [False, True]
 
 
+def test_a_replayed_start_ends_at_its_solved_segments_flag_with_the_same_reward(
+    following: Callable[..., Env]
+):
+    """
+    Asserts that an episode drawn from a solved segment starts at one of its
+    covered steps, ends once it sets that segment's flag, and earns the same
+    milestone reward as an episode from that segment's window.
+    """
+    env = following()
+    env.set_wrapper_attr(
+        "starts",
+        Starts(
+            limit   = 50,
+            replay  = 0.999999,
+            solved  = [Solved(moves=2, segment=0, steps=[2])],
+            windows = [Window(
+                earliest = 6,
+                latest   = 8,
+                moves    = 0,
+                segment  = 1
+            )]
+        )
+    )
+    env.reset(seed=0)
+    steps = [env.step(0) for _ in range(3)]
+    *_, terminated, truncated, info = steps[-1]
+
+    assert [any(taken[2:4]) for taken in steps] == [False, False, True]
+    assert (terminated, truncated, info["succeeded"]) == (False, True, True)
+    assert info["outcome"].length == 3
+    assert info["outcome"].shares[Term.MILESTONE] == 0.1
+    assert info["recording"].takeover.segment == 0
+    assert info["recording"].takeover.step == 2
+
+
 def test_a_reset_plays_a_recording_back_through_every_wrapper_beneath_it(
     made: Callable[..., Env]
 ):
@@ -388,28 +423,6 @@ def test_a_reset_plays_a_recording_back_through_every_wrapper_beneath_it(
     assert replaying.get_wrapper_attr("recording").presses == b""
 
 
-def test_a_reset_with_no_starts_begins_in_the_bedroom(following: Callable[..., Env]):
-    """
-    Asserts that with no starts set, a reset starts in the bedroom at the
-    `timer_div` its seed draws, and the episode reports no success at its
-    end.
-    """
-    env = following()
-    env.reset(seed=0)
-
-    assert env.get_wrapper_attr("recording") == Recording(
-        presses   = b"",
-        timer_div = default_rng(0).integers(256)
-    )
-
-    terminated = truncated = False
-
-    while not (terminated or truncated):
-        *_, terminated, truncated, info = env.step(0)
-
-    assert (terminated, "succeeded" in info) == (True, False)
-
-
 @mark.parametrize(
     ("segment", "step", "limit", "length", "ended"),
     [
@@ -448,6 +461,28 @@ def test_a_start_ends_once_it_succeeds_or_reaches_its_limit(
     assert info["outcome"].length == length
     assert info["recording"].takeover.step == step
     assert info["recording"].presses == bytes(step + length)
+
+
+def test_a_reset_with_no_starts_begins_in_the_bedroom(following: Callable[..., Env]):
+    """
+    Asserts that with no starts set, a reset starts in the bedroom at the
+    `timer_div` its seed draws, and the episode reports no success at its
+    end.
+    """
+    env = following()
+    env.reset(seed=0)
+
+    assert env.get_wrapper_attr("recording") == Recording(
+        presses   = b"",
+        timer_div = default_rng(0).integers(256)
+    )
+
+    terminated = truncated = False
+
+    while not (terminated or truncated):
+        *_, terminated, truncated, info = env.step(0)
+
+    assert (terminated, "succeeded" in info) == (True, False)
 
 
 def test_a_restored_environment_plays_on_as_it_would_have(made: Callable[..., Env]):
@@ -632,39 +667,6 @@ def test_a_start_observes_the_frames_the_demonstration_stacked_there(
     assert_array_equal(stepped[Entry.FRAMES][:-1], stack[1:], strict=True)
 
 
-def test_a_takeover_plays_back_as_the_episode_it_left_unfinished(
-    following: Callable[..., Env]
-):
-    """
-    Asserts that an environment given the recording of an unfinished episode
-    from a start resumes it at its next reset, observing what the episode
-    observed and ending where it ends, whatever starts it holds.
-    """
-    played, replaying = following(), following()
-    start(
-        earliest = 5,
-        env      = played,
-        latest   = 5,
-        segment  = 1
-    )
-
-    for _ in range(2):
-        observed, *_ = played.step(0)
-
-    replaying.set_wrapper_attr("resumed", played.get_wrapper_attr("recording"))
-    replayed, _ = replaying.reset()
-
-    assert_array_equal(replayed[Entry.FLAGS], observed[Entry.FLAGS])
-    assert replaying.get_wrapper_attr("takeover") == Takeover(
-        limit     = 50,
-        segment   = 1,
-        step      = 5,
-        timer_div = played.get_wrapper_attr("takeover").timer_div
-    )
-    assert [env.step(0)[2:4] for env in (played, replaying)] == [(False, False)] * 2
-    assert [env.step(0)[2:4] for env in (played, replaying)] == [(False, True)] * 2
-
-
 @mark.parametrize("latest", [None, 0])
 def test_max_episode_steps_truncates_an_episode_along_a_long_demonstration(
     following : Callable[..., Env],
@@ -699,6 +701,72 @@ def test_max_episode_steps_truncates_an_episode_along_a_long_demonstration(
     assert endings[-1][2].get("succeeded") is (None if latest is None else False)
 
 
+def test_a_takeover_plays_back_as_the_episode_it_left_unfinished(
+    following: Callable[..., Env]
+):
+    """
+    Asserts that an environment given the recording of an unfinished episode
+    from a start resumes it at its next reset, observing what the episode
+    observed and ending where it ends, whatever starts it holds.
+    """
+    played, replaying = following(), following()
+    start(
+        earliest = 5,
+        env      = played,
+        latest   = 5,
+        segment  = 1
+    )
+
+    for _ in range(2):
+        observed, *_ = played.step(0)
+
+    replaying.set_wrapper_attr("resumed", played.get_wrapper_attr("recording"))
+    replayed, _ = replaying.reset()
+
+    assert_array_equal(replayed[Entry.FLAGS], observed[Entry.FLAGS])
+    assert replaying.get_wrapper_attr("takeover") == Takeover(
+        limit     = 50,
+        segment   = 1,
+        step      = 5,
+        timer_div = played.get_wrapper_attr("takeover").timer_div
+    )
+    assert [env.step(0)[2:4] for env in (played, replaying)] == [(False, False)] * 2
+    assert [env.step(0)[2:4] for env in (played, replaying)] == [(False, True)] * 2
+
+
+def test_a_zero_replay_share_draws_no_extra_value_from_the_generator(
+    following: Callable[..., Env]
+):
+    """
+    Asserts that with `replay` at zero, carrying a solved segment draws the
+    same sequence of takeovers from the environment's generator as carrying
+    none.
+    """
+    first, second = following(), following()
+    windows       = [Window(
+        earliest = 6,
+        latest   = 8,
+        moves    = 1,
+        segment  = 1
+    )]
+    first.set_wrapper_attr("starts", Starts(limit=50, windows=windows))
+    second.set_wrapper_attr(
+        "starts",
+        Starts(
+            limit   = 50,
+            replay  = 0.0,
+            solved  = [Solved(moves=2, segment=0, steps=[0, 3])],
+            windows = windows
+        )
+    )
+
+    for seed in (5, None, None, None):
+        first.reset(seed=seed)
+        second.reset(seed=seed)
+
+        assert first.get_wrapper_attr("takeover") == second.get_wrapper_attr("takeover")
+
+
 def test_an_episode_reaching_the_goal_reports_its_termination(
     overworld : Overworld,
     recorded  : Env
@@ -717,6 +785,39 @@ def test_an_episode_reaching_the_goal_reports_its_termination(
         {Term.GOAL: 0.5, Term.MILESTONE: 0.0, Term.NOVELTY: 0.0},
         {Event.EVENT_GOT_STARTER: 1}
     )
+
+
+def test_each_start_draws_a_share_from_the_solved_segments_covered_steps(
+    following: Callable[..., Env]
+):
+    """
+    Asserts that with `replay` set beside `solved`, resets draw both from
+    the solved segments' covered steps and from the unsolved windows, never
+    drawing an uncovered step, and that a seed repeats the draws.
+    """
+    env    = following()
+    starts = Starts(
+        limit   = 50,
+        replay  = 0.5,
+        solved  = [Solved(moves=2, segment=0, steps=[0, 3])],
+        windows = [Window(
+            earliest = 6,
+            latest   = 8,
+            moves    = 1,
+            segment  = 1
+        )]
+    )
+    env.set_wrapper_attr("starts", starts)
+    drawn = []
+
+    for seed in (3, *[None] * 40, 3):
+        env.reset(seed=seed)
+        drawn.append(env.get_wrapper_attr("takeover"))
+
+    assert drawn[0] == drawn[-1]
+    assert {
+        (takeover.segment, takeover.moves, takeover.step) for takeover in drawn
+    } == {(0, 2, 0), (0, 2, 3), (1, 1, 6), (1, 1, 7), (1, 1, 8)}
 
 
 def test_each_start_draws_its_segment_step_and_div_from_the_windows(

@@ -18,7 +18,7 @@ from typing       import Annotated, ClassVar, Self
 
 from squirtl.agent.schemas       import AgentSettings, Algorithm
 from squirtl.emulator.schemas    import EmulatorSettings, Range, Record, UnitInterval
-from squirtl.environment.schemas import EnvironmentSettings
+from squirtl.environment.schemas import EnvironmentSettings, Share
 from squirtl.evaluation.schemas  import EvaluationSettings
 from squirtl.reward.schemas      import RewardSettings
 from squirtl.search.schemas      import SearchSettings
@@ -30,8 +30,8 @@ class CurriculumSettings(Record):
     along a demonstration and moves the start back toward Blue's
     bedroom, each a field of `RunSettings.curriculum` and a key under
     `[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but
-    `demonstration` is the one Mhammedi and Cohan's Table 8 sets for the
-    backward algorithm of their Appendix B.
+    `demonstration` and `replay` is the one Mhammedi and Cohan's Table 8
+    sets for the backward algorithm of their Appendix B.
     """
 
     back: Range[PositiveFloat] = (0.25, 0.75)
@@ -81,6 +81,13 @@ class CurriculumSettings(Record):
     The episodes from a window whose share of successes moves it, after
     which the count starts again, whose default is the minimum rollouts for
     an update of Mhammedi and Cohan's Table 8.
+    """
+
+    replay: Share = 0.0
+    """
+    The share of training episodes drawn from the solved segments while any
+    segment remains unsolved, each starting at a step that segment's windows
+    covered and ending at that segment's flag, whose default draws none.
     """
 
     required: UnitInterval = 0.2
