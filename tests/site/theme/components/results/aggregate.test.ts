@@ -83,7 +83,7 @@ describe('ResultsAggregate', () => {
 
   it('draws each group’s name, start, and share, and random presses’ figures', async () => {
     expect(textsOf((await mounted()).wrapper).slice(3, 9))
-      .toStrictEqual(['Random presses 21% [14, 31]', 'DQN', 'Bedroom', '0%', '[0, 0]', 'PPO'])
+      .toStrictEqual(['Random presses 21% [14, 31]', 'DQN', 'Bedroom', '0%', '[0, 2]', 'PPO'])
   })
 
   it.each([
@@ -108,7 +108,7 @@ describe('ResultsAggregate', () => {
   it('names each column to a screen reader with its figures', async () => {
     const { wrapper } = await mounted()
     expect(wrapper.get('[role="img"]').attributes('aria-label')).toMatch(
-      /^Deep Q-network \(DQN\), from the bedroom: interquartile mean 0%, 95% interval 0 to 0% over 5 runs, /u
+      /^Deep Q-network \(DQN\), from the bedroom: interquartile mean 0%, 95% interval 0 to 2% over 5 runs, /u
     )
   })
 
@@ -121,8 +121,9 @@ describe('ResultsAggregate’s seeds', () => {
     expect([
       wrapper.get('span').text(),
       textsOf(wrapper)[3],
+      textsOf(wrapper)[7],
       runGroupsOf(wrapper).filter(run => run.find('.fill-quiet').exists()).length
-    ]).toStrictEqual(['Seeds kept, 4 runs each', 'Random presses 18% [13, 27]', 5])
+    ]).toStrictEqual(['Seeds kept, 4 runs each', 'Random presses 18% [13, 27]', '[0, 3]', 5])
   })
 
   it('keeps the last seed a reader would leave out', async () => {
