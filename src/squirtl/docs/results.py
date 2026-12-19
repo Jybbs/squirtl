@@ -236,13 +236,13 @@ class Trained(RunListing):
             ValidationError: Where the record holds no run.
             ValueError: Where the run read a cartridge other than the
                         default path or followed a demonstration at an
-                        absolute path, either of which would carry a
-                        local path into the checkout, holds no evaluation
-                        of the agent or of the random baseline, holds an
-                        evaluation without a step, or holds an evaluation
-                        whose episodes at the most likely action do not
-                        match its agent, present for the deep Q-network or
-                        PQN or missing for PPO.
+                        absolute path, either of which would carry a local
+                        path into the checkout, holds no evaluation of the
+                        agent or of the random baseline, holds an evaluation
+                        without a step, or holds an evaluation whose
+                        episodes at the most likely action do not match
+                        its agent, present for the deep Q-network or PQN or
+                        missing for PPO.
         """
         if (run := Run.read(directory)).searches:
             return None
@@ -432,8 +432,7 @@ class Results(Record):
             members = [
                 run for run in self.runs
                 if (run.agent, run.curriculum) == (
-                    comparison.agent,
-                    comparison.curriculum
+                    comparison.agent, comparison.curriculum
                 )
             ]
 
@@ -579,17 +578,6 @@ def planned_steps(steps: Sequence[int]) -> str:
     return f"{low:,}" if low == high else f"{low:,} to {high:,}"
 
 
-def spelled(comparisons: Sequence[Comparison]) -> str:
-    """
-    Spells the share of one agent's `comparisons` from each start, once
-    before every start where each holds the same share.
-    """
-    if len(phrases := {each.reached.share for each in comparisons}) == 1:
-        return f"{phrases.pop()} {' and '.join(each.start for each in comparisons)}"
-
-    return " and ".join(f"{each.reached.share} {each.start}" for each in comparisons)
-
-
 def step_span(steps: Sequence[int]) -> str:
     """
     Formats the steps at which a lane's runs last evaluated, as one count
@@ -602,3 +590,14 @@ def step_span(steps: Sequence[int]) -> str:
         if low == high
         else f"between {low:,} and {high:,} steps"
     )
+
+
+def spelled(comparisons: Sequence[Comparison]) -> str:
+    """
+    Spells the share of one agent's `comparisons` from each start, once
+    before every start where each holds the same share.
+    """
+    if len(phrases := {each.reached.share for each in comparisons}) == 1:
+        return f"{phrases.pop()} {' and '.join(each.start for each in comparisons)}"
+
+    return " and ".join(f"{each.reached.share} {each.start}" for each in comparisons)

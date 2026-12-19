@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { finalsWidth } from '../../../../docs/.vitepress/lib/results/lanes.ts'
-import { lanesOf }     from '../../../../docs/.vitepress/lib/results/layout.ts'
-import * as results    from '../../../../docs/.vitepress/lib/results/results.ts'
-import FIXTURE         from './fixtures/results.json' with { type: 'json' }
+import { LANES, finalsWidth } from '../../../../docs/.vitepress/lib/results/lanes.ts'
+import { lanesOf }            from '../../../../docs/.vitepress/lib/results/layout.ts'
+import * as results           from '../../../../docs/.vitepress/lib/results/results.ts'
+import { labelWidth }         from '../../../../docs/.vitepress/lib/results/steps.ts'
+import FIXTURE                 from './fixtures/results.json' with { type: 'json' }
 
 /**
  * The groups of the seven runs the fixture holds.
@@ -14,7 +15,7 @@ const GROUPS = results.groupsOf(FIXTURE as unknown as results.Results)
  * Lays the figure out `width` pixels wide with the side `side` widened.
  */
 const at = (width: number, side: 'curves' | 'finals' | null) =>
-  lanesOf(GROUPS, width, finalsWidth(width, side))
+  lanesOf(GROUPS, width, finalsWidth(width, side, labelWidth(GROUPS, width)))
 
 /**
  * Reads the text of each label along an axis, its titles last.
@@ -101,40 +102,76 @@ describe('lanesOf’s lanes', () => {
 
 })
 
-describe('lanesOf’s steps and short runs', () => {
-  it('names each lane’s last evaluation steps and marks only runs that stopped short of their planned '
-   + 'steps', () => {
-    const dqn    = GROUPS[0]!
-    const first  = dqn.runs[0]!
-    const scores = first.scores.slice(0, 1)
-    const short  = {
+/**
+ * The fixture groups with the first lane shortened to two runs stopping near
+ * 0.75M of a 2.5M plan.
+ */
+const WITH_SHORT = (() => {
+  const dqn    = GROUPS[0]!
+  const first  = dqn.runs[0]!
+  const scores = first.scores.slice(0, 1)
+  return [
+    {
       ...dqn,
       runs: [
         { ...first, planned: 2_500_000, scores, step: 752_566 },
         { ...first, planned: 2_500_000, scores, seed: 8, step: 759_968 }
       ]
-    }
-    const drawn = lanesOf([short, ...GROUPS.slice(1)], 688, finalsWidth(688, null))
+    },
+    ...GROUPS.slice(1)
+  ]
+})()
 
-    expect(drawn.lanes.map(lane => [lane.finals.step.text, lane.tab.step.text])).toStrictEqual([
-      ['0.75–0.76M steps', '0.75–0.76M'],
-      ['1.5M steps', '1.5M'],
-      ['1.5M steps', '1.5M'],
-      ['1.5M steps', '1.5M'],
-      ['1.5M steps', '1.5M']
+describe('lanesOf’s short runs', () => {
+  it('names each lane’s last evaluation steps, outlines unrun spans, and places a plan tick only on '
+   + 'short lanes', () => {
+    const drawn = lanesOf(WITH_SHORT, 688, finalsWidth(688, null, labelWidth(WITH_SHORT, 688)))
+
+    expect(drawn.lanes.map(lane => [lane.steps.value, lane.steps.of])).toStrictEqual([
+      ['0.75–0.76M', '2.5M'],
+      ['1.5M', null],
+      ['1.5M', null],
+      ['1.5M', null],
+      ['1.5M', null]
     ])
-    expect(drawn.lanes[0]!.rows.map(row => row.short!.end < row.short!.planned))
-      .toStrictEqual([true, true])
-    expect(drawn.lanes[0]!.bells.map(bell => bell.short)).toStrictEqual([true, true])
-    expect(drawn.lanes.slice(1).flatMap(lane => lane.rows.map(row => row.short))).toStrictEqual([
+    expect(drawn.lanes[0]!.steps).toStrictEqual({ of: '2.5M', value: '0.75–0.76M', x: 18, y: 42 })
+    expect(drawn.lanes[0]!.rows.map(row => row.unrun!.width > 0)).toStrictEqual([true, true])
+    expect(drawn.lanes[0]!.plan).toStrictEqual({
+      bottom : drawn.lanes[0]!.rows.at(-1)!.y + LANES.row + 4,
+      top    : drawn.lanes[0]!.rows[0]!.y - 4,
+      x      : 437
+    })
+    expect(drawn.lanes.slice(1).flatMap(lane => lane.rows.map(row => row.unrun))).toStrictEqual([
       null, null, null, null, null, null
     ])
-    expect(drawn.lanes.slice(1).flatMap(lane => lane.bells.map(bell => bell.short))).toStrictEqual([
-      false, false, false, false, false, false
-    ])
+    expect(drawn.lanes.slice(1).map(lane => lane.plan)).toStrictEqual([null, null, null, null])
     expect(axis(drawn.steps)).toContain('2.5')
   })
+})
 
+describe('lanesOf’s step placement', () => {
+  it('sets each lane’s steps beside its name from 1000px and widens the label gutter to fit', () => {
+    const label = labelWidth(WITH_SHORT, 1280)
+    const drawn = lanesOf(WITH_SHORT, 1280, finalsWidth(1280, null, label))
+    const lane  = drawn.lanes[0]!
+
+    expect(label).toBeGreaterThan(LANES.label)
+    expect(drawn.sides!.curves[0]).toBe(label)
+    expect([lane.steps.x > lane.heads[0]!.x, lane.steps.y]).toStrictEqual([true, lane.heads[0]!.y])
+  })
+
+  it('sets each lane’s steps on its own line under the name and keeps the plan tick on the curves when '
+   + 'stacked', () => {
+    const drawn = lanesOf(WITH_SHORT, 390, 0)
+    const lane  = drawn.lanes[0]!
+
+    expect([lane.steps.x, lane.steps.y]).toStrictEqual([18, lane.heads[0]!.y + LANES.stepHead])
+    expect(lane.plan).toStrictEqual({
+      bottom : lane.rows.at(-1)!.y + LANES.row + 4,
+      top    : lane.rows[0]!.y - 4,
+      x      : 390
+    })
+  })
 })
 
 describe('lanesOf’s axes', () => {

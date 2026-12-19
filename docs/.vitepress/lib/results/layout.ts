@@ -1,9 +1,10 @@
 import { clamp } from '@vueuse/core'
 
-import { type PlotLabel, multiplesOf, round }                               from '../drawing/plot.ts'
-import { LANES, WORDS, finalsWidth, laneHeight, oddsLine, oddsOf, shadeOf } from './lanes.ts'
-import type { Axis, Lane, Lanes, Tab }                                      from './lanes.ts'
-import { AGENTS, type Estimate, type Group, percent, stepsOf, verdictOf }   from './results.ts'
+import { type PlotLabel, multiplesOf, round }                         from '../drawing/plot.ts'
+import { LANES, WORDS, finalsWidth, laneHeight, oddsLine, oddsOf }    from './lanes.ts'
+import type { Axis, Lane, Lanes, OddsLine }                           from './lanes.ts'
+import { type Estimate, type Group, percent, verdictOf }              from './results.ts'
+import { capsOf, codeWidth, labelWidth, planOf, rowsOf, stepPartsOf } from './steps.ts'
 
 /**
  * Clamps `t` between 0 and 1.
@@ -29,6 +30,17 @@ function lastOf(groups: readonly Group[]): number {
 }
 
 /**
+ * Places a wide lane's step line on the name's row where `beside` holds, and
+ * on a third line under its figure otherwise.
+ */
+function wideSteps(group: Group, lane: number, beside: boolean) {
+  const parts = stepPartsOf(group)
+  return beside
+    ? { ...parts, x: round(18 + codeWidth(capsOf(group)) + 10), y: lane + 12 }
+    : { ...parts, x: 18, y: lane + 42 }
+}
+
+/**
  * Lays out the figure side by side at `width` pixels: the names in a column at
  * the left, the learning curves, and the last evaluation `finals` wide at the
  * right, whose verdicts open as it widens from its share at rest and which
@@ -37,17 +49,18 @@ function lastOf(groups: readonly Group[]): number {
 function wideOf(groups: readonly Group[], width: number, finals: number): Lanes {
   const tall   = laneHeight(groups)
   const pitch  = tall + LANES.laneGap
-  const bottom = LANES.top + groups.length * pitch - LANES.laneGap
-  const x0     = LANES.label
+  const bottom = groups.length * pitch - LANES.laneGap
+  const beside = width >= LANES.beside
+  const x0     = labelWidth(groups, width)
   const f0     = round(width - finals)
   const x1     = f0 - LANES.gap
-  const rest   = finalsWidth(width, null)
-  const opened = clamped((finals - rest) / Math.max(1, finalsWidth(width, 'finals') - rest))
+  const rest   = finalsWidth(width, null, x0)
+  const opened = clamped((finals - rest) / Math.max(1, finalsWidth(width, 'finals', x0) - rest))
   const s0     = f0 + 2
   const s1     = round(width - 6 - (LANES.facts + LANES.factsAt) * opened)
   const last   = lastOf(groups)
   const lanes  = groups.map((group, n) => {
-    const lane = LANES.top + n * pitch
+    const lane = n * pitch
     const at   = {
       factsX : s1 + 6 + LANES.factsAt,
       factsY : lane,
@@ -63,7 +76,8 @@ function wideOf(groups: readonly Group[], width: number, finals: number): Lanes 
     return {
       ...laneOf(group, at),
       glyphs : [[6, lane + 8] as const],
-      heads  : headsOf(group, 18, lane + 12, null)
+      heads  : headsOf(group, 18, lane + 12, null),
+      steps  : wideSteps(group, lane, beside)
     }
   })
 
@@ -77,25 +91,26 @@ function wideOf(groups: readonly Group[], width: number, finals: number): Lanes 
     opened : opened,
     shares : sharesAxis(s0, s1, bottom + 2, lanes.map(lane => lane.finals.span)),
     sides  : { curves: [x0, round(x1 + LANES.gap / 2)], finals: [round(x1 + LANES.gap / 2), width] },
-    steps  : stepsAxis(x0, x1, LANES.top, bottom, last)
+    steps  : stepsAxis(x0, x1, 0, bottom, last)
   }
 }
 
 /**
  * Lays out the figure stacked at `width` pixels: the learning curves across
- * the width with each name over its lane, then the last evaluation beneath
- * with its verdicts beside each lane, or over it where they would leave its
- * scale under 200px.
+ * the width with each name and step line over its lane, then the last
+ * evaluation beneath with its verdicts beside each lane, or over it where they
+ * would leave its scale under 200px.
  */
 function stackedOf(groups: readonly Group[], width: number): Lanes {
   const tall   = laneHeight(groups)
-  const pitch  = LANES.head + tall + LANES.laneGap
+  const head   = LANES.head + LANES.stepHead
+  const pitch  = head + tall + LANES.laneGap
   const b1     = groups.length * pitch - LANES.laneGap
   const last   = lastOf(groups)
   const steps  = stepsAxis(0, width, 0, b1, last)
   const over   = width - LANES.facts - LANES.factsAt < 200
   const drop   = over ? LANES.drop : 0
-  const t2     = b1 + 34 + steps.titles.length * 16 + 22 + (over ? 0 : LANES.top)
+  const t2     = b1 + 34 + steps.titles.length * 16 + 22
   const pitch2 = tall + LANES.laneGap + drop
   const s0     = 20
   const s1     = over ? width - 6 : width - LANES.facts - LANES.factsAt
@@ -104,14 +119,16 @@ function stackedOf(groups: readonly Group[], width: number): Lanes {
     const top    = n * pitch
     const lane   = t2 + n * pitch2 + drop
     const shared = { height: tall, last, s0, s1, tabX: 0, x0: 0, x1: width }
-    const curve  = laneOf(group, { ...shared, factsX: 0, factsY: 0, lane: top + LANES.head })
+    const curve  = laneOf(group, { ...shared, factsX: 0, factsY: 0, lane: top + head })
     const facts  = { factsX: over ? s0 : s1 + LANES.factsAt, factsY: lane - drop }
     const final  = laneOf(group, { ...shared, ...facts, lane })
     return {
       ...final,
       glyphs : [[6, top + 7] as const, [6, lane + tall / 2] as const],
       heads  : headsOf(group, 18, top + 11, width),
-      rows   : curve.rows
+      plan   : curve.plan,
+      rows   : curve.rows,
+      steps  : { ...stepPartsOf(group), x: 18, y: top + 25 }
     }
   })
 
@@ -183,64 +200,40 @@ function sharesAxis(
 }
 
 /**
- * Names a group in the code face's capitals, its agent and its start.
- */
-function capsOf(group: Group): string {
-  return `${AGENTS[group.agent].short} · ${group.curriculum ? 'CURRICULUM' : 'BEDROOM'}`
-}
-
-/**
  * Lays out one group's lane at the height `lane` from the parts each layout
- * places: its rows from `x0` to `x1` up to the step `last`, its last
- * evaluation from `s0` to `s1`, its verdicts from `factsX` at `factsY`, and its
- * tab centered on `tabX`.
+ * places: its rows from `x0` to `x1` up to the step `last`, its plan tick
+ * where any run stopped short, its last evaluation from `s0` to `s1`, its
+ * verdicts from `factsX` at `factsY`, and its tab centered on `tabX`.
  */
-function laneOf(group: Group, at: LanePlaces): Omit<Lane, 'glyphs' | 'heads'> {
+function laneOf(group: Group, at: LanePlaces): Omit<Lane, 'glyphs' | 'heads' | 'steps'> {
   const { factsX, factsY, last, lane, s0, s1, tabX, x0, x1 } = at
   const x       = (step: number) => x0 + step / last * (x1 - x0)
   const fx      = (share: number) => round(s0 + share * (s1 - s0))
   const rowY    = (k: number) => lane + k * (LANES.row + LANES.rowGap)
-  const tall    = at.height
   const between = (estimate: Estimate) =>
     (estimate.interval ?? [estimate.value, estimate.value]).map(share => fx(share)) as [number, number]
   const bedroom = group.comparison.bedroom
-  const steps   = stepsOf(group.runs)
 
   return {
     bells  : group.runs.map((run, k) => ({
-      from  : fx(run.baseline.reached),
-      short : run.step < run.planned,
-      to    : fx(run.scores.at(-1)!.reached),
-      y     : rowY(k) + LANES.row / 2
+      from : fx(run.baseline.reached),
+      to   : fx(run.scores.at(-1)!.reached),
+      y    : rowY(k) + LANES.row / 2
     })),
     finals : {
       interval : between(group.comparison.reached),
       mean     : fx(group.comparison.reached.value),
       random   : { interval: between(group.comparison.baseline), mean: fx(group.comparison.baseline.value) },
-      span     : [lane - 4, tall + 8],
-      step     : { anchor: 'end', text: `${steps} steps`, x: s1, y: lane - 8 }
+      span     : [lane - 4, at.height + 8]
     },
     group : group,
     odds  : [
       oddsLine(group.comparison.beats, 'random', factsX, factsY + 9),
       ...bedroom ? [oddsLine(bedroom, 'bedroom', factsX, factsY + 29)] : []
     ],
-    rows : group.runs.map((run, k) => ({
-      cells : run.scores.map((score, i) => {
-        const from = x(i === 0 ? 0 : run.scores[i - 1]!.step)
-        return {
-          shade : shadeOf(score.reached),
-          width : round(Math.max(0.5, x(score.step) - from - 1)),
-          x     : round(from + 0.5)
-        }
-      }),
-      clip  : { width: round(x1 - x0 + 4), x: round(x0 - 2), y: rowY(k) - 1 },
-      hatch : group.curriculum ? { width: round(x(run.step) - x0), x: x0 } : null,
-      order : k,
-      short : run.step < run.planned ? { end: round(x(run.step)), planned: round(x(run.planned)) } : null,
-      y     : round(rowY(k))
-    })),
-    tab : tabOf(group.comparison.beats, steps, tabX, lane)
+    plan : planOf(group, lane, x),
+    rows : rowsOf(group, lane, x0, x1, x),
+    tab  : tabOf(group.comparison.beats, tabX, lane)
   }
 }
 
@@ -262,15 +255,14 @@ interface LanePlaces {
 
 /**
  * Lays out the tab a folded last evaluation keeps, centered on `x` beside the
- * lane at `lane`: the step at which the lane's runs last evaluated over the
- * verdict against random presses, its odds, and what it compares against.
+ * lane at `lane`: the verdict against random presses, its odds, and what it
+ * compares against.
  */
-function tabOf(estimate: Estimate, steps: string, x: number, lane: number): Tab {
+function tabOf(estimate: Estimate, x: number, lane: number): OddsLine {
   const verdict = verdictOf(estimate)
   return {
     label   : { anchor: 'middle', text: 'VS RANDOM', x, y: lane + 41 },
     odds    : oddsOf(estimate, x - 30, lane + 23, 60),
-    step    : { anchor: 'middle', text: steps, x, y: lane - 8 },
     verdict : verdict,
     word    : { anchor: 'middle', text: WORDS.random[verdict], x, y: lane + 12 }
   }

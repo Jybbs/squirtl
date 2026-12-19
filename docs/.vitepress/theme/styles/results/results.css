@@ -58,23 +58,23 @@
   stroke-width : 1.25;
 }
 
-.results-short {
-  stroke         : var(--color-critical);
-  stroke-linecap : round;
-  stroke-width   : 2;
-}
-
-.results-short-ring {
-  fill         : none;
-  stroke       : var(--color-critical);
-  stroke-width : 1.25;
-}
-
 .results-unrun {
   fill             : none;
   stroke           : var(--color-quiet);
-  stroke-dasharray : 3 3;
+  stroke-dasharray : 2 2;
   stroke-width     : 1;
+}
+
+.results-plan {
+  stroke       : var(--color-critical);
+  stroke-width : 1.5;
+}
+
+.results-short {
+  fill : light-dark(
+    var(--color-critical),
+    color-mix(in oklab, var(--color-critical) 60%, var(--color-whisper))
+  );
 }
 
 .results-pick,

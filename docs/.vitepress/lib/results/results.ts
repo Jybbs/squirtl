@@ -170,21 +170,29 @@ export function meansOf(group: Group) {
 }
 
 /**
- * Formats a step count in millions from 100,000, in thousands from 1,000, and
- * as an integer under it, trimming trailing zeros past two decimal places.
+ * Formats a step count in millions from 100,000 (to two decimal places, or to
+ * one where it holds a whole tenth), in thousands from 1,000, and as an
+ * integer under it.
  */
 function stepParts(step: number): readonly [string, string] {
-  if (step >= 100_000) return [String(Number((step / 1_000_000).toFixed(2))), 'M']
-  if (step >= 1_000) return [String(Number((step / 1_000).toFixed(1))), 'k']
+  if (step >= 100_000) {
+    const value  = step / 1_000_000
+    const places = Math.abs(value * 10 - Math.round(value * 10)) < 1e-9 ? 1 : 2
+    return [fixed(value, places), 'M']
+  }
+  if (step >= 1_000) {
+    const value  = step / 1_000
+    const places = Math.abs(value - Math.round(value)) < 1e-9 ? 0 : 1
+    return [fixed(value, places), 'k']
+  }
   return [count(step), '']
 }
 
 /**
- * Spells the step at which `runs` last evaluated, as one figure where they
- * agree and as a range from least to most otherwise.
+ * Spells `steps` as one figure where they agree at their formatted precision
+ * and as a range from least to most otherwise.
  */
-export function stepsOf(runs: readonly Pick<Trained, 'step'>[]): string {
-  const steps               = runs.map(run => run.step)
+export function stepsOf(steps: readonly number[]): string {
   const [lowNum, lowUnit]   = stepParts(Math.min(...steps))
   const [highNum, highUnit] = stepParts(Math.max(...steps))
   if (lowNum === highNum && lowUnit === highUnit) return `${lowNum}${lowUnit}`

@@ -4,10 +4,11 @@ import { type ComputedRef, type Ref, computed, ref } from 'vue'
 import { BEAT, TRAVEL, useMotion }               from '../widgets/motion.ts'
 import { fromMouse }                             from '../widgets/scrub.ts'
 import { useDrawnWidth }                         from '../widgets/width.ts'
-import { type Side, finalsWidth }                from './lanes.ts'
-import { lanesOf }                               from './layout.ts'
-import { legendOf }                              from './legend.ts'
-import { COMMITTED, type Results, groupsOf }     from './results.ts'
+import { type Side, finalsWidth }            from './lanes.ts'
+import { lanesOf }                           from './layout.ts'
+import { legendOf }                          from './legend.ts'
+import { COMMITTED, type Results, groupsOf } from './results.ts'
+import { labelWidth }                        from './steps.ts'
 
 /**
  * The listeners a side of the figure takes, widening it while a mouse rests on
@@ -22,15 +23,16 @@ export interface SideListeners {
 }
 
 /**
- * Widens the side of a figure `width` wide that a mouse rests on, or else the
- * side holding focus, folding the other, and eases the last evaluation's width
- * there over one glide, landing at once under reduced motion.
+ * Widens the side of a figure `width` wide with a name column `label` wide
+ * that a mouse rests on, or else the side holding focus, folding the other,
+ * and eases the last evaluation's width there over one glide, landing at once
+ * under reduced motion.
  *
  * Returns:
  *   The width the last evaluation takes, the side widened, and the listeners
  *   each side takes.
  */
-function useFold(width: Ref<number>): {
+function useFold(width: Ref<number>, label: ComputedRef<number>): {
   finals    : ComputedRef<number>
   listeners : (side: Side) => SideListeners
   side      : ComputedRef<Side | null>
@@ -39,7 +41,7 @@ function useFold(width: Ref<number>): {
   const hovered = ref<Side | null>(null)
   const focused = ref<Side | null>(null)
   const side    = computed(() => hovered.value ?? focused.value)
-  const finals  = useTransition(() => finalsWidth(width.value, side.value), {
+  const finals  = useTransition(() => finalsWidth(width.value, side.value, label.value), {
     disabled : computed(() => !motion.value),
     duration : 2 * BEAT,
     easing   : TRAVEL
@@ -100,8 +102,9 @@ export function useComparison(
 ) {
   const groups   = groupsOf(results)
   const width    = useDrawnWidth(box, 240)
+  const label    = computed(() => labelWidth(groups, width.value))
   const seen     = useElementVisibility(box, { once: true })
-  const fold     = useFold(width)
+  const fold     = useFold(width, label)
   const entrance = useEntrance(seen, Math.max(0, ...groups.map(group => group.runs.length)), groups.length)
 
   return {

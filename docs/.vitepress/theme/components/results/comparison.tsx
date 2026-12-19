@@ -29,9 +29,8 @@ const CAPS = {
 
 /**
  * Draws one seed's row of cells in its agent's hue, hatched along the
- * curriculum, with a stop bar and dashed unrun span where the run stopped
- * short of its planned steps, traced out to the share `shown` of its width
- * through its clip.
+ * curriculum, with a dotted frame across its unrun planned steps where the run
+ * stopped short, traced out to the share `shown` of its width through its clip.
  */
 function drawRow(row: SeedRow, shown: number, clip: string, hatch: string) {
   return [
@@ -57,16 +56,15 @@ function drawRow(row: SeedRow, shown: number, clip: string, hatch: string) {
           y={row.y}
         />
       ) : null}
-      {row.short ? [
-        <path
+      {row.unrun ? (
+        <rect
           class="results-unrun"
-          d={`M${row.short.end},${row.y + LANES.row / 2}H${row.short.planned}`}
-        />,
-        <path
-          class="results-short"
-          d={`M${row.short.end},${row.y - 1}v${LANES.row + 2}`}
+          height={LANES.row - 1}
+          width={row.unrun.width}
+          x={row.unrun.x}
+          y={row.y + 0.5}
         />
-      ] : null}
+      ) : null}
     </g>
   ]
 }
@@ -90,17 +88,14 @@ function drawOdds({ label, odds, word }: OddsLine) {
 }
 
 /**
- * Draws a lane's last evaluation: the step at which its runs last evaluated,
- * random presses' interval and interquartile mean, the group's interval and
- * interquartile mean, and each seed risen to the share `risen` of the way from
- * its random share to its own, ringed where the run stopped short of its
- * planned steps.
+ * Draws a lane's last evaluation: random presses' interval and interquartile
+ * mean, the group's interval and interquartile mean, and each seed risen to
+ * the share `risen` of the way from its random share to its own.
  */
 function drawFinals(lane: Lane, risen: number) {
-  const { interval, mean, random, span, step } = lane.finals
-  const tall = span[1] - 8
+  const { interval, mean, random, span } = lane.finals
+  const tall                             = span[1] - 8
   return [
-    plots.drawLabel(step),
     <rect
       class={[ROLES.random.fill, 'opacity-15']}
       height={span[1]}
@@ -130,15 +125,6 @@ function drawFinals(lane: Lane, risen: number) {
             opacity={risen > 0 ? 1 : 0}
             transform={`translate(${to} ${bell.y}) scale(0.5)`}
           />
-          {bell.short ? (
-            <circle
-              class="results-short-ring"
-              cx={to}
-              cy={bell.y}
-              opacity={risen > 0 ? 1 : 0}
-              r={4}
-            />
-          ) : null}
         </g>
       )
     })
@@ -146,9 +132,10 @@ function drawFinals(lane: Lane, risen: number) {
 }
 
 /**
- * Draws one group's lane in its agent's hue: its glyph and heads, its rows,
- * its last evaluation, its verdicts as far as they have opened, and its tab
- * as far as the last evaluation has folded.
+ * Draws one group's lane in its agent's hue: its glyph, heads, and last
+ * evaluation steps, its rows and plan tick, its last evaluation, its verdicts
+ * as far as they have opened, and its tab as far as the last evaluation has
+ * folded.
  */
 function drawLane(lane: Lane, n: number, drawn: Lanes, motion: Motion) {
   const { group } = lane
@@ -163,9 +150,17 @@ function drawLane(lane: Lane, n: number, drawn: Lanes, motion: Motion) {
       ))}
       <g class={HUES[group.hue].text}>{plots.drawLabel(lane.heads[0]!, CAPS.named)}</g>
       {plots.drawLabel(lane.heads[1]!)}
+      <text class={plots.TICK} x={lane.steps.x} y={lane.steps.y}>
+        {'LAST '}
+        <tspan class={`${HUES[group.hue].text} fill-current font-semibold`}>{lane.steps.value}</tspan>
+        {lane.steps.of ? <tspan class="results-short">{` OF ${lane.steps.of}`}</tspan> : null}
+      </text>
       <g opacity={1 - drawn.folded.curves}>
         {lane.rows.map((row, k) =>
           drawRow(row, motion.rows[k]!, `${motion.id}-${n}-${k}`, `${motion.id}-hatch`))}
+        {lane.plan ? (
+          <path class="results-plan" d={`M${lane.plan.x},${lane.plan.top}V${lane.plan.bottom}`} />
+        ) : null}
       </g>
       <g opacity={1 - drawn.folded.finals}>{drawFinals(lane, motion.bells[n]!)}</g>
       {drawn.opened > 0 ? (
@@ -173,12 +168,9 @@ function drawLane(lane: Lane, n: number, drawn: Lanes, motion: Motion) {
           {lane.odds.flatMap(line => drawOdds(line))}
         </g>
       ) : null}
-      {drawn.folded.finals > 0 ? (
-        <g opacity={drawn.folded.finals}>
-          {plots.drawLabel(lane.tab.step)}
-          <g class={HUES[group.hue].text}>{drawOdds(lane.tab)}</g>
-        </g>
-      ) : null}
+      {drawn.folded.finals > 0
+        ? <g class={HUES[group.hue].text} opacity={drawn.folded.finals}>{drawOdds(lane.tab)}</g>
+        : null}
     </g>
   )
 }

@@ -35,17 +35,16 @@ describe('legendOf', () => {
     ]).toStrictEqual([['fern', 'denim', 'heath'], [false, true], '10% [0, 25]'])
   })
 
-  it('adds the stopped-short entry to the last evaluation row only when a run falls short of its planned '
-   + 'steps', () => {
-    const dqn    = GROUPS[0]!
-    const short  = { ...dqn, runs: [{ ...dqn.runs[0]!, planned: 2_500_000, step: 750_000 }] }
-    const finals = legendOf([short, ...GROUPS.slice(1)], RESULTS.random!, 'hatch')
-      .find(row => row.head === 'Last evaluation')!
+  it('adds the steps row only when a run falls short of its planned steps', () => {
+    const dqn   = GROUPS[0]!
+    const short = { ...dqn, runs: [{ ...dqn.runs[0]!, planned: 2_500_000, step: 750_000 }] }
+    const steps = legendOf([short, ...GROUPS.slice(1)], RESULTS.random!, 'hatch')
+      .find(row => row.head === 'Steps')!
 
-    expect(finals.entries.map(entry => entry.name)).toStrictEqual([
-      'A seed, from its random share',
-      'Interquartile mean, 95% interval',
-      'Stopped short of planned steps'
-    ])
+    expect(steps.entries.map(entry => [
+      entry.name,
+      entry.mark!.includes('results-unrun'),
+      entry.mark!.includes('results-plan')
+    ])).toStrictEqual([['Planned, never run', true, true]])
   })
 })

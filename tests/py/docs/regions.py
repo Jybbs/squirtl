@@ -180,7 +180,10 @@ def test_a_pair_of_shortfall_markers_takes_the_sentence_on_short_lanes():
     )
 
     assert region.written(TRAIN) == (
-        "<!-- shortfall -->\n\n" + table("shortfall", TRAIN) + "\n\n<!-- /shortfall -->\n"
+        "<!-- shortfall -->\n\n" + table(
+            "shortfall",
+            TRAIN
+        ) + "\n\n<!-- /shortfall -->\n"
     )
     assert table("shortfall", TRAIN) == Results.read().shortfall
 

@@ -1,12 +1,12 @@
 """
 Defines `Region`, a page under `docs/pages/` carrying a table written from
-a declaration in the package, which `squirtl write docs` writes between
-a pair of HTML comments named for the table: the settings one subject of
-a run reads, from the help `squirtl train` prints for each, a part of the
-site's identity `Identity` declares, the addresses `Symbol` declares, the
-flags `Event` declares, the states the committed runs' truncated episodes
-end in, or the shortfall of any lane whose runs stopped short of their
-planned steps. `Page` holds the page of one command, whose markers hold the parts
+a declaration in the package, which `squirtl write docs` writes between a
+pair of HTML comments named for the table: the settings one subject of a run
+reads, from the help `squirtl train` prints for each, a part of the site's
+identity `Identity` declares, the addresses `Symbol` declares, the flags
+`Event` declares, the states the committed runs' truncated episodes end
+in, or the shortfall of any lane whose runs stopped short of their planned
+steps. `Page` holds the page of one command, whose markers hold the parts
 `Command` writes from its help, and `Summary` the README, whose markers hold
 its sentence on the results.
 """
@@ -28,8 +28,8 @@ from squirtl.reward.schemas   import Event
 
 class Region(Record):
     """
-    A page under `docs/pages/` holding one or more pairs of comments, each
-    `<!-- <name> -->` opening what `table` lays out for its name and
+    A page under `docs/pages/` holding one or more pairs of comments,
+    each `<!-- <name> -->` opening what `table` lays out for its name and
     `<!-- /<name> -->` closing it, where the name is `settings:<subject>`,
     `identity:<field>`, `symbols`, `events`, `endings`, or `shortfall`.
     """
