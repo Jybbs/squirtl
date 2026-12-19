@@ -1,4 +1,21 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Run the test suite under coverage, writing only the data file, which `py:combine` reports on, and passing any further arguments to pytest, such as the `--splits`, `--group`, and `--randomly-seed` naming one machine's share of a split run"
+#MISE outputs     = [".cache/coverage/data"]
+#MISE sources     = [
+#MISE   ".gitattributes",
+#MISE   ".github/**",
+#MISE   ".gitignore",
+#MISE   ".mise/**",
+#MISE   "CITATION.cff",
+#MISE   "LICENSE.md",
+#MISE   "bun.lock",
+#MISE   "docs/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "package.json",
+#MISE   "pyproject.toml",
+#MISE   "src/**",
+#MISE   "tests/**",
+#MISE   "uv.lock"
+#MISE ]
 
 pytest --cov --cov-fail-under=0 --cov-report= "$@"
