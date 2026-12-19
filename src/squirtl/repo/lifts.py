@@ -1431,6 +1431,10 @@ class ToolLifts(Manager):
         }
 
         def held(tool: str) -> tuple[Waiting, ...]:
+            """
+            Lists each release of `tool` still inside the release-age window
+            past its newest lifted or pinned release.
+            """
             return Waiting.within(
                 "mise" if tool == cls.floor else tool,
                 reported[tool].bump if tool in reported else pinned[tool],
