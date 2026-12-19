@@ -1,0 +1,89 @@
+.vp-doc details > :last-child { margin-bottom: 0; }
+
+.vp-doc summary {
+  align-items   : center;
+  color         : var(--color-quiet);
+  cursor        : pointer;
+  display       : flex;
+  font-family   : var(--font-body);
+  font-size     : var(--text-note);
+  font-weight   : var(--font-weight-medium);
+  gap           : var(--spacing-2);
+  line-height   : var(--leading-snug);
+  list-style    : none;
+  margin-block  : var(--spacing-3) 0;
+  padding-block : var(--spacing-2);
+
+  &::-webkit-details-marker { display: none; }
+  &::marker                 { content: ''; }
+
+  &:hover {
+    color: var(--color-ink);
+
+    & .fold-cursor { color: var(--color-link); }
+  }
+
+  &:focus-visible {
+    outline        : var(--border-width-bar) solid var(--color-link);
+    outline-offset : var(--spacing-1);
+  }
+}
+
+.vp-doc details[open] > summary {
+  color: var(--color-ink);
+
+  & .fold-cursor { color: var(--color-link); }
+  & .fold-rule   { background: var(--color-denim-3); }
+}
+
+.fold-cursor {
+  display : grid;
+  flex    : none;
+
+  & > * {
+    block-size  : var(--spacing-4);
+    fill        : currentColor;
+    grid-area   : 1 / 1;
+    inline-size : var(--spacing-4);
+  }
+}
+
+.fold-label { min-inline-size: 0; }
+
+.fold-rule {
+  background          : var(--color-rule);
+  block-size          : var(--border-width-hairline);
+  flex                : 1;
+  margin-inline-start : var(--spacing-2);
+  min-inline-size     : var(--spacing-4);
+}
+
+.fold-body {
+  border-inline-start  : var(--border-width-ring) solid var(--color-denim-3);
+  margin-inline-start  : calc(var(--spacing-3) * -1);
+  margin-top           : var(--spacing-2);
+  padding-block        : var(--spacing-1) var(--spacing-2);
+  padding-inline-start : calc(var(--spacing-3) - var(--border-width-ring));
+
+  & > :first-child { margin-top: 0; }
+  & > :last-child  { margin-bottom: 0; }
+}
+
+details[open] > summary .fold-shut,
+details:not([open]) > summary .fold-open { visibility: hidden; }
+
+@media (min-width: 48rem) {
+  .vp-doc summary { margin-inline-start: calc((var(--spacing-4) + var(--spacing-2)) * -1); }
+
+  .fold-body {
+    margin-inline-start  : calc(var(--spacing-4) * -1 - var(--border-width-hairline));
+    padding-inline-start : calc(var(--spacing-4) - var(--border-width-hairline));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vp-doc summary,
+  .fold-cursor { transition: color var(--default-transition-duration) var(--ease-glide); }
+
+  .fold-rule { transition: background-color var(--default-transition-duration) var(--ease-glide); }
+}
