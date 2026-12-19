@@ -126,6 +126,7 @@ function frameStripOf(frames: readonly Canvas[], scrub: playthrough.Staging['scr
  */
 function viewOf(root: Ref<HTMLElement | undefined>, { scrub, stage }: playthrough.Staging): VNode {
   const flagged = stage.flagged.value
+  const grid    = sees.OBSERVING.grid.size * sees.OBSERVING.grid.cells
   const player  = 'The game screen as a player sees it'
   const reached = 'The squares Blue has reached on this map, Blue at the center'
   const row     = 'flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'
@@ -134,7 +135,7 @@ function viewOf(root: Ref<HTMLElement | undefined>, { scrub, stage }: playthroug
       <div class="sees grid gap-x-4 gap-y-3">
         {drawingOf(stage.screen, player, 'sees-screen', SCREEN.width, SCREEN.height)}
         {frameStripOf(stage.frames, scrub)}
-        {drawingOf(stage.grid, reached, 'sees-grid', sees.OBSERVING.grid)}
+        {drawingOf(stage.grid, reached, 'sees-grid', grid)}
         {captionOf(stepText(stage.step.value, stage.last), 'What a player sees', 'sees-screen-say')}
         {captionOf(captions.frames, 'Frames', 'sees-frames-say')}
         {captionOf(captions.grid, 'Grid', 'sees-grid-say')}
