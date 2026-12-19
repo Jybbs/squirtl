@@ -1,7 +1,10 @@
 import { createMarkdownRenderer } from 'vitepress'
 import { describe, expect, it }   from 'vitest'
 
-import { foldCursors } from '../../../../docs/.vitepress/lib/markdown/folds.ts'
+import { foldCursors }   from '../../../../docs/.vitepress/lib/markdown/folds.ts'
+import { freshRenderer } from '../../common/markdown.ts'
+
+freshRenderer()
 
 const svg = (name: string, runs: string) =>
   `<svg class="fold-${name}" viewBox="0 0 8 8" shape-rendering="crispEdges">${runs}</svg>`

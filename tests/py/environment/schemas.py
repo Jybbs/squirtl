@@ -12,7 +12,12 @@ Pins the records the environment reads and writes, covering:
   takeover and the episode's own, and the line of a recording holding no
   takeover read back as one starting in the bedroom
 - An outcome's flags written in JSON by name and read back, and a line
-  holding none read back as empty
+  holding none read back as empty, and a line holding no ending read back
+  as one with none
+- An ending's scene, the script of the scripted map the player stood in, and
+  whether it ignored the joypad
+- The pace of bedroom successes, which starts at the first length, weighs
+  each later one, and limits an episode at the multiple of it plus the buffer
 - A snapshot written in JSON and read back, its compressed bytes and its
   tally among it
 """
@@ -24,10 +29,10 @@ from json                import loads
 from pyboy.api.constants import COLS, ROWS
 from pyboy.utils         import CLOCK_RATE, FRAME_CYCLES
 from pydantic            import ValidationError
-from pytest              import mark, param, raises
+from pytest              import approx, mark, param, raises
 from re import escape
 
-from squirtl.environment.schemas import EnvironmentSettings, Outcome, Recording, Snapshot, Takeover
+from squirtl.environment.schemas import EnvironmentSettings, Finale, Outcome, Pace, Recording, Snapshot, Takeover
 from squirtl.reward.schemas      import Event, Position, ProgressTally, Term
 
 
@@ -216,6 +221,82 @@ def test_an_outcome_writes_its_flags_by_name_and_reads_a_line_holding_none_as_em
         reached,
         {}
     )
+
+
+@mark.parametrize(
+    ("map", "scene"),
+    [
+        param(0x00, 7, id="pallet-town"),
+        param(0x28, 4, id="oaks-lab"),
+        param(0x01, None, id="elsewhere")
+    ]
+)
+def test_an_ending_names_the_scene_of_its_map_and_whether_the_joypad_was_ignored(
+    map   : int,
+    scene : int | None
+):
+    """
+    Asserts that an ending reads the script of Pallet Town or of Oak's lab
+    as its scene where the player stood in one and no scene elsewhere, and
+    reads a nonzero `wJoyIgnore` as ignoring the joypad.
+    """
+    ending = Finale(
+        battle        = 0,
+        joy_ignore    = 0xFC,
+        lab_script    = 4,
+        pallet_script = 7,
+        party         = 0,
+        position      = Position(map=map, x=1, y=2)
+    )
+
+    assert (ending.scene, ending.ignoring) == (scene, True)
+
+
+def test_an_outcome_written_without_an_ending_reads_it_as_absent():
+    """
+    Asserts that a line written before an outcome recorded its ending reads
+    back with none.
+    """
+    line = loads(outcome().model_dump_json())
+    line.pop("ending")
+
+    assert Outcome(**line).ending is None
+
+
+def test_an_outcomes_last_flag_is_the_one_first_set_latest():
+    """
+    Asserts that an outcome names as its last flag the one whose first
+    setting came at the latest step, whatever order the flags are held in,
+    and none where its steps set none.
+    """
+    flags = {Event.EVENT_GOT_STARTER: 9, Event.EVENT_OAK_ASKED_TO_CHOOSE_MON: 4}
+
+    assert [
+        outcome(flags=flags).last_flag,
+        outcome(flags=dict(reversed(flags.items()))).last_flag,
+        outcome().last_flag
+    ] == [Event.EVENT_GOT_STARTER, Event.EVENT_GOT_STARTER, None]
+
+
+def test_the_pace_starts_at_the_first_length_and_limits_at_the_multiple_plus_the_buffer(
+):
+    """
+    Asserts that a pace holds no limit before its first success, then starts
+    its average at that length, gives each later length the smoothing weight
+    of 0.9, and limits at twice the average plus 2,000 steps.
+    """
+    settings = EnvironmentSettings()
+    pace     = Pace()
+
+    assert pace.limit(settings) is None
+
+    pace = pace.took(20, settings)
+
+    assert (pace.average, pace.limit(settings)) == (20, 2040)
+
+    pace = pace.took(30, settings)
+
+    assert (pace.average, pace.limit(settings)) == (approx(29), 2058)
 
 
 def test_the_settings_read_the_screen_and_the_clock_pyboy_declares():

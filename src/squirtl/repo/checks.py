@@ -307,7 +307,10 @@ class Docstrings(Check):
 class Drafts(Check):
     """
     Holds every job of a workflow a pull request runs to the condition
-    `WorkflowJob.draft`, so a push to a draft pull request starts no job.
+    `WorkflowJob.draft`, so a push to a draft pull request starts no job. It
+    holds the workflow's `cancel-in-progress` to the same condition, since
+    a draft's run skips every job and would otherwise cancel a ready run
+    in progress.
     """
 
     workflows: Workflows
@@ -315,10 +318,26 @@ class Drafts(Check):
     def scan(self) -> Iterator[Finding]:
         """
         Yields a finding on the `if` of each job of a pull-request workflow
-        that runs on a draft, or on the job where it sets no `if`.
+        that runs on a draft, or on the job where it sets no `if`, and on
+        the `cancel-in-progress` of a pull-request workflow that a draft's
+        run takes.
         """
         for workflow in self.workflows.workflows:
-            for job in workflow.jobs if workflow.pulls else []:
+            if not workflow.pulls:
+                continue
+
+            if workflow.cancels_drafts:
+                yield Finding(
+                    file = workflow.path,
+                    line = workflow.root.at("concurrency", "cancel-in-progress").line,
+                    message = (
+                        "A draft pull request's run cancels the run in "
+                        "progress, since `cancel-in-progress` lacks "
+                        f"`{WorkflowJob.draft}`"
+                    )
+                )
+
+            for job in workflow.jobs:
                 if job.drafts:
                     yield Finding(
                         file    = workflow.path,
@@ -1308,14 +1327,16 @@ class SitePins(Check):
 class SitePushes(Check):
     """
     Holds the push filter of the workflow publishing the site to the root
-    manifest and lockfile of the site's packages and to every file under
-    `tests/`, so a change to either suite or to the packages they run on
-    rebuilds the site.
+    manifest, lockfile, and `.mise/bunfig.toml` of the site's packages and
+    to every file under `tests/`, so a change to either suite or to the
+    packages they run on rebuilds the site.
     """
 
     pages: ClassVar[Path] = Workflow.directory / "pages.yml"
 
-    watched: ClassVar[tuple[str, ...]] = ("package.json", "bun.lock", "tests/**")
+    watched: ClassVar[tuple[str, ...]] = (
+        "package.json", "bun.lock", ".mise/bunfig.toml", "tests/**"
+    )
 
     tree      : Tree
     workflows : Workflows
@@ -1468,7 +1489,8 @@ class Summaries(Check):
 class TaskCheck(Check):
     """
     Reports each defect `mise tasks validate` finds in a task's definition,
-    a warning as a warning.
+    a warning as a warning, and each task alias one of mise's own commands
+    takes, which `mise tasks validate` leaves unreported.
     """
 
     tasks: Tasks
@@ -1476,8 +1498,23 @@ class TaskCheck(Check):
     def scan(self) -> Iterator[Finding]:
         """
         Yields a finding on the file declaring the task each defect sits in,
-        or on `.mise/config.toml` where mise lists no such task.
+        or on `.mise/config.toml` where mise lists no such task, and one on
+        the line of a task's file declaring each alias that names a command
+        or a command alias `mise --help` lists.
         """
+        for task in self.tasks.tasks:
+            for alias in sorted(self.tasks.commands.intersection(task.aliases)):
+                yield Finding.locate(
+                    task.file,
+                    "alias",
+                    alias,
+                    message = (
+                        f"`{task.file}` gives `{task.name}` the alias "
+                        f"`{alias}`, whereas `mise {alias}` runs mise's own "
+                        "command"
+                    )
+                )
+
         for issue in self.tasks.issues:
             yield Finding(
                 file    = self.tasks.declaring(issue.task),

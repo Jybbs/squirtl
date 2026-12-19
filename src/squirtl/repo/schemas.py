@@ -66,8 +66,9 @@ def command_lines(text: str) -> dict[int, tuple[str, ...]]:
     """
     Splits the shell script `text` into the words of each command line,
     keyed by the line it opens on counting from 1, joining a line that ends
-    in a backslash to the next and leaving out comments and blank lines.
-    Each line splits as `shell_words` splits it.
+    in a backslash to the next, a line whose quote stays open to the line
+    closing it, and leaving out comments and blank lines. Each line splits
+    as `shell_words` splits it.
 
     Raises:
         ValueError: Where a quote opens and never closes.
@@ -83,12 +84,47 @@ def command_lines(text: str) -> dict[int, tuple[str, ...]]:
             pending += line.removesuffix("\\") + " "
             continue
 
-        if words := tuple(shell_words(pending + line)):
+        try:
+            words = tuple(shell_words(pending + line))
+        except ValueError:
+            pending += line + "\n"
+            continue
+
+        if words:
             lines[opening] = words
 
         opening, pending = None, ""
 
+    if pending:
+        tuple(shell_words(pending))
+
     return lines
+
+
+def conjuncts(condition: str) -> list[str]:
+    """
+    Splits a condition, written bare or inside `${{ }}`, into the terms its
+    `&&` joins outside every parenthesis and string literal, reading a term
+    that wraps a group as one term and a condition holding `||` at that
+    level as one term, since `&&` binds tighter.
+    """
+    condition = (
+        condition.removeprefix("${{")
+                 .removesuffix("}}")
+                 .strip()
+    )
+    depth, start, terms = 0, 0, []
+
+    for token in finditer(r"'(?:[^']|'')*'|[()]|&&|\|\|", condition):
+        match token[0]:
+            case "("               : depth += 1
+            case ")"               : depth -= 1
+            case "||" if not depth : return [condition]
+            case "&&" if not depth:
+                terms.append(condition[start:token.start()])
+                start = token.end()
+
+    return [term for term in map(str.strip, [*terms, condition[start:]]) if term]
 
 
 def following(command: tuple[str, ...], words: Sequence[str]) -> list[tuple[str, ...]]:
@@ -716,8 +752,9 @@ class Repository(Record):
 
 class Task(Record, extra="ignore"):
     """
-    One task `mise tasks ls` lists, read for its name, the tasks it depends
-    on, the file declaring it, and the scripts a task declared in TOML runs.
+    One task `mise tasks ls` lists, read for its name, its aliases, the
+    tasks it depends on, the file declaring it, and the scripts a task
+    declared in TOML runs.
     """
 
     depends: list[str]
@@ -733,6 +770,12 @@ class Task(Record, extra="ignore"):
     source: Path
     """
     The absolute path of the file declaring the task.
+    """
+
+    aliases: list[str] = []
+    """
+    Each word the task declares as its alias, which `mise <alias>` runs
+    unless one of mise's own commands takes the word.
     """
 
     run: list[Lines] = []
@@ -1322,13 +1365,21 @@ class WorkflowStep(Block):
     @property
     def tasks(self) -> list[str]:
         """
-        Names the task each `mise run` in the step's script starts, every
-        task of a chain it joins with `:::` among them, a `$NAME` it starts
-        read as the value the step's `env` gives `NAME`.
+        Names the task each `mise run` in the step's script starts, past
+        the file `--report-file` names, every task of a chain it joins with
+        `:::` among them, a `$NAME` it starts read as the value the step's
+        `env` gives `NAME`.
         """
         env   = {name: str(block.value) for name, block in self.fields("env").items()}
         named = (
-            next((word for word in chained if not word.startswith("-")), None)
+            next(
+                (
+                    word
+                    for before, word in pairwise(("", *chained))
+                    if not word.startswith("-") and before != "--report-file"
+                ),
+                None
+            )
             for words in self.commands
             for rest in following(("mise", "run"), words)
             for joint, chained in groupby(rest, ":::".__eq__)
@@ -1980,7 +2031,8 @@ class Settings(TomlFile):
 class Tasks(Record):
     """
     The tasks mise lists for the checkout, beside each defect `mise tasks
-    validate` reports in their definitions.
+    validate` reports in their definitions and the words mise's own commands
+    take.
     """
 
     issues: list[TaskIssue]
@@ -1992,6 +2044,12 @@ class Tasks(Record):
     """
     Every task the checkout declares, leaving out the global ones a
     developer's own configuration adds.
+    """
+
+    commands: frozenset[str] = frozenset()
+    """
+    Each command and command alias `mise --help` lists, any of which `mise
+    <word>` runs ahead of a task alias of the same word.
     """
 
     @property
@@ -2011,10 +2069,13 @@ class Tasks(Record):
     @classmethod
     def read(cls) -> Self:
         """
-        Lists every task the checkout declares through `mise tasks ls` and
-        validates each through `mise tasks validate`, which exits 1 where it
-        reports an error, raising `Unreadable` on `.mise/config.toml` where
-        mise cannot list the tasks or prints a report that fails to parse.
+        Lists every task the checkout declares through `mise tasks ls`,
+        validates each through `mise tasks validate`, which exits 1 where
+        it reports an error, and reads each command name and each alias in
+        the brackets after a command's summary from the `Commands:` section
+        of `mise --help`, raising `Unreadable` on `.mise/config.toml` where
+        mise cannot list the tasks, prints a report that fails to parse, or
+        lists no command.
         """
         with Finding.reading(MiseConfig.file):
             tasks = TypeAdapter(list[Task]).validate_json(
@@ -2025,10 +2086,19 @@ class Tasks(Record):
                 capture_output = True,
                 encoding       = "utf-8"
             )
+            listing = check_output(["mise", "--help"], encoding="utf-8").partition(
+                "\nCommands:"
+            )[2].partition("\n")[2].partition("\n\n")[0]
+
+            if not (commands := findall(r"(?m)^  ([\w-]+)", listing)):
+                raise ValueError("`mise --help` lists no command")
+
+            aliases = " ".join(findall(r"\[aliases:\s+([^\]]+)\]", listing))
 
             return cls(
-                issues = TaskValidation.model_validate_json(report.stdout).issues,
-                tasks  = tasks
+                commands = frozenset(commands + findall(r"[\w-]+", aliases)),
+                issues   = TaskValidation.model_validate_json(report.stdout).issues,
+                tasks    = tasks
             )
 
 
@@ -2277,29 +2347,9 @@ class WorkflowJob(Block):
     @cached_property
     def terms(self) -> list[str]:
         """
-        Splits the job's `if`, written bare or inside `${{ }}`, into the
-        terms its `&&` joins outside every parenthesis and string literal,
-        reading a term that wraps a group as one term and a condition
-        holding `||` at that level as one term, since `&&` binds tighter.
+        Splits the job's `if` into its terms, per `conjuncts`.
         """
-        condition = (
-            str(self.get("if", default=""))
-            .removeprefix("${{")
-            .removesuffix("}}")
-            .strip()
-        )
-        depth, start, terms = 0, 0, []
-
-        for token in finditer(r"'(?:[^']|'')*'|[()]|&&|\|\|", condition):
-            match token[0]:
-                case "("               : depth += 1
-                case ")"               : depth -= 1
-                case "||" if not depth : return [condition]
-                case "&&" if not depth:
-                    terms.append(condition[start:token.start()])
-                    start = token.end()
-
-        return [term for term in map(str.strip, [*terms, condition[start:]]) if term]
+        return conjuncts(str(self.get("if", default="")))
 
     def expand(self, text: str) -> list[str]:
         """
@@ -2377,6 +2427,18 @@ class Workflow(StepFile):
     """
 
     directory: ClassVar[Path] = Path(".github/workflows")
+
+    @property
+    def cancels_drafts(self) -> bool:
+        """
+        Tells whether a run of the workflow cancels the runs in its
+        concurrency group on a draft pull request, which holds where
+        `cancel-in-progress` is set to other than `false` and none of its
+        terms is `WorkflowJob.draft`.
+        """
+        cancel = self.root.get("concurrency", "cancel-in-progress", default=False)
+
+        return cancel is not False and WorkflowJob.draft not in conjuncts(str(cancel))
 
     @property
     def filter_line(self) -> int:

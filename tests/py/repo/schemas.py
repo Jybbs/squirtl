@@ -371,6 +371,21 @@ def test_command_lines_join_continued_lines_and_drop_comments():
     }
 
 
+def test_command_lines_keep_a_quote_open_across_lines():
+    """
+    Pins that a quote left open at a line's end continues to the line
+    closing it, the command keyed by the line it opens on, and that a quote
+    no line closes raises `ValueError`.
+    """
+    assert command_lines("awk '\n  /a/ { b }\n' f\necho x\n") == {
+        1 : ("awk", "\n  /a/ { b }\n", "f"),
+        4 : ("echo", "x")
+    }
+
+    with raises(ValueError):
+        command_lines("awk 'a\nb\n")
+
+
 @mark.parametrize(
     ("path", "text", "read", "line", "message"),
     [
@@ -854,6 +869,63 @@ def test_the_settings_turn_immutable_releases_on_or_off_as_declared(
     ] == [Command.api("immutable-releases", method=method)]
 
 
+def test_the_tasks_read_each_command_and_alias_mise_s_help_lists(fp: FakeProcess):
+    """
+    Pins that the tasks read each command the `Commands:` section of `mise
+    --help` lists, past whatever its heading's line holds after the heading,
+    and each alias its brackets name, an alias list wrapped onto the next
+    line after its first alias or straight after `aliases:` among them,
+    while a summary's wrapped line, a task argument, and a flag add no
+    word, and are unreadable on `.mise/config.toml` where the help lists
+    no command.
+    """
+    printed = dedent(
+        """\
+        Dev tools, env vars, and tasks in one CLI
+
+        Usage: mise [OPTIONS] [TASK] [COMMAND]
+
+        Commands:                                  ▝▄ ▀▄▀ ▄▘
+          audit     Check tool versions for known vulnerabilities
+          backends  Manage backends [aliases: b, backend,
+                    backend-list]
+          doctor    Check your mise setup for problems
+                    across every config [aliases: dr]
+          run       Run tasks and their dependencies [aliases:
+                    r]
+
+        Arguments:
+          [TASK]  Task to run
+
+        Flags:
+          -C, --cd <DIR>  Run as if mise were started in DIR
+        """
+    )
+
+    fp.register(["mise", "tasks", "ls", fp.any()], stdout="[]")
+    fp.register(["mise", "tasks", "validate", fp.any()], stdout='{"issues": []}')
+    fp.register(["mise", "--help"], stdout=printed)
+
+    assert Tasks.read().commands == {
+        "audit", "b", "backend", "backend-list", "backends",
+        "doctor", "dr", "r", "run"
+    }
+
+    fp.register(["mise", "tasks", "ls", fp.any()], stdout="[]")
+    fp.register(["mise", "tasks", "validate", fp.any()], stdout='{"issues": []}')
+    fp.register(["mise", "--help"], stdout="Usage: mise\n")
+
+    with raises(Unreadable) as raised:
+        Tasks.read()
+
+    assert [(str(finding.file), finding.message) for finding in raised.value.args] == [
+        (
+            ".mise/config.toml",
+            "Reading `.mise/config.toml` fails with '`mise --help` lists no command'"
+        )
+    ]
+
+
 def test_the_tasks_read_mise_s_report_even_where_validation_fails(
     checkout : Callable[[Mapping[str, str]], None],
     fp       : FakeProcess
@@ -885,6 +957,7 @@ def test_the_tasks_read_mise_s_report_even_where_validation_fails(
             }
         )
     )
+    fp.register(["mise", "--help"], stdout="Usage: mise\n\nCommands:\n  run  Run\n\n")
     tasks = Tasks.read()
 
     assert [issue.text for issue in tasks.issues] == ["'Empty'"]
@@ -911,6 +984,7 @@ def test_the_tasks_split_the_scripts_a_toml_task_runs(fp: FakeProcess):
     }]
 
     fp.register(["mise", "tasks", "validate", fp.any()], stdout='{"issues": []}')
+    fp.register(["mise", "--help"], stdout="Usage: mise\n\nCommands:\n  run  Run\n\n")
     fp.register(
         ["mise", "tasks", "ls", fp.any()],
         stdout = dumps([listing[0] | {"run": ["uv run a", {"task": "py:y"}]}])
@@ -1004,6 +1078,11 @@ def test_a_push_filter_reads_each_pattern_as_github_does(
     ("run", "tasks"),
     [
         param("mise run --raw py:lint", ["py:lint"], id="a-flag-first"),
+        param(
+            "'mise run --report-file \"$REPORT\" py:split --group a'",
+            ["py:split"],
+            id = "a-report-file"
+        ),
         param(
             "'mise run site:press ::: site:links'",
             ["site:press", "site:links"],

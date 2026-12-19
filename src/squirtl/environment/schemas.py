@@ -3,7 +3,11 @@ Defines the records the environment reads and writes:
 
 - `Entry`, the entries of the observation the environment makes
 - `EnvironmentSettings`, the settings it reads
+- `Finale`, the game's state at an episode's last step, which `Outcome` holds
 - `Outcome`, what one episode reached, which its last step reports
+- `Pace`, the moving average of the lengths of the bedroom episodes that
+  reached the goal, which sets the steps after which a bedroom episode
+  truncates
 - `Recording`, the `timer_div` and the presses of one episode, which the emulator
   plays to the same frames again, beside the `Takeover` of an episode starting
   along a demonstration
@@ -16,12 +20,13 @@ from compression.zstd import compress, decompress
 from enum             import StrEnum, auto
 from functools        import partial
 from numpy            import frombuffer, ndarray, uint8
-from pydantic         import AfterValidator, Field, NonNegativeInt, PlainSerializer, PositiveInt, ValidationInfo
-from pydantic         import model_validator
+from pydantic         import AfterValidator, Field, NonNegativeInt, PlainSerializer, PositiveFloat, PositiveInt
+from pydantic         import ValidationInfo, model_validator
 from typing           import Annotated, Self
 
-from squirtl.emulator.schemas import Record
-from squirtl.reward.schemas   import Event, Flag, ProgressTally, Term
+from squirtl.emulator.console import GameBoy
+from squirtl.emulator.schemas import Record, Symbol, UnitInterval
+from squirtl.reward.schemas   import Event, Flag, Map, Position, ProgressTally, Term
 
 type Compressed = Annotated[
     bytes,
@@ -57,6 +62,32 @@ class EnvironmentSettings(Record):
     The settings the environment reads, each a field of
     `RunSettings.environment` and a key under `[tool.squirtl.environment]`
     in `pyproject.toml`.
+    """
+
+    bedroom_buffer: PositiveInt = 2_000
+    """
+    The steps a training episode from Blue's bedroom takes beyond
+    `bedroom_multiplier` times the moving average of the lengths of the
+    bedroom episodes that reached the goal before it truncates, which PQN
+    and PPO apply once a bedroom episode has reached the goal and an
+    evaluation never applies. Over
+    five recorded runs, the default of 2,000 steps cuts short 13 to 30
+    successes of each, where 500 steps cut short 91 to 136.
+    """
+
+    bedroom_multiplier: PositiveFloat = 2.0
+    """
+    The multiple of the moving average of the lengths of the bedroom
+    episodes that reached the goal a training episode from Blue's bedroom
+    takes before `bedroom_buffer` and then truncates, whose default is the
+    early termination multiplier of Mhammedi and Cohan's Table 8.
+    """
+
+    bedroom_smoothing: UnitInterval = 0.9
+    """
+    The weight the moving average of the lengths of the bedroom episodes
+    that reached the goal gives each new length, whose default is the
+    smoothing factor of Mhammedi and Cohan's Table 8.
     """
 
     frame_shape: tuple[PositiveInt, PositiveInt] = (72, 80)
@@ -130,125 +161,75 @@ class EnvironmentSettings(Record):
         return self
 
 
-class Outcome(Record):
+class Finale(Record):
     """
-    What one episode reached, which `RecordOutcome` reports in the info dict
-    of the episode's last step under `outcome`.
-    """
-
-    length: int
-    """
-    The steps the episode took.
+    What the game's memory holds about the scene an episode ended in, read
+    at its last step.
     """
 
-    positions: int
+    battle: int
     """
-    The number of positions the episode reached, the one it started on
-    included.
-    """
-
-    reward: float
-    """
-    The reward the episode's steps total, its return.
+    The battle, as `wIsInBattle` holds it.
     """
 
-    seconds: float
+    joy_ignore: int
     """
-    The wall time from the episode's reset to its last step, in seconds.
-    """
-
-    shares: dict[Term, float]
-    """
-    Each term's part of `reward`.
+    Nonzero while the game ignores the joypad, as `wJoyIgnore` holds it, which
+    a scene sets while it holds the player's buttons.
     """
 
-    terminated: bool
+    lab_script: int
     """
-    Whether the episode ended at the run's goal, where otherwise `TimeLimit`
-    or, along a demonstration, `FollowDemonstration` truncated it.
-    """
-
-    flags: dict[Flag, PositiveInt] = {}
-    """
-    The step of the episode first setting each flag its own steps set, by
-    the flag's name, empty for an outcome recorded without them.
+    The scene Oak's lab plays, as `wOaksLabCurScript` holds it.
     """
 
-
-class Takeover(Record):
+    pallet_script: int
     """
-    Where an episode starting along a demonstration took over from it, which
-    its `Recording` holds beside the demonstration's presses up to that
-    point.
+    The scene Pallet Town plays, as `wPalletTownCurScript` holds it.
     """
 
-    limit: PositiveInt
+    party: int
     """
-    The steps after which the episode truncates, set when it started.
-    """
-
-    segment: NonNegativeInt
-    """
-    The segment of the demonstration whose window the start was drawn from.
+    The Pokémon in the party, as `wPartyCount` holds it.
     """
 
-    step: NonNegativeInt
+    position: Position
     """
-    The step of the demonstration at which the episode's own steps start.
-    """
-
-    timer_div: TimerDiv
-    """
-    The value the start wrote into DIV.
-    """
-
-    moves: NonNegativeInt = 0
-    """
-    The moves the segment's window had taken when the start was drawn from
-    it.
-    """
-
-
-class Recording(Record, ser_json_bytes="base64", val_json_bytes="base64"):
-    """
-    One episode as the `timer_div` its reset wrote into DIV and the action
-    each step took, which the emulator plays to the same frames again, since
-    a reset at one `timer_div` always leaves the console in one state. An
-    episode starting along a demonstration holds the demonstration's presses
-    up to its `takeover` ahead of its own. JSON holds the presses as the
-    URL-safe base64 of their zstd compression at level 19.
-    """
-
-    presses: Compressed
-    """
-    The action each step took, one byte a step.
-    """
-
-    timer_div: TimerDiv
-    """
-    The value the episode's reset wrote into DIV.
-    """
-
-    takeover: Takeover | None = None
-    """
-    Where the episode took over from the demonstration it started along, or
-    `None` for an episode starting in the bedroom.
+    The map and the square the player stood on.
     """
 
     @property
-    def demonstrated(self) -> bytes:
+    def ignoring(self) -> bool:
         """
-        Slices the presses the demonstration made before the episode took
-        over, none for an episode starting in the bedroom.
+        Reads whether the game was ignoring the joypad.
         """
-        return self.presses[: self.takeover.step] if self.takeover else b""
+        return self.joy_ignore != 0
 
     @property
-    def played(self) -> bytes:
+    def scene(self) -> int | None:
         """
-        Slices the presses the episode's own steps made.
+        Names the scene the player's map was playing, the script of Pallet
+        Town or Oak's lab where the player stood in one, or `None` in a map
+        with no scripted scene read.
         """
-        return self.presses[len(self.demonstrated) :]
+        return {
+            Map.OAKS_LAB    : self.lab_script,
+            Map.PALLET_TOWN : self.pallet_script
+        }.get(self.position.map)
+
+    @classmethod
+    def read(cls, game_boy: GameBoy) -> Self:
+        """
+        Reads the state the game is in from its memory.
+        """
+        return cls(
+            battle        = game_boy.read(Symbol.W_IS_IN_BATTLE),
+            joy_ignore    = game_boy.read(Symbol.W_JOY_IGNORE),
+            lab_script    = game_boy.read(Symbol.W_OAKS_LAB_CUR_SCRIPT),
+            pallet_script = game_boy.read(Symbol.W_PALLET_TOWN_CUR_SCRIPT),
+            party         = game_boy.read(Symbol.W_PARTY_COUNT),
+            position      = Position.read(game_boy)
+        )
 
 
 class Snapshot(Record, ser_json_bytes="base64", val_json_bytes="base64"):
@@ -292,6 +273,81 @@ class Snapshot(Record, ser_json_bytes="base64", val_json_bytes="base64"):
         return frombuffer(decompress(self.frames), uint8).reshape(shape)
 
 
+class Snapshot(Record, ser_json_bytes="base64", val_json_bytes="base64"):
+    """
+    The whole environment once a step or a reset has run, meaning the
+    emulator's state, the frames the observation stacked, and the episode's
+    progress, which a reset given it under `snapshot` restores, as Mhammedi
+    and Cohan's Appendix C restores a node. The state and the frames are
+    held compressed through zstd.
+    """
+
+    frames: bytes
+    """
+    The frames the observation stacked, the newest last, as the `uint8`
+    bytes of the stack compressed.
+    """
+
+    state: bytes
+    """
+    The whole state of the emulator as `GameBoy.state` saves it, the frame
+    it last rendered among it, compressed.
+    """
+
+    tally: ProgressTally
+    """
+    The episode's progress.
+    """
+
+    timer_div: TimerDiv
+    """
+    The value the episode's reset wrote into DIV.
+    """
+
+    def stack(self, shape: tuple[int, int, int]) -> ndarray:
+        """
+        Decompresses the frames the observation stacked.
+
+        Returns:
+            An array of `uint8` of `shape`, a `(depth, height, width)` triple.
+        """
+        return frombuffer(decompress(self.frames), uint8).reshape(shape)
+
+
+class Takeover(Record):
+    """
+    Where an episode starting along a demonstration took over from it, which
+    its `Recording` holds beside the demonstration's presses up to that
+    point.
+    """
+
+    limit: PositiveInt
+    """
+    The steps after which the episode truncates, set when it started.
+    """
+
+    segment: NonNegativeInt
+    """
+    The segment of the demonstration whose window the start was drawn from.
+    """
+
+    step: NonNegativeInt
+    """
+    The step of the demonstration at which the episode's own steps start.
+    """
+
+    timer_div: TimerDiv
+    """
+    The value the start wrote into DIV.
+    """
+
+    moves: NonNegativeInt = 0
+    """
+    The moves the segment's window had taken when the start was drawn from
+    it.
+    """
+
+
 class Window(Record):
     """
     The steps of a demonstration an episode may start from to reach the end
@@ -318,6 +374,183 @@ class Window(Record):
     The moves the segment's window has taken, which each start drawn from it
     carries in its takeover.
     """
+
+
+class Recording(Record, ser_json_bytes="base64", val_json_bytes="base64"):
+    """
+    One episode as the `timer_div` its reset wrote into DIV and the action
+    each step took, which the emulator plays to the same frames again, since
+    a reset at one `timer_div` always leaves the console in one state. An
+    episode starting along a demonstration holds the demonstration's presses
+    up to its `takeover` ahead of its own. JSON holds the presses as the
+    URL-safe base64 of their zstd compression at level 19.
+    """
+
+    presses: Compressed
+    """
+    The action each step took, one byte a step.
+    """
+
+    timer_div: TimerDiv
+    """
+    The value the episode's reset wrote into DIV.
+    """
+
+    limit: PositiveInt | None = None
+    """
+    The steps after which a training episode starting in the bedroom
+    truncates, set when it started, or `None` where `max_episode_steps`
+    alone limits it.
+    """
+
+    takeover: Takeover | None = None
+    """
+    Where the episode took over from the demonstration it started along, or
+    `None` for an episode starting in the bedroom.
+    """
+
+    @property
+    def demonstrated(self) -> bytes:
+        """
+        Slices the presses the demonstration made before the episode took
+        over, none for an episode starting in the bedroom.
+        """
+        return self.presses[: self.takeover.step] if self.takeover else b""
+
+    @property
+    def played(self) -> bytes:
+        """
+        Slices the presses the episode's own steps made.
+        """
+        return self.presses[len(self.demonstrated) :]
+
+
+class Outcome(Record):
+    """
+    What one episode reached, which `RecordOutcome` reports in the info dict
+    of the episode's last step under `outcome`.
+    """
+
+    length: int
+    """
+    The steps the episode took.
+    """
+
+    positions: int
+    """
+    The number of positions the episode reached, the one it started on
+    included.
+    """
+
+    reward: float
+    """
+    The reward the episode's steps total, its return.
+    """
+
+    seconds: float
+    """
+    The wall time from the episode's reset to its last step, in seconds.
+    """
+
+    shares: dict[Term, float]
+    """
+    Each term's part of `reward`.
+    """
+
+    terminated: bool
+    """
+    Whether the episode ended at the run's goal, where otherwise `TimeLimit`
+    or, along a demonstration, `FollowDemonstration` truncated it.
+    """
+
+    ending: Finale | None = None
+    """
+    The game's state at the episode's last step, `None` for an outcome
+    recorded without it.
+    """
+
+    flags: dict[Flag, PositiveInt] = {}
+    """
+    The step of the episode first setting each flag its own steps set, by
+    the flag's name, empty for an outcome recorded without them.
+    """
+
+    @property
+    def last_flag(self) -> Flag | None:
+        """
+        Picks the flag whose first setting came last, or `None` where the
+        episode's steps set none.
+        """
+        return max(self.flags, default=None, key=self.flags.__getitem__)
+
+
+class Window(Record):
+    """
+    The steps of a demonstration an episode may start from to reach the end
+    of one segment.
+    """
+
+    earliest: NonNegativeInt
+    """
+    The first step a start may be drawn at.
+    """
+
+    latest: NonNegativeInt
+    """
+    The last step a start may be drawn at.
+    """
+
+    segment: NonNegativeInt
+    """
+    The segment whose end an episode from the window aims for.
+    """
+
+    moves: NonNegativeInt = 0
+    """
+    The moves the segment's window has taken, which each start drawn from it
+    carries in its takeover.
+    """
+
+
+class Pace(Record):
+    """
+    The moving average of the lengths of the training episodes from Blue's
+    bedroom that reached the goal, kept apart from the curriculum's, which
+    averages the far shorter successes from its starts.
+    """
+
+    average: float | None = None
+    """
+    The moving average, or `None` before the first success.
+    """
+
+    def limit(self, settings: EnvironmentSettings) -> int | None:
+        """
+        Reads the steps after which a bedroom episode truncates, the
+        `bedroom_multiplier` times the average plus the `bedroom_buffer`,
+        capped by `max_episode_steps` through `TimeLimit` beneath it.
+
+        Returns:
+            The limit, or `None` before the first success, where
+            `max_episode_steps` alone limits an episode.
+        """
+        if self.average is None:
+            return None
+
+        return round(
+            settings.bedroom_multiplier * self.average + settings.bedroom_buffer
+        )
+
+    def took(self, length: int, settings: EnvironmentSettings) -> Self:
+        """
+        Takes in the `length` of an episode that reached the goal, the
+        first starting the average and each later one weighing in at
+        `bedroom_smoothing`.
+        """
+        weight = settings.bedroom_smoothing
+        last   = length if self.average is None else self.average
+
+        return Pace(average=weight * length + (1 - weight) * last)
 
 
 class Starts(Record):

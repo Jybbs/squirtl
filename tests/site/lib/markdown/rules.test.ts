@@ -2,6 +2,9 @@ import { createMarkdownRenderer } from 'vitepress'
 import { describe, expect, it }   from 'vitest'
 
 import { markdownRules } from '../../../../docs/.vitepress/lib/markdown/rules.ts'
+import { freshRenderer } from '../../common/markdown.ts'
+
+freshRenderer()
 
 describe('markdownRules', () => {
   it('renders GitHub’s math and lays out the front page through one renderer', async () => {
