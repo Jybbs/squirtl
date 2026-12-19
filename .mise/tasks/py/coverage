@@ -1,5 +1,26 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "coverage"
 #MISE description = "Run the test suite under coverage, failing below `fail_under`, writing the HTML report and the JSON report the site serves its figure from, and passing any further arguments to pytest"
+#MISE outputs     = [
+#MISE   ".cache/coverage/coverage.json",
+#MISE   ".cache/coverage/data",
+#MISE   ".cache/coverage/html"
+#MISE ]
+#MISE sources     = [
+#MISE   ".gitattributes",
+#MISE   ".github/**",
+#MISE   ".gitignore",
+#MISE   ".mise/**",
+#MISE   "CITATION.cff",
+#MISE   "LICENSE.md",
+#MISE   "bun.lock",
+#MISE   "docs/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "package.json",
+#MISE   "pyproject.toml",
+#MISE   "src/**",
+#MISE   "tests/**",
+#MISE   "uv.lock"
+#MISE ]
 
 pytest --cov --cov-report html --cov-report json --cov-report term "$@"

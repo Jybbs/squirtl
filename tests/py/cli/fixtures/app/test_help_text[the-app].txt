@@ -25,6 +25,15 @@ Trains an agent to play Pokémon Blue from the screen, through PyBoy and PyTorch
 │              over saved states, across --search.workers processes, ending    │
 │              once a particle sets the goal or the presses reach the run's    │
 │              --steps, logging a line per iteration above a progress bar.     │
+│ shorten      Cuts from a search's demonstration each stretch between two of  │
+│              its steps that stand on the same square of the same map with    │
+│              the same flags set and no battle under way, keeping a cut only  │
+│              where the shortened presses, played from Blue's bedroom at the  │
+│              demonstration's timer_div, set every flag in the same order and │
+│              reach the goal. Where a cut changes the game's random numbers   │
+│              so that a later press plays otherwise, it searches over presses │
+│              for a later step on the same square with the same flags, and    │
+│              drops the cut where --bound states are expanded first.          │
 │ stop         Writes the stop file into a run's directory from any shell,     │
 │              ending the run with a checkpoint and exit status 0, as a first  │
 │              interrupt does, at the end of its episode for the deep          │
