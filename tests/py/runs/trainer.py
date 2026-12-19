@@ -1563,6 +1563,56 @@ def test_a_rollout_run_along_a_demonstration_resumes_as_one_never_stopped(
     )
 
 
+@mark.slow
+def test_a_rollout_run_replaying_solved_segments_resumes_as_one_never_stopped(
+    demonstrated : Path,
+    rolling      : Callable[..., Trainer],
+    timed        : Cartridge
+):
+    """
+    Asserts that a run replaying solved segments' covered starts checkpoints
+    what each segment covered and, once stopped with a segment solved
+    and resumed, ends as an unbroken run while replaying from the solved
+    segment.
+    """
+    curriculum = CurriculumSettings(
+        back          = (2.0, 2.0),
+        demonstration = demonstrated,
+        recent        = 1,
+        replay        = 0.5,
+        window        = 2
+    )
+    start = partial(
+        rolling,
+        Algorithm.PQN,
+        cartridge   = timed,
+        curriculum  = curriculum,
+        environment = EnvironmentSettings(frames_per_step=64, max_episode_steps=32),
+        steps       = 96
+    )
+    stopped = finish(
+        trainer = start(started=datetime(2026, 10, 6, tzinfo=UTC)),
+        stop    = lambda _, trainer:
+            any(segment.solved for segment in trainer.curriculum.segments)
+            and trainer.run.stop.touch()
+    )
+    checkpoint = VectorCheckpoint.from_path(stopped.checkpoint)
+    solved     = {
+        number
+        for number, segment in enumerate(checkpoint.syllabus.segments)
+        if segment.solved and segment.covered
+    }
+    resumed = finish(start(resumes=stopped))
+
+    assert solved
+    assert any(not segment.solved for segment in checkpoint.syllabus.segments)
+    assert any(
+        line.recording.takeover and line.recording.takeover.segment in solved
+        for line in list(resumed.recorded)[checkpoint.episodes:]
+    )
+    assert_ended_alike(resumed=resumed, unbroken=finish(start()))
+
+
 def test_the_run_puts_each_signals_handler_back_once_it_ends(
     trainer: Callable[..., Trainer]
 ):

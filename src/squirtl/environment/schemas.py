@@ -12,8 +12,8 @@ Defines the records the environment reads and writes:
   plays to the same frames again, beside the `Takeover` of an episode starting
   along a demonstration
 - `Snapshot`, the whole environment at one step, which a reset restores
-- `Starts` and `Window`, the steps of a demonstration each episode may start
-  from
+- `Starts`, `Solved`, and `Window`, the steps of a demonstration each episode
+  may start from, beside `Share`, the share of starts drawn from solved segments
 """
 
 from compression.zstd import compress, decompress
@@ -33,6 +33,8 @@ type Compressed = Annotated[
     AfterValidator(validate_compressed),
     PlainSerializer(partial(compress, level=19), return_type=bytes, when_used="json")
 ]
+
+type Share = Annotated[float, Field(ge=0, lt=1)]
 
 type TimerDiv = Annotated[int, Field(ge=0, le=255)]
 
@@ -553,19 +555,58 @@ class Pace(Record):
         return Pace(average=weight * length + (1 - weight) * last)
 
 
+class Solved(Record):
+    """
+    The steps of a demonstration covered by the windows of one solved
+    segment, from which a replayed episode may start to reach that segment's
+    flag.
+    """
+
+    segment: NonNegativeInt
+    """
+    The solved segment whose flag an episode drawn from `steps` aims for.
+    """
+
+    steps: Annotated[list[NonNegativeInt], Field(min_length=1)]
+    """
+    Each step of the demonstration that the segment's windows covered, in
+    ascending order, from which a start draws one uniformly.
+    """
+
+    moves: NonNegativeInt = 0
+    """
+    The moves the segment's window had taken when it was solved, which each
+    start drawn from it carries in its takeover.
+    """
+
+
 class Starts(Record):
     """
     The windows the next episodes of an environment draw their starts from,
-    beside the steps after which each truncates.
+    beside the solved segments a replayed share draws from and the steps
+    after which each truncates.
     """
 
     limit: PositiveInt
     """
-    The steps after which an episode from any window truncates.
+    The steps after which an episode from any window or solved segment
+    truncates.
     """
 
     windows: list[Window]
     """
     The window of each segment not yet solved, from which a start draws one
     segment uniformly.
+    """
+
+    replay: Share = 0.0
+    """
+    The share of starts drawn from `solved` instead of `windows`, where
+    `solved` holds at least one segment.
+    """
+
+    solved: list[Solved] = []
+    """
+    Each solved segment's covered steps, from which a replayed start draws
+    one segment and then one of its steps uniformly.
     """

@@ -53,6 +53,7 @@
     ],
     "multiplier": 2.0,
     "recent": 32,
+    "replay": 0.0,
     "required": 0.2,
     "smoothing": 0.9,
     "tolerance": 0.0,
