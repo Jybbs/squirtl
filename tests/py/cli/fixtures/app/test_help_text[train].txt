@@ -24,9 +24,9 @@ Each of these exits 1 before any directory is made:
    evaluation line that names no argmax                                         
  • A --curriculum.demonstration directory holding no run, a run holding no      
    episodes that no published release attaches, a run whose episodes end at     
-   another --environment.goal than this run's, no episode reaching that goal    
-   from Blue's bedroom, or one whose presses on replay never set it or set it   
-   before the last of them                                                      
+   another --environment.goal than this run's or that recorded another action   
+   set than this run's, no episode reaching that goal from Blue's bedroom, or   
+   one whose presses on replay never set it or set it before the last of them   
  • A checkpoint damaged, already holding the run's steps, or differing from the 
    agent the run's settings build                                               
  • A checkpoint whose segments end at other steps than the segments of its      
@@ -212,8 +212,9 @@ Each of these exits 1 before any directory is made:
 │ --curriculum.demonstration    The directory of the run whose shortest        │
 │   PATH                        episode reaching the goal each training        │
 │                               episode starts along, a run ending its         │
-│                               episodes at the same goal, or None to start    │
-│                               every episode in Blue's bedroom.               │
+│                               episodes at the same goal and choosing among   │
+│                               the same presses, or None to start every       │
+│                               episode in Blue's bedroom.                     │
 │ --curriculum.forward FLOAT    The least and the most a window moves forward, │
 │   FLOAT                       each a multiple of window, between which each  │
 │                               move draws uniformly, whose default is the     │
@@ -287,6 +288,13 @@ Each of these exits 1 before any directory is made:
 │                               gives each new length, whose default is the    │
 │                               smoothing factor of Mhammedi and Cohan's Table │
 │                               8. [default: 0.9]                              │
+│ --environment.buttons-only    Whether each step chooses among the six        │
+│                               buttons alone, dropping the no press that      │
+│                               otherwise stands as action 0 before A, B, and  │
+│                               the four directions. By default the no press   │
+│                               stays, so every run and checkpoint recorded    │
+│                               before the setting loads and plays as it did.  │
+│                               [default: False]                               │
 │ --environment.frame-shape     The height and width in pixels each frame      │
 │   INT INT                     shrinks to, each dividing the screen's own,    │
 │                               whose default is the half-resolution grayscale │

@@ -67,6 +67,7 @@
     "bedroom_buffer": 2000,
     "bedroom_multiplier": 2.0,
     "bedroom_smoothing": 0.9,
+    "buttons_only": false,
     "frame_shape": [
       72,
       80

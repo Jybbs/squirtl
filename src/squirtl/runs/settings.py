@@ -60,7 +60,8 @@ class CurriculumSettings(Record):
     """
     The directory of the run whose shortest episode reaching the goal each
     training episode starts along, a run ending its episodes at the same
-    goal, or `None` to start every episode in Blue's bedroom.
+    goal and choosing among the same presses, or `None` to start every
+    episode in Blue's bedroom.
     """
 
     forward: Range[PositiveFloat] = (0.5, 1.0)
