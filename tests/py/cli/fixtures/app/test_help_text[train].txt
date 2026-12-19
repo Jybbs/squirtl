@@ -229,6 +229,12 @@ Each of these exits 1 before any directory is made:
 │                               starts again, whose default is the minimum     │
 │                               rollouts for an update of Mhammedi and Cohan's │
 │                               Table 8. [default: 32]                         │
+│ --curriculum.replay FLOAT     The share of training episodes drawn from the  │
+│                               solved segments while any segment remains      │
+│                               unsolved, each starting at a step that         │
+│                               segment's windows covered and ending at that   │
+│                               segment's flag, whose default draws none.      │
+│                               [default: 0.0]                                 │
 │ --curriculum.required FLOAT   The share of the recent episodes from a window │
 │                               that have to succeed for it to move back,      │
 │                               where a smaller share moves it forward, whose  │
