@@ -77,6 +77,7 @@ A search starts every particle on the state Blue's bedroom leaves, presses each 
 | `--environment.goal` | `event-got-starter` | *The flag whose first setting ends an episode, each flag `Event` declares before it paying the milestone, whose default is the starter and whose farthest is the Pokédex, since the old man lying across Viridian City's road north turns Blue back until `EVENT_GOT_POKEDEX` is set, as pret/pokered's `scripts/ViridianCity.asm` holds.* |
 | `--environment.grid-size` | `48` | *The side in squares of the grid of reached positions centered on the player, by default one square per cell of the 48 by 48 crop Pleines et al. observe.* |
 | `--environment.max-episode-steps` | `10240` | *The steps after which `TimeLimit` truncates an episode, by default the budget Pleines et al. start each episode with.* |
+| `--environment.party` | `false` | *Whether each observation includes beside the frames each of the six party slots' HP as a share of its maximum and its level as a share of 100, every slot past `wPartyCount` reading as zero, as Pleines et al. observe.* |
 | `--reward.goal` | `0.35` | *The reward the step first setting the run's goal earns, which has to be the largest term.* |
 | `--reward.milestone` | `0.1` | *The reward a step earns for each flag on the way to the goal it first sets.* |
 | `--reward.novelty` | `0.00025` | *The reward a step earns for reaching a position the episode has not reached before, whose default is a 400th of the default milestone, the ratio Pleines et al. pay one new coordinate against one completed event.* |
