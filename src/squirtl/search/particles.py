@@ -17,6 +17,7 @@ from squirtl.reward.schemas      import Event
 from squirtl.search.checkpoint   import SearchCheckpoint
 from squirtl.search.novelty      import Novelty
 from squirtl.search.schemas      import Demotion, Ending, Frontier, Particle, SearchRollout, SearchSettings
+from squirtl.search.squares      import Squares
 from squirtl.search.tree         import LineageTree
 
 
@@ -109,6 +110,7 @@ class Search:
         self.presses    = 0
         self.roll       = roll
         self.settings   = settings
+        self.squares    = Squares(start)
         self.steps      = steps
         self.tree       = LineageTree(root)
         self.winner     = start
@@ -126,6 +128,7 @@ class Search:
                 iterations = self.iterations,
                 planning   = self.generator.bit_generator.state,
                 presses    = self.presses,
+                squares    = self.squares.entries,
                 states     = self.tree.states,
                 winner     = self.winner
             ),
@@ -195,7 +198,10 @@ class Search:
             )
             for particle, (_, ending) in zip(group.particles, played, strict=True)
         ]
-        winner = highest(filter(None, moved))
+        living = [*filter(None, moved)]
+        winner = highest(living)
+
+        self.squares.record(living)
 
         if len(survivors) < len(played):
             self.tree.states[winner.node] = winner.snapshot
@@ -249,13 +255,14 @@ class Search:
         what earlier iterations observed, which run while the workers play
         the iteration's rollouts, so each score until the iteration's end
         reads the predictor as it stood before them. A group ranking below
-        the winner on reward then moves to it, recorded in `demotions`
-        where the winner holds fewer flags, and each group draws its outer
-        steps. Once each has played them, or the search has finished, the
-        updates are waited for, each group consolidates on its winner, and
-        the best of those and the last winner, scored afresh by the updated
-        predictor, becomes the winner, or the best particle holding the goal
-        where one does.
+        the winner on reward then moves onto a particle drawn from the
+        squares holding the winner's flags, weighted by `1 / sqrt(seen +
+        1)`, recorded in `demotions` where the winner holds fewer flags,
+        and each group draws its outer steps. Once each has played them,
+        or the search has finished, the updates are waited for, each group
+        consolidates on its winner, and the best of those and the last
+        winner, scored afresh by the updated predictor, becomes the winner,
+        or the best particle holding the goal where one does.
 
         Returns:
             The mean loss over the predictor's updates, as `Novelty.wait`
@@ -276,7 +283,16 @@ class Search:
                         )
                     )
 
-                group.reset(self.winner)
+                target = (
+                    self.squares.draw(
+                        self.winner.snapshot.tally.events,
+                        self.generator
+                    )
+                    or self.winner
+                )
+
+                group.reset(target)
+                self.tree.states[target.node] = target.snapshot
 
             group.remaining = self.draw(self.settings.outer_steps)
 
@@ -315,8 +331,9 @@ class Search:
 
     def restore(self, checkpoint: SearchCheckpoint):
         """
-        Loads `checkpoint` into the tree, the predictor, the groups, and the
-        generator, so the search goes on as an unbroken one would.
+        Loads `checkpoint` into the tree, the squares, the predictor, the
+        groups, and the generator, so the search goes on as an unbroken
+        one would.
 
         Raises:
             ValueError: Where its arrays or networks differ from those this
@@ -326,6 +343,7 @@ class Search:
 
         self.novelty.load(checkpoint.arrays, checkpoint.networks)
         self.tree.load(checkpoint.arrays, frontier.states)
+        self.squares.load(frontier.squares)
         self.generator.bit_generator.state = frontier.planning
         self.iterations = frontier.iterations
         self.presses    = frontier.presses

@@ -192,17 +192,19 @@ def particle(
     reward : float = 0.0,
     score  : float = 0.0,
     *,
-    events : Iterable[Event] = ()
+    events : Iterable[Event] = (),
+    x      : int | None      = None
 ) -> Particle:
     """
     Builds a particle on `node` holding `reward` and `score`, on the
-    environment `snapshot` builds from `events` and `node`.
+    environment `snapshot` builds from `events` and `x`, defaulting to
+    `node`.
     """
     return Particle(
         node     = node,
         reward   = reward,
         score    = score,
-        snapshot = snapshot(events, x=node)
+        snapshot = snapshot(events, x=node if x is None else x)
     )
 
 

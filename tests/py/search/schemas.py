@@ -17,25 +17,51 @@ from pydantic      import ValidationError
 from pytest        import MonkeyPatch, mark, param, raises
 
 from squirtl.environment.schemas import EnvironmentSettings
-from squirtl.search.schemas      import Frontier, SearchSettings
+from squirtl.reward.schemas      import Event, Position
+from squirtl.search.schemas      import Frontier, SearchSettings, Square
 
 
 def test_a_frontier_reads_back_from_json_as_the_one_written():
     """
     Asserts that a frontier reads back from its JSON equal to the one
-    written, with the 128-bit integers of the generator's state exact and
-    the kept states under their integer nodes.
+    written, with the 128-bit integers of the generator's state exact, the
+    kept states under their integer nodes, and each recorded square.
     """
     frontier = Frontier(
         groups     = [particle(reward=0.1, score=0.3)],
         iterations = 2,
         planning   = default_rng(7).bit_generator.state,
         presses    = 12,
+        squares    = [Square(particle=particle(4, reward=0.1, score=0.3), seen=3)],
         states     = {0: snapshot(shade=9), 4: snapshot(shade=3)},
         winner     = particle(reward=0.1, score=0.3)
     )
 
     assert Frontier.model_validate_json(frontier.model_dump_json()) == frontier
+
+
+def test_a_frontier_without_squares_reads_as_empty():
+    """
+    Asserts that a checkpoint's frontier written without `squares` validates
+    with an empty list.
+    """
+    frontier = Frontier(
+        groups     = [particle()],
+        iterations = 1,
+        planning   = default_rng(7).bit_generator.state,
+        presses    = 4,
+        states     = {0: snapshot()},
+        winner     = particle()
+    )
+
+    assert frontier.squares == []
+
+
+def test_a_range_of_one_value_is_accepted(ranged: str):
+    """
+    Asserts that a range whose least equals its most is accepted.
+    """
+    assert getattr(SearchSettings(**{ranged: (3, 3)}), ranged) == (3, 3)
 
 
 @mark.parametrize(
@@ -56,13 +82,6 @@ def test_a_particle_ranks_by_its_reward_and_then_its_uncertainty(
     assert particle(**better).rank > particle(**worse).rank
 
 
-def test_a_range_of_one_value_is_accepted(ranged: str):
-    """
-    Asserts that a range whose least equals its most is accepted.
-    """
-    assert getattr(SearchSettings(**{ranged: (3, 3)}), ranged) == (3, 3)
-
-
 def test_a_range_running_backward_is_refused(ranged: str):
     """
     Asserts that a range whose least passes its most raises, naming the
@@ -70,6 +89,20 @@ def test_a_range_running_backward_is_refused(ranged: str):
     """
     with raises(ValidationError, match=rf"{ranged}\n.*passes the most"):
         SearchSettings(**{ranged: (3, 2)})
+
+
+def test_a_square_reads_its_flags_and_position_from_its_particle():
+    """
+    Asserts that a square exposes the flags and position its particle's
+    snapshot holds.
+    """
+    square = Square(
+        particle = particle(5, events=(Event.EVENT_OAK_APPEARED_IN_PALLET,)),
+        seen     = 2
+    )
+
+    assert square.flags == frozenset({Event.EVENT_OAK_APPEARED_IN_PALLET})
+    assert square.position == Position(map=0, x=5, y=0)
 
 
 def test_the_default_capacity_holds_replay_memory_under_three_gigabytes():
