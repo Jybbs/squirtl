@@ -9,15 +9,17 @@ demonstration, `RecordOutcome`, which reports what each episode reached, and
 """
 
 from collections      import Counter
+from collections.abc  import Sequence
 from compression.zstd import compress
 from functools        import cached_property
 from gymnasium        import Env, ObservationWrapper, Wrapper
 from gymnasium.spaces import Box, Dict, MultiBinary
 from gymnasium.utils  import RecordConstructorArgs, seeding
 from itertools        import pairwise
-from numpy            import full, ndarray, ndindex, stack, uint32, uint8
+from numpy            import float32, full, ndarray, ndindex, stack, uint32, uint8, zeros
 from typing           import Any
 
+from squirtl.emulator.schemas    import Pokemon
 from squirtl.environment.schemas import Entry, Finale, Outcome, Recording, Snapshot, Starts, Takeover
 from squirtl.reward.schemas      import Event, Term
 
@@ -279,24 +281,31 @@ class ProgressObservation(ObservationWrapper, RecordConstructorArgs):
     - `FLAGS`, one deep, from `Progress.flags`
     - `FRAMES`, the stack the wrapped environment observes
     - `GRID`, one deep, from `Progress.grid`, marking each position reached
+    - `PARTY`, one deep, where `party` is set, holding each of the six party
+      slots' HP as a share of its maximum beside its level as a share of 100
     """
 
-    def __init__(self, env: Env, size: int):
+    def __init__(self, env: Env, size: int, party: bool = False):
         """
         Wraps `env`, whose observation is the frame stack, with a grid
-        `size` squares a side.
+        `size` squares a side, observing the party's HP and levels where
+        `party` is set.
         """
-        RecordConstructorArgs.__init__(self, size=size)
+        RecordConstructorArgs.__init__(self, party=party, size=size)
         ObservationWrapper.__init__(self, env)
 
-        self.observation_space = Dict(
-            {
-                Entry.FLAGS  : MultiBinary((1, len(Event))),
-                Entry.FRAMES : env.observation_space,
-                Entry.GRID   : MultiBinary((1, size, size))
-            }
-        )
-        self.size = size
+        spaces = {
+            Entry.FLAGS  : MultiBinary((1, len(Event))),
+            Entry.FRAMES : env.observation_space,
+            Entry.GRID   : MultiBinary((1, size, size))
+        }
+
+        if party:
+            spaces[Entry.PARTY] = Box(0, 1, (1, 12), float32)
+
+        self.observation_space = Dict(spaces)
+        self.party             = party
+        self.size              = size
 
     def capture(self) -> Snapshot:
         """
@@ -316,15 +325,38 @@ class ProgressObservation(ObservationWrapper, RecordConstructorArgs):
     def observation(self, observation: ndarray) -> dict[Entry, ndarray]:
         """
         Sets the frame stack beside the flags and the grid of the unwrapped
-        environment's `Progress`, read once the step or the reset has run.
+        environment's `Progress`, and where `party` is set, each party
+        slot's HP and level shares from its console, read once the step or
+        the reset has run.
         """
         progress = self.get_wrapper_attr("progress")
-
-        return {
+        observed = {
             Entry.FLAGS  : progress.flags[None],
             Entry.FRAMES : observation,
             Entry.GRID   : progress.grid(self.size)[None]
         }
+
+        if self.party:
+            observed[Entry.PARTY] = self.party_shares(
+                self.get_wrapper_attr("game_boy").party
+            )
+
+        return observed
+
+    @staticmethod
+    def party_shares(party: Sequence[Pokemon]) -> ndarray:
+        """
+        Encodes up to six party slots into a `(1, 12)` `float32` array, each
+        slot's HP as a share of its maximum followed by its level as a share
+        of 100, and every slot past `party` reading as zero.
+        """
+        shares = zeros((1, 12), float32)
+
+        for slot, mon in enumerate(party[:6]):
+            shares[0, 2 * slot] = min(mon.hp / mon.max_hp, 1.0) if mon.max_hp else 0.0
+            shares[0, 2 * slot + 1] = min(mon.level / 100, 1.0)
+
+        return shares
 
     def reset(
         self,

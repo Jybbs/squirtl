@@ -12,7 +12,7 @@ from numpy           import ndarray
 from pyboy           import PyBoy
 from typing          import BinaryIO, Protocol, Self
 
-from squirtl.emulator.schemas import Button, Cartridge, EmulatorSettings, Symbol
+from squirtl.emulator.schemas import Button, Cartridge, EmulatorSettings, Pokemon, Symbol
 
 
 class GameWrapper(Protocol):
@@ -136,28 +136,10 @@ class GameBoy(AbstractContextManager):
     @property
     def fainted(self) -> bool:
         """
-        Reads whether the player holds a party whose every Pokémon has no
-        HP left, as pret/pokered's `AnyPartyAlive` finds before a blackout.
-        In a battle, the Pokémon `wPlayerMonNumber` names reads its HP from
-        `wBattleMon`, since the party's copy holds the HP of the turn before
-        until `RemoveFaintedPlayerMon`, so a knockout reads at the faint
-        itself. That holds once `LoadBattleMonFromParty` has written the
-        species, since `InitBattleVariables` zeroes it at a battle's start
-        while the HP still holds the last battle's.
+        Reads whether the player holds a party whose every Pokémon has no HP
+        left, as pret/pokered's `AnyPartyAlive` finds before a blackout.
         """
-        fighting = self.read(Symbol.W_IS_IN_BATTLE) and self.read(Symbol.W_BATTLE_MON)
-        party    = range(self.read(Symbol.W_PARTY_COUNT))
-        sent_out = self.read(Symbol.W_PLAYER_MON_NUMBER) if fighting else None
-
-        # Each party struct is pret/pokered's `PARTYMON_STRUCT_LENGTH` of $2C bytes,
-        # its two bytes of HP following the species byte as the battle struct's do.
-        return bool(party) and not any(
-            self.read(Symbol.W_BATTLE_MON, byte)
-            if mon == sent_out
-            else self.read(Symbol.W_PARTY_MONS, 0x2C * mon + byte)
-            for mon in party
-            for byte in (1, 2)
-        )
+        return bool(party := self.party) and not any(mon.hp for mon in party)
 
     @property
     def grayscale(self) -> ndarray:
@@ -172,6 +154,36 @@ class GameBoy(AbstractContextManager):
             A `(144, 160)` array of `uint8`, which no later frame overwrites.
         """
         return self.emulator.screen.ndarray[..., 0].copy()
+
+    @property
+    def party(self) -> tuple[Pokemon, ...]:
+        """
+        Reads each Pokémon in the player's party, up to pret/pokered's
+        `PARTY_LENGTH` of six, from its `party_struct` of
+        `PARTYMON_STRUCT_LENGTH` ($2C) bytes in `wPartyMons`: its HP at
+        `$01`, its level at `$21`, and its maximum HP at `$22`. In a battle
+        once `LoadBattleMonFromParty` has written `wBattleMon`'s species,
+        the Pokémon `wPlayerMonNumber` names reads its HP from `wBattleMon`,
+        since the party's copy holds the HP of the turn before until
+        `RemoveFaintedPlayerMon`, whereas `InitBattleVariables` zeroes
+        the species at a battle's start while the HP still holds the last
+        battle's.
+        """
+        fighting = self.read(Symbol.W_IS_IN_BATTLE) and self.read(Symbol.W_BATTLE_MON)
+        sent_out = self.read(Symbol.W_PLAYER_MON_NUMBER) if fighting else None
+
+        return tuple(
+            Pokemon(
+                hp = (
+                    self.read_word(Symbol.W_BATTLE_MON, 0x01)
+                    if mon == sent_out
+                    else self.read_word(Symbol.W_PARTY_MONS, 0x2C * mon + 0x01)
+                ),
+                level  = self.read(Symbol.W_PARTY_MONS, 0x2C * mon + 0x21),
+                max_hp = self.read_word(Symbol.W_PARTY_MONS, 0x2C * mon + 0x22)
+            )
+            for mon in range(min(self.read(Symbol.W_PARTY_COUNT), 6))
+        )
 
     @property
     def screen(self) -> ndarray:
@@ -274,6 +286,14 @@ class GameBoy(AbstractContextManager):
         reads the byte at that index.
         """
         return self.emulator.memory[symbol + offset]
+
+    def read_word(self, symbol: Symbol, offset: int = 0) -> int:
+        """
+        Reads the big-endian 16-bit unsigned integer starting `offset`
+        bytes past the address `symbol` names in the game's memory, as
+        pret/pokered stores a Pokémon's HP and maximum HP.
+        """
+        return self.read(symbol, offset) << 8 | self.read(symbol, offset + 1)
 
     def reset(self, timer_div: int):
         """

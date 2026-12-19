@@ -14,11 +14,12 @@ The agent chooses among seven actions each step, no press, A, B, and the four di
 
 ## What the Agent Sees
 
-The agent never reads where Blue stands. Each observation holds three entries:
+The agent never reads where Blue stands. Each observation holds three entries by default, and a fourth where `--environment.party` is set:
 
 - The last four frames of the screen in gray, each shrunk to 72 by 80 pixels by averaging the block of pixels each cell covers, the half-resolution screen Pleines et al.[^pleines2025] observe
 - A grid of 48 by 48 squares centered on Blue, marking each square of the current map the episode has reached, the crop Pleines et al. observe
 - A flag for each event `Event` declares, from Oak appearing in Pallet Town to the Pokédex, set once the game sets it
+- With `--environment.party`, each of the six party slots' HP as a share of its maximum and its level as a share of 100, as Pleines et al. observe, read from `wPartyMons` with the sent-out Pokémon's HP read from `wBattleMon` in a battle and every slot past `wPartyCount` reading as zero
 
 ## The End of an Episode
 
@@ -45,6 +46,7 @@ The table below is written from the help `squirtl train` prints for each `--envi
 | `--environment.goal` | `event-got-starter` | *The flag whose first setting ends an episode, each flag `Event` declares before it paying the milestone, whose default is the starter and whose farthest is the Pokédex, since the old man lying across Viridian City's road north turns Blue back until `EVENT_GOT_POKEDEX` is set, as pret/pokered's `scripts/ViridianCity.asm` holds.* |
 | `--environment.grid-size` | `48` | *The side in squares of the grid of reached positions centered on the player, by default one square per cell of the 48 by 48 crop Pleines et al. observe.* |
 | `--environment.max-episode-steps` | `10240` | *The steps after which `TimeLimit` truncates an episode, by default the budget Pleines et al. start each episode with.* |
+| `--environment.party` | `false` | *Whether each observation includes beside the frames each of the six party slots' HP as a share of its maximum and its level as a share of 100, every slot past `wPartyCount` reading as zero, as Pleines et al. observe.* |
 
 <!-- /settings:environment -->
 

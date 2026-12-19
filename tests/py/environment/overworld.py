@@ -26,19 +26,21 @@ from gymnasium.spaces import Box, Discrete
 from gymnasium.utils.env_checker import check_env
 from gymnasium.wrappers          import AddRenderObservation, GrayscaleObservation, RecordEpisodeStatistics, TimeLimit
 from hashlib        import sha256
-from numpy          import argwhere, uint8, unique
+from json           import loads
+from numpy          import argwhere, float32, uint8, unique
 from numpy.random   import default_rng
-from numpy.testing  import assert_array_equal
+from numpy.testing  import assert_allclose, assert_array_equal
 from pytest         import MonkeyPatch, approx, mark, param
 from subprocess     import check_output
 from sys            import executable
 from torch          import equal
 from torch.nn.utils import parameters_to_vector
 
-from squirtl.agent.learner         import DQN
-from squirtl.agent.schemas         import AgentSettings
+from squirtl.agent.learner         import DQN, matching_networks
+from squirtl.agent.networks        import acting_network, tensors
+from squirtl.agent.schemas         import AgentSettings, Algorithm
 from squirtl.emulator              import console
-from squirtl.emulator.schemas      import Button, Cartridge, EmulatorSettings
+from squirtl.emulator.schemas      import Button, Cartridge, EmulatorSettings, Symbol
 from squirtl.environment.overworld import Overworld
 from squirtl.environment.schemas   import Entry, EnvironmentSettings, Recording, Snapshot, Takeover
 from squirtl.reward.schemas        import Event, Position, ProgressTally, RewardSettings, Term
@@ -381,6 +383,16 @@ def test_the_environment_imports_nothing_from_the_agent():
                 Entry.GRID   : (1, 9, 9)
             },
             id = "other-shapes"
+        ),
+        param(
+            {"party": True},
+            {
+                Entry.FLAGS  : (1, len(Event)),
+                Entry.FRAMES : (4, 72, 80),
+                Entry.GRID   : (1, 48, 48),
+                Entry.PARTY  : (1, 12)
+            },
+            id = "with-the-party"
         )
     ]
 )
@@ -391,10 +403,11 @@ def test_the_observation_lies_in_its_space_at_the_shapes_the_settings_name(
 ):
     """
     Asserts that each entry takes the shape the settings name, the frames
-    `frame_stack` deep at `frame_shape` in the `uint8` `Box` from 0 to
-    255, the grid `grid_size` a side, and one flag per `Event`, and that a
-    reset's observation lies in the space declared in each entry's dtype,
-    which `MultiBinary.contains` leaves unchecked.
+    `frame_stack` deep at `frame_shape` in the `uint8` `Box` from 0 to 255,
+    the grid `grid_size` a side, one flag per `Event`, and where `party`
+    is set, the `(1, 12)` `float32` `Box` from 0 to 1, and that a reset's
+    observation lies in the space declared in each entry's dtype, which
+    `MultiBinary.contains` leaves unchecked.
     """
     env            = made(**fields)
     observation, _ = env.reset(seed=0)
@@ -410,6 +423,9 @@ def test_the_observation_lies_in_its_space_at_the_shapes_the_settings_name(
         shapes[Entry.FRAMES],
         uint8
     )
+
+    if fields.get("party"):
+        assert env.observation_space[Entry.PARTY] == Box(0, 1, (1, 12), float32)
 
 
 def test_the_environment_is_made_through_its_spec_with_gymnasiums_wrappers(
@@ -439,6 +455,80 @@ def test_the_environment_is_made_through_its_spec_with_gymnasiums_wrappers(
         assert remade.spec == spec
 
 
+@mark.parametrize("algorithm", Algorithm)
+def test_a_checkpoint_recorded_without_party_loads_from_legacy_settings(
+    algorithm : Algorithm,
+    made      : Callable[..., Env]
+):
+    """
+    Asserts that weights saved for an environment without `Entry.PARTY` load
+    cleanly into a network built from `EnvironmentSettings` decoded from
+    JSON lacking the `party` key.
+    """
+    legacy = loads(EnvironmentSettings().model_dump_json())
+    legacy.pop("party")
+    env   = made(party=EnvironmentSettings.model_validate(legacy).party)
+    saved = acting_network(
+        env.action_space.n,
+        algorithm,
+        env.observation_space
+    ).state_dict()
+    reloaded = acting_network(env.action_space.n, algorithm, env.observation_space)
+
+    assert Entry.PARTY not in env.observation_space.spaces
+
+    with matching_networks():
+        reloaded.load_state_dict(saved)
+
+
+@mark.parametrize("algorithm", Algorithm)
+def test_each_agents_network_runs_on_observations_with_party_enabled(
+    algorithm : Algorithm,
+    made      : Callable[..., Env]
+):
+    """
+    Asserts that every agent's network builds an encoder for `Entry.PARTY`
+    and scores observations when `party` is enabled, and that DQN updates on
+    batches holding the party entry.
+    """
+    env            = made(party=True)
+    observation, _ = env.reset(seed=0)
+    network        = acting_network(
+        env.action_space.n,
+        algorithm,
+        env.observation_space
+    )
+    batched = {key: value[None] for key, value in observation.items()}
+
+    assert Entry.PARTY in network.encoder.encoders
+    assert network(tensors("cpu", batched)).shape == (1, env.action_space.n)
+
+    if algorithm is Algorithm.DQN:
+        agent = DQN(
+            actions  = env.action_space.n,
+            seed     = 0,
+            settings = AgentSettings(
+                batch_size   = 4,
+                capacity     = 64,
+                device       = "cpu",
+                warmup_steps = 4
+            ),
+            space = env.observation_space,
+            steps = 8
+        )
+        agent.begin(observation)
+
+        for _ in range(8):
+            action = agent.act(observation)
+            observation, reward, terminated, _, _ = env.step(action)
+            agent.remember(action, observation, reward, terminated)
+
+        online = parameters_to_vector(agent.network.parameters())
+        agent.update()
+
+        assert not equal(parameters_to_vector(agent.network.parameters()), online)
+
+
 def test_the_frame_a_step_observes_is_gymnasiums_grayscale_of_its_render(
     made: Callable[..., Env]
 ):
@@ -461,6 +551,71 @@ def test_the_frame_a_step_observes_is_gymnasiums_grayscale_of_its_render(
             grayscale.observation(overworld.render()),
             strict = True
         )
+
+
+def test_the_observation_carries_party_hp_and_level_shares_when_enabled(
+    made: Callable[..., Env]
+):
+    """
+    Asserts that with `party` enabled, each party slot up to `wPartyCount`
+    reports its HP as a share of its maximum and its level as a share of
+    100, slots past `wPartyCount` read as zero, the sent-out Pokémon reads
+    its HP from `wBattleMon` in a battle, a zero maximum HP reads as zero,
+    and out-of-range memory values clamp into `[0, 1]`.
+    """
+    env        = made(party=True)
+    started, _ = env.reset(seed=0)
+    memory     = env.unwrapped.game_boy.emulator.memory
+
+    assert started[Entry.PARTY].tolist() == [[0.0] * 12]
+
+    for slot, (hp, level, max_hp) in enumerate(
+        [(15, 5, 20), (260, 50, 400), (10, 9, 20)]
+    ):
+        base = Symbol.W_PARTY_MONS + 0x2C * slot
+
+        memory[base + 0x01 : base + 0x03] = hp.to_bytes(2)
+        memory[base + 0x21]               = level
+        memory[base + 0x22 : base + 0x24] = max_hp.to_bytes(2)
+
+    memory[Symbol.W_PARTY_COUNT] = 2
+    stepped, *_ = env.step(0)
+
+    assert_allclose(
+        stepped[Entry.PARTY],
+        [[0.75, 0.05, 0.65, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
+        atol = 1e-6,
+        rtol = 0
+    )
+
+    memory[Symbol.W_IS_IN_BATTLE]      = 1
+    memory[Symbol.W_BATTLE_MON]        = 0xB0
+    memory[Symbol.W_PLAYER_MON_NUMBER] = 1
+    memory[Symbol.W_BATTLE_MON + 1 : Symbol.W_BATTLE_MON + 3] = (100).to_bytes(2)
+    battling, *_ = env.step(0)
+
+    assert_allclose(
+        battling[Entry.PARTY],
+        [[0.75, 0.05, 0.25, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
+        atol = 1e-6,
+        rtol = 0
+    )
+
+    memory[Symbol.W_IS_IN_BATTLE] = 0
+    memory[Symbol.W_PARTY_MONS + 0x22 : Symbol.W_PARTY_MONS + 0x24] = (0).to_bytes(2)
+    memory[Symbol.W_PARTY_MONS + 0x2C + 0x01 : Symbol.W_PARTY_MONS + 0x2C + 0x03] = (
+        500
+    ).to_bytes(2)
+    memory[Symbol.W_PARTY_MONS + 0x2C + 0x21] = 120
+    clamped, *_ = env.step(0)
+
+    assert env.observation_space.contains(clamped)
+    assert_allclose(
+        clamped[Entry.PARTY],
+        [[0.0, 0.05, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
+        atol = 1e-6,
+        rtol = 0
+    )
 
 
 def test_the_observation_carries_the_grid_and_the_flags_of_the_episodes_progress(

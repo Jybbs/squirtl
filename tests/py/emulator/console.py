@@ -27,7 +27,7 @@ from random          import getstate
 
 from squirtl.emulator         import console
 from squirtl.emulator.console import GameBoy
-from squirtl.emulator.schemas import Button, Cartridge, EmulatorSettings, Symbol
+from squirtl.emulator.schemas import Button, Cartridge, EmulatorSettings, Pokemon, Symbol
 
 type Boot = Callable[[EmulatorSettings], GameBoy]
 
@@ -217,6 +217,86 @@ def test_a_read_past_a_symbol_reads_the_byte_at_its_offset(stand_in: GameBoy):
     assert stand_in.read(Symbol.W_EVENT_FLAGS, 4) == 0x5A
 
 
+def test_a_reset_at_one_timer_div_leaves_a_state_of_one_digest(game_boy: GameBoy):
+    """
+    Asserts that a reset at one `timer_div` leaves the console in a state of
+    one digest, whatever the game's memory took since, that a write to the
+    memory changes the digest, and that another `timer_div` leaves another.
+    """
+    game_boy.start()
+    game_boy.reset(42)
+    first = game_boy.digest
+    game_boy.emulator.memory[Symbol.W_CUR_MAP] = 9
+
+    assert game_boy.digest != first
+
+    game_boy.reset(42)
+
+    assert game_boy.digest == first
+
+    game_boy.reset(43)
+
+    assert game_boy.digest != first
+
+
+def test_a_start_leaves_pythons_global_generator_undrawn(game_boy: GameBoy):
+    """
+    Asserts that a start on PyBoy leaves the state of Python's global
+    generator as it found it.
+    """
+    before, _, after = getstate(), game_boy.start(), getstate()
+
+    assert after == before
+
+
+@mark.parametrize(
+    ("fighting", "species", "number", "battle_hp", "expected_hp"),
+    [
+        param(1, 0xB0, 0, 7,  (7, 25),  id="first-sent-out"),
+        param(1, 0xB0, 1, 9,  (18, 9),  id="second-sent-out"),
+        param(1, 0x00, 0, 0,  (18, 25), id="battle-intro"),
+        param(0, 0xB0, 0, 0,  (18, 25), id="after-a-battle")
+    ]
+)
+def test_party_in_battle_reads_sent_out_hp_from_wbattlemon(
+    battle_hp   : int,
+    expected_hp : tuple[int, int],
+    fighting    : int,
+    number      : int,
+    species     : int,
+    stand_in    : GameBoy
+):
+    """
+    Asserts that in a battle once `wBattleMon` holds a species, `party`
+    reads the sent-out Pokémon's HP from `wBattleMon` while keeping its
+    level and maximum HP from `wPartyMons`, and reads every slot from
+    `wPartyMons` during a battle's intro or after a battle ends.
+    """
+    memory = stand_in.emulator.memory
+    slots  = [
+        Pokemon(hp=18, level=5, max_hp=20),
+        Pokemon(hp=25, level=8, max_hp=30)
+    ]
+
+    memory[Symbol.W_PARTY_COUNT]       = len(slots)
+    memory[Symbol.W_IS_IN_BATTLE]      = fighting
+    memory[Symbol.W_BATTLE_MON]        = species
+    memory[Symbol.W_PLAYER_MON_NUMBER] = number
+    memory[Symbol.W_BATTLE_MON + 1 : Symbol.W_BATTLE_MON + 3] = battle_hp.to_bytes(2)
+
+    for mon, pokemon in enumerate(slots):
+        base = Symbol.W_PARTY_MONS + 0x2C * mon
+
+        memory[base + 0x01 : base + 0x03] = pokemon.hp.to_bytes(2)
+        memory[base + 0x21]               = pokemon.level
+        memory[base + 0x22 : base + 0x24] = pokemon.max_hp.to_bytes(2)
+
+    assert stand_in.party == (
+        Pokemon(hp=expected_hp[0], level=5, max_hp=20),
+        Pokemon(hp=expected_hp[1], level=8, max_hp=30)
+    )
+
+
 @mark.parametrize(
     ("hp", "fainted"),
     [
@@ -295,26 +375,14 @@ def test_a_party_in_battle_faints_once_the_pokemon_sent_out_faints(
     assert stand_in.fainted is fainted
 
 
-def test_a_reset_at_one_timer_div_leaves_a_state_of_one_digest(game_boy: GameBoy):
+def test_a_start_plays_the_intro_through_the_game_wrapper(stand_in: GameBoy):
     """
-    Asserts that a reset at one `timer_div` leaves the console in a state of
-    one digest, whatever the game's memory took since, that a write to the
-    memory changes the digest, and that another `timer_div` leaves another.
+    Asserts that a start hands PyBoy's game wrapper a `timer_div` of 0 in
+    place of the `None` that draws one from Python's global generator.
     """
-    game_boy.start()
-    game_boy.reset(42)
-    first = game_boy.digest
-    game_boy.emulator.memory[Symbol.W_CUR_MAP] = 9
+    stand_in.start()
 
-    assert game_boy.digest != first
-
-    game_boy.reset(42)
-
-    assert game_boy.digest == first
-
-    game_boy.reset(43)
-
-    assert game_boy.digest != first
+    assert stand_in.emulator.calls == [("start_game", 0)]
 
 
 @mark.parametrize("button", Button, ids=attrgetter("name"))
@@ -338,26 +406,6 @@ def test_each_symbol_reads_the_byte_at_its_address(stand_in: GameBoy, symbol: Sy
     assert stand_in.read(symbol) == 0x5A
 
 
-def test_a_start_leaves_pythons_global_generator_undrawn(game_boy: GameBoy):
-    """
-    Asserts that a start on PyBoy leaves the state of Python's global
-    generator as it found it.
-    """
-    before, _, after = getstate(), game_boy.start(), getstate()
-
-    assert after == before
-
-
-def test_a_start_plays_the_intro_through_the_game_wrapper(stand_in: GameBoy):
-    """
-    Asserts that a start hands PyBoy's game wrapper a `timer_div` of 0 in
-    place of the `None` that draws one from Python's global generator.
-    """
-    stand_in.start()
-
-    assert stand_in.emulator.calls == [("start_game", 0)]
-
-
 def test_a_window_the_setting_opens_is_one_pyboy_runs(
     cartridge   : Cartridge,
     monkeypatch : MonkeyPatch
@@ -371,6 +419,54 @@ def test_a_window_the_setting_opens_is_one_pyboy_runs(
 
     with GameBoy.boot(cartridge, EmulatorSettings(open_window=True)) as game_boy:
         assert game_boy.emulator.tick(1)
+
+
+def test_a_word_read_past_a_symbol_reads_big_endian_bytes(stand_in: GameBoy):
+    """
+    Asserts that reading a 16-bit word past a symbol combines the high byte
+    at `offset` and the low byte at `offset + 1`, as pret/pokered stores a
+    Pokémon's HP and maximum HP.
+    """
+    memory = stand_in.emulator.memory
+
+    memory[Symbol.W_PARTY_MONS + 1 : Symbol.W_PARTY_MONS + 3] = (500).to_bytes(2)
+
+    assert stand_in.read_word(Symbol.W_PARTY_MONS, 1) == 500
+
+
+def test_party_reads_hp_level_and_max_hp_of_each_slot_and_ignores_past_count(
+    stand_in: GameBoy
+):
+    """
+    Asserts that `party` reads each Pokémon's HP at `$01`, level at `$21`,
+    and maximum HP at `$22` from `wPartyMons` `$2C` bytes apart, ignores
+    slots past `wPartyCount`, and caps `wPartyCount` at six slots.
+    """
+    memory = stand_in.emulator.memory
+    slots  = [
+        Pokemon(hp=18, level=5, max_hp=20),
+        Pokemon(hp=260, level=100, max_hp=300),
+        Pokemon(hp=15, level=12, max_hp=35)
+    ]
+
+    for mon, pokemon in enumerate(slots):
+        base = Symbol.W_PARTY_MONS + 0x2C * mon
+
+        memory[base + 0x01 : base + 0x03] = pokemon.hp.to_bytes(2)
+        memory[base + 0x21]               = pokemon.level
+        memory[base + 0x22 : base + 0x24] = pokemon.max_hp.to_bytes(2)
+
+    memory[Symbol.W_PARTY_COUNT] = 0
+
+    assert stand_in.party == ()
+
+    memory[Symbol.W_PARTY_COUNT] = 2
+
+    assert stand_in.party == tuple(slots[:2])
+
+    memory[Symbol.W_PARTY_COUNT] = 9
+
+    assert len(stand_in.party) == 6
 
 
 def test_the_frame_a_press_returns_holds_the_red_channel_alone(stand_in: GameBoy):
