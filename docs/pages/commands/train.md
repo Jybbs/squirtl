@@ -13,7 +13,7 @@ A `--curriculum.demonstration` directory whose run holds no episodes, as `docs/r
 Each of these exits 1 before any directory is made:
 
 - A `--resume` directory holding no run, a search, no checkpoint, or an evaluation line that names no `argmax`
-- A `--curriculum.demonstration` directory holding no run, a run holding no episodes that no published release attaches, a run whose episodes end at another `--environment.goal` than this run's, no episode reaching that goal from Blue's bedroom, or one whose presses on replay never set it or set it before the last of them
+- A `--curriculum.demonstration` directory holding no run, a run holding no episodes that no published release attaches, a run whose episodes end at another `--environment.goal` than this run's or that recorded another action set than this run's, no episode reaching that goal from Blue's bedroom, or one whose presses on replay never set it or set it before the last of them
 - A checkpoint damaged, already holding the run's steps, or differing from the agent the run's settings build
 - A checkpoint whose segments end at other steps than the segments of its demonstration now do
 - An episode log ending short of that checkpoint
@@ -71,7 +71,7 @@ squirtl train [OPTIONS]
 | `--curriculum.back` | `0.25, 0.75` | *The least and the most a window moves back, each a multiple of `window`, between which each move draws uniformly, whose default is the decrease multipliers of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.buffer` | `500` | *The steps an episode from a start takes beyond `multiplier` times the moving average of successful lengths before it truncates, whose default is the rollout length buffer of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.completion` | `0.95` | *The share of the recent episodes from a window reaching Blue's bedroom that have to succeed before its segment counts as solved, whose default is the completion threshold of Mhammedi and Cohan's Table 8.* |
-| `--curriculum.demonstration` | `none` | *The directory of the run whose shortest episode reaching the goal each training episode starts along, a run ending its episodes at the same goal, or `None` to start every episode in Blue's bedroom.* |
+| `--curriculum.demonstration` | `none` | *The directory of the run whose shortest episode reaching the goal each training episode starts along, a run ending its episodes at the same goal and choosing among the same presses, or `None` to start every episode in Blue's bedroom.* |
 | `--curriculum.forward` | `0.5, 1.0` | *The least and the most a window moves forward, each a multiple of `window`, between which each move draws uniformly, whose default is the increase multipliers of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.multiplier` | `2.0` | *The multiple of the moving average of successful lengths an episode from a start takes before `buffer` and then truncates, whose default is the early termination multiplier of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.recent` | `32` | *The episodes from a window whose share of successes moves it, after which the count starts again, whose default is the minimum rollouts for an update of Mhammedi and Cohan's Table 8.* |
@@ -85,6 +85,7 @@ squirtl train [OPTIONS]
 | `--environment.bedroom-buffer` | `2000` | *The steps a training episode from Blue's bedroom takes beyond `bedroom_multiplier` times the moving average of the lengths of the bedroom episodes that reached the goal before it truncates, which PQN and PPO apply once a bedroom episode has reached the goal and an evaluation never applies. Over five recorded runs, the default of 2,000 steps cuts short 13 to 30 successes of each, where 500 steps cut short 91 to 136.* |
 | `--environment.bedroom-multiplier` | `2.0` | *The multiple of the moving average of the lengths of the bedroom episodes that reached the goal a training episode from Blue's bedroom takes before `bedroom_buffer` and then truncates, whose default is the early termination multiplier of Mhammedi and Cohan's Table 8.* |
 | `--environment.bedroom-smoothing` | `0.9` | *The weight the moving average of the lengths of the bedroom episodes that reached the goal gives each new length, whose default is the smoothing factor of Mhammedi and Cohan's Table 8.* |
+| `--environment.buttons-only` | `false` | *Whether each step chooses among the six buttons alone, dropping the no press that otherwise stands as action 0 before A, B, and the four directions. By default the no press stays, so every run and checkpoint recorded before the setting loads and plays as it did.* |
 | `--environment.frame-shape` | `72, 80` | *The height and width in pixels each frame shrinks to, each dividing the screen's own, whose default is the half-resolution grayscale screen Pleines et al. observe.* |
 | `--environment.frame-stack` | `4` | *The frames each observation stacks, the newest last, whose default follows Mnih et al.* |
 | `--environment.frames-per-step` | `17` | *The frames a step advances from its press, by default the fewest under which a direction pressed on open ground moves the player one square whichever frame the press lands on.* |
