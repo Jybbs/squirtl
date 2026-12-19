@@ -1,7 +1,10 @@
 import { createMarkdownRenderer } from 'vitepress'
 import { describe, expect, it }   from 'vitest'
 
-import { githubMath } from '../../../../docs/.vitepress/lib/markdown/math.ts'
+import { githubMath }    from '../../../../docs/.vitepress/lib/markdown/math.ts'
+import { freshRenderer } from '../../common/markdown.ts'
+
+freshRenderer()
 
 /**
  * Renders `source` through a renderer built the way the site's configuration

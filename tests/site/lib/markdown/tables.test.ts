@@ -2,6 +2,9 @@ import { createMarkdownRenderer } from 'vitepress'
 import { describe, expect, it }   from 'vitest'
 
 import { scrollingTables } from '../../../../docs/.vitepress/lib/markdown/tables.ts'
+import { freshRenderer }   from '../../common/markdown.ts'
+
+freshRenderer()
 
 describe('scrollingTables', () => {
   it('sets each table in a block of its own and leaves the rest of the page as it renders', async () => {

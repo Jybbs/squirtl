@@ -3,6 +3,7 @@ Defines the records the environment reads and writes:
 
 - `Entry`, the entries of the observation the environment makes
 - `EnvironmentSettings`, the settings it reads
+- `Finale`, the game's state at an episode's last step, which `Outcome` holds
 - `Outcome`, what one episode reached, which its last step reports
 - `Pace`, the moving average of the lengths of the bedroom episodes that
   reached the goal, which sets the steps after which a bedroom episode
@@ -23,8 +24,9 @@ from pydantic         import AfterValidator, Field, NonNegativeInt, PlainSeriali
 from pydantic         import ValidationInfo, model_validator
 from typing           import Annotated, Self
 
-from squirtl.emulator.schemas import Record, UnitInterval
-from squirtl.reward.schemas   import Event, Flag, ProgressTally, Term
+from squirtl.emulator.console import GameBoy
+from squirtl.emulator.schemas import Record, Symbol, UnitInterval
+from squirtl.reward.schemas   import Event, Flag, Map, Position, ProgressTally, Term
 
 type Compressed = Annotated[
     bytes,
@@ -159,49 +161,116 @@ class EnvironmentSettings(Record):
         return self
 
 
-class Outcome(Record):
+class Finale(Record):
     """
-    What one episode reached, which `RecordOutcome` reports in the info dict
-    of the episode's last step under `outcome`.
-    """
-
-    length: int
-    """
-    The steps the episode took.
+    What the game's memory holds about the scene an episode ended in, read
+    at its last step.
     """
 
-    positions: int
+    battle: int
     """
-    The number of positions the episode reached, the one it started on
-    included.
-    """
-
-    reward: float
-    """
-    The reward the episode's steps total, its return.
+    The battle, as `wIsInBattle` holds it.
     """
 
-    seconds: float
+    joy_ignore: int
     """
-    The wall time from the episode's reset to its last step, in seconds.
-    """
-
-    shares: dict[Term, float]
-    """
-    Each term's part of `reward`.
+    Nonzero while the game ignores the joypad, as `wJoyIgnore` holds it, which
+    a scene sets while it holds the player's buttons.
     """
 
-    terminated: bool
+    lab_script: int
     """
-    Whether the episode ended at the run's goal, where otherwise `TimeLimit`
-    or, along a demonstration, `FollowDemonstration` truncated it.
+    The scene Oak's lab plays, as `wOaksLabCurScript` holds it.
     """
 
-    flags: dict[Flag, PositiveInt] = {}
+    pallet_script: int
     """
-    The step of the episode first setting each flag its own steps set, by
-    the flag's name, empty for an outcome recorded without them.
+    The scene Pallet Town plays, as `wPalletTownCurScript` holds it.
     """
+
+    party: int
+    """
+    The Pokémon in the party, as `wPartyCount` holds it.
+    """
+
+    position: Position
+    """
+    The map and the square the player stood on.
+    """
+
+    @property
+    def ignoring(self) -> bool:
+        """
+        Reads whether the game was ignoring the joypad.
+        """
+        return self.joy_ignore != 0
+
+    @property
+    def scene(self) -> int | None:
+        """
+        Names the scene the player's map was playing, the script of Pallet
+        Town or Oak's lab where the player stood in one, or `None` in a map
+        with no scripted scene read.
+        """
+        return {
+            Map.OAKS_LAB    : self.lab_script,
+            Map.PALLET_TOWN : self.pallet_script
+        }.get(self.position.map)
+
+    @classmethod
+    def read(cls, game_boy: GameBoy) -> Self:
+        """
+        Reads the state the game is in from its memory.
+        """
+        return cls(
+            battle        = game_boy.read(Symbol.W_IS_IN_BATTLE),
+            joy_ignore    = game_boy.read(Symbol.W_JOY_IGNORE),
+            lab_script    = game_boy.read(Symbol.W_OAKS_LAB_CUR_SCRIPT),
+            pallet_script = game_boy.read(Symbol.W_PALLET_TOWN_CUR_SCRIPT),
+            party         = game_boy.read(Symbol.W_PARTY_COUNT),
+            position      = Position.read(game_boy)
+        )
+
+
+class Snapshot(Record, ser_json_bytes="base64", val_json_bytes="base64"):
+    """
+    The whole environment once a step or a reset has run, meaning the
+    emulator's state, the frames the observation stacked, and the episode's
+    progress, which a reset given it under `snapshot` restores, as Mhammedi
+    and Cohan's Appendix C restores a node. The state and the frames are
+    held compressed through zstd.
+    """
+
+    frames: bytes
+    """
+    The frames the observation stacked, the newest last, as the `uint8`
+    bytes of the stack compressed.
+    """
+
+    state: bytes
+    """
+    The whole state of the emulator as `GameBoy.state` saves it, the frame
+    it last rendered among it, compressed.
+    """
+
+    tally: ProgressTally
+    """
+    The episode's progress.
+    """
+
+    timer_div: TimerDiv
+    """
+    The value the episode's reset wrote into DIV.
+    """
+
+    def stack(self, shape: tuple[int, int, int]) -> ndarray:
+        """
+        Decompresses the frames the observation stacked.
+
+        Returns:
+            An array of `uint8` of `shape`, a `(depth, height, width)` triple.
+        """
+        return frombuffer(decompress(self.frames), uint8).reshape(shape)
 
 
 class Snapshot(Record, ser_json_bytes="base64", val_json_bytes="base64"):
@@ -279,6 +348,34 @@ class Takeover(Record):
     """
 
 
+class Window(Record):
+    """
+    The steps of a demonstration an episode may start from to reach the end
+    of one segment.
+    """
+
+    earliest: NonNegativeInt
+    """
+    The first step a start may be drawn at.
+    """
+
+    latest: NonNegativeInt
+    """
+    The last step a start may be drawn at.
+    """
+
+    segment: NonNegativeInt
+    """
+    The segment whose end an episode from the window aims for.
+    """
+
+    moves: NonNegativeInt = 0
+    """
+    The moves the segment's window has taken, which each start drawn from it
+    carries in its takeover.
+    """
+
+
 class Recording(Record, ser_json_bytes="base64", val_json_bytes="base64"):
     """
     One episode as the `timer_div` its reset wrote into DIV and the action
@@ -326,6 +423,65 @@ class Recording(Record, ser_json_bytes="base64", val_json_bytes="base64"):
         Slices the presses the episode's own steps made.
         """
         return self.presses[len(self.demonstrated) :]
+
+
+class Outcome(Record):
+    """
+    What one episode reached, which `RecordOutcome` reports in the info dict
+    of the episode's last step under `outcome`.
+    """
+
+    length: int
+    """
+    The steps the episode took.
+    """
+
+    positions: int
+    """
+    The number of positions the episode reached, the one it started on
+    included.
+    """
+
+    reward: float
+    """
+    The reward the episode's steps total, its return.
+    """
+
+    seconds: float
+    """
+    The wall time from the episode's reset to its last step, in seconds.
+    """
+
+    shares: dict[Term, float]
+    """
+    Each term's part of `reward`.
+    """
+
+    terminated: bool
+    """
+    Whether the episode ended at the run's goal, where otherwise `TimeLimit`
+    or, along a demonstration, `FollowDemonstration` truncated it.
+    """
+
+    ending: Finale | None = None
+    """
+    The game's state at the episode's last step, `None` for an outcome
+    recorded without it.
+    """
+
+    flags: dict[Flag, PositiveInt] = {}
+    """
+    The step of the episode first setting each flag its own steps set, by
+    the flag's name, empty for an outcome recorded without them.
+    """
+
+    @property
+    def last_flag(self) -> Flag | None:
+        """
+        Picks the flag whose first setting came last, or `None` where the
+        episode's steps set none.
+        """
+        return max(self.flags, default=None, key=self.flags.__getitem__)
 
 
 class Window(Record):

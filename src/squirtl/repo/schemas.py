@@ -1365,13 +1365,21 @@ class WorkflowStep(Block):
     @property
     def tasks(self) -> list[str]:
         """
-        Names the task each `mise run` in the step's script starts, every
-        task of a chain it joins with `:::` among them, a `$NAME` it starts
-        read as the value the step's `env` gives `NAME`.
+        Names the task each `mise run` in the step's script starts, past
+        the file `--report-file` names, every task of a chain it joins with
+        `:::` among them, a `$NAME` it starts read as the value the step's
+        `env` gives `NAME`.
         """
         env   = {name: str(block.value) for name, block in self.fields("env").items()}
         named = (
-            next((word for word in chained if not word.startswith("-")), None)
+            next(
+                (
+                    word
+                    for before, word in pairwise(("", *chained))
+                    if not word.startswith("-") and before != "--report-file"
+                ),
+                None
+            )
             for words in self.commands
             for rest in following(("mise", "run"), words)
             for joint, chained in groupby(rest, ":::".__eq__)

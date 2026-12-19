@@ -1079,6 +1079,11 @@ def test_a_push_filter_reads_each_pattern_as_github_does(
     [
         param("mise run --raw py:lint", ["py:lint"], id="a-flag-first"),
         param(
+            "'mise run --report-file \"$REPORT\" py:split --group a'",
+            ["py:split"],
+            id = "a-report-file"
+        ),
+        param(
             "'mise run site:press ::: site:links'",
             ["site:press", "site:links"],
             id = "a-chain"
