@@ -15,11 +15,13 @@ from pathlib            import Path
 from pytest             import mark, param, raises
 from types              import SimpleNamespace
 
-from squirtl.agent.schemas    import Algorithm
-from squirtl.cli              import app
-from squirtl.docs.commands    import Command
-from squirtl.docs.regions     import Page, Region, Summary, ending_rows, identity_table, table
-from squirtl.docs.results     import Results, Stop
+from squirtl.agent.schemas import Algorithm
+from squirtl.cli           import app
+from squirtl.docs.commands import Command
+from squirtl.docs.regions     import (
+    Page, Region, Summary, ending_rows, held_rows, identity_table, table
+)
+from squirtl.docs.results     import Results, Stop, WindowComparison, WindowRun
 from squirtl.identity.schemas import Identity
 from squirtl.reward.schemas   import Event
 
@@ -148,6 +150,23 @@ def test_a_pair_of_endings_markers_takes_the_table_of_the_states_runs_ended_in()
     assert table("endings", TRAIN).splitlines()[0] == (
         "| **Run** | **Agent** | **Last flag** | **Map** | **Scene** "
         "| **Episodes** | **Ignoring the joypad** |"
+    )
+
+
+def test_a_pair_of_held_markers_takes_the_table_of_window_runs():
+    """
+    Asserts that a page's pair of `held` markers holds the table of first
+    evaluations reaching 29 of 30 across bedroom, moving-window, and
+    held-window PPO runs once written, under its five headings.
+    """
+    region = Region(path=Path("page.md"), text="<!-- held -->\n<!-- /held -->\n")
+
+    assert region.written(TRAIN) == (
+        "<!-- held -->\n\n" + table("held", TRAIN) + "\n\n<!-- /held -->\n"
+    )
+    assert table("held", TRAIN).splitlines()[0] == (
+        "| **Seed** | **Bedroom** | **Moving Windows** | **Held Windows** "
+        "| **Held Run** |"
     )
 
 
@@ -405,6 +424,35 @@ def test_the_endings_table_rows_each_state_a_run_ended_in():
             "`run`", "PPO, curriculum, seed 4", "none", "not recorded",
             "not recorded", "1", "not recorded"
         )
+    ]
+
+
+def test_the_held_table_rows_each_seed_across_window_rules():
+    """
+    Asserts that the held-windows table formats each seed's first evaluation
+    reaching 29 of 30 with commas, reads a run reaching none as `not
+    reached`, reads a missing run as `not recorded` and `none`, and quotes
+    each held run's directory name.
+    """
+    comparison = WindowComparison(
+        bedroom = (
+            WindowRun(first_reached=507_904, name="b1", seed=1),
+            WindowRun(first_reached=262_144, name="b2", seed=2)
+        ),
+        held = (
+            WindowRun(first_reached=507_904, name="h1", seed=1),
+            WindowRun(first_reached=None, name="h3", seed=3)
+        ),
+        moving = (
+            WindowRun(first_reached=753_664, name="m1", seed=1),
+            WindowRun(first_reached=1_015_808, name="m2", seed=2)
+        )
+    )
+
+    assert list(held_rows(comparison)) == [
+        ("1", "507,904", "753,664", "507,904", "`h1`"),
+        ("2", "262,144", "1,015,808", "not recorded", "none"),
+        ("3", "not recorded", "not recorded", "not reached", "`h3`")
     ]
 
 
