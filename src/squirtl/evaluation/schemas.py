@@ -20,8 +20,9 @@ class Evaluation(Record):
     """
     The episodes one evaluation played of one policy, the agent's at a step
     of its run or the random baseline's, from which `measures` derives what
-    a reader judges the policy by, and for PPO the same episodes played at
-    the policy's most likely action.
+    a reader judges the policy by, beside for PPO the same episodes played
+    at the policy's most likely action and for every agent the same episodes
+    played at its most likely action under sticky actions.
     """
 
     argmax: list[Outcome] | None
@@ -46,6 +47,15 @@ class Evaluation(Record):
     """
     The steps the agent had taken when the evaluation read it, or `None` for
     the random baseline.
+    """
+
+    sticky: list[Outcome] | None = None
+    """
+    What each episode reached under the same reset seeds where the agent
+    took its most likely action under sticky actions, repeating the
+    previous step's action with probability 0.25, in the order of
+    `outcomes`, or `None` for the random baseline and for an evaluation
+    recorded before sticky actions were added.
     """
 
     @property
@@ -105,11 +115,34 @@ class Evaluation(Record):
         """
         return fmean(outcome.reward for outcome in self.outcomes)
 
+    @property
+    def steps(self) -> float | None:
+        """
+        Averages the lengths of the episodes reaching the goal, or `None`
+        where none reached it.
+        """
+        lengths = [outcome.length for outcome in self.outcomes if outcome.terminated]
+
+        return fmean(lengths) if lengths else None
+
+    @property
+    def sticky_play(self) -> Self | None:
+        """
+        Reads the evaluation of the episodes `sticky` holds, at the same
+        step and toward the same goal, or `None` where it holds none.
+        """
+        return None if self.sticky is None else type(self)(
+            argmax   = None,
+            goal     = self.goal,
+            outcomes = self.sticky,
+            step     = self.step
+        )
+
     @model_validator(mode="after")
     def pairs_its_episodes(self) -> Self:
         """
-        Refuses an `argmax` holding another count of episodes than
-        `outcomes`, since it plays the same episodes again.
+        Refuses an `argmax` or `sticky` holding another count of episodes
+        than `outcomes`, since each plays the same episodes again.
 
         Raises:
             ValueError: Where the counts differ, which Pydantic raises as a
@@ -119,6 +152,12 @@ class Evaluation(Record):
             raise ValueError(
                 "the episodes at the most likely action and the sampled ones "
                 f"number {len(self.argmax):,} and {len(self.outcomes):,}"
+            )
+
+        if self.sticky is not None and len(self.sticky) != len(self.outcomes):
+            raise ValueError(
+                "the episodes under sticky actions and the evaluation's ones "
+                f"number {len(self.sticky):,} and {len(self.outcomes):,}"
             )
 
         return self

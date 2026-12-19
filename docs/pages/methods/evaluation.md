@@ -4,7 +4,16 @@ An evaluation plays a trained agent's episodes from Blue's bedroom beside the sa
 
 ## The Episodes
 
-Each evaluation plays 30 episodes of each player, the count Mnih et al.[^mnih2015] evaluate over. The deep Q-network and PQN choose a random press with probability 0.05 at each step, the epsilon Mnih et al. evaluate at, since each acts through its highest-valued press and holds no distribution to sample from. PPO samples each press from its policy, as Schulman et al.[^schulman2017] score PPO on the episodes its training samples, and plays the same episodes again under the same seeds taking its most likely press at every step, as Mhammedi and Cohan[^mhammedi2026] play it in the evaluation rollouts that choose their best checkpoint. Every comparison reads the sampled episodes, and [The Most Likely Press](../results/most-likely.md) sets beside each PPO seed's count of them reaching the goal its count at the most likely press. Random presses choose uniformly among the seven presses at every step. Each random draw of an episode comes from a generator seeded for that episode's number, so an evaluation plays press for press alike however many environments run it.
+Each evaluation plays 30 episodes of each player, the count Mnih et al.[^mnih2015] evaluate over. Every evaluation of a run replays the same 30 seeds drawn from the run's evaluation stream, one pair of seeds per episode number from 0 through 29, so an evaluation plays press for press alike however many environments run it and successive evaluations of the same run meet the same 30 starts.
+
+Beside the player's own presses, an evaluation episode carries one random draw from the game: the byte its reset writes to the Game Boy's DIV register, which [pret/pokered](https://github.com/pret/pokered)'s `Random` routine reads. Each play carries only that reset draw and the randomness its own policy draws from the episode's seeded generator:
+
+- Random presses draw uniformly among the seven presses at every step
+- The deep Q-network and PQN choose a random press with probability 0.05 at each step, the epsilon Mnih et al. evaluate at, since each acts through its highest-valued press and holds no distribution to sample from
+- PPO samples each press from its policy, as Schulman et al.[^schulman2017] score PPO on the episodes its training samples, and plays the same episodes again under the same seeds taking its most likely press at every step, as Mhammedi and Cohan[^mhammedi2026] play it in the evaluation rollouts that choose their best checkpoint; that greedy play carries no randomness past the reset's DIV byte
+- Every agent plays the same episodes once more at its most likely press under sticky actions, repeating the previous step's press with probability 0.25 at each step past the first, as Machado et al.[^machado2018] test a policy's robustness in Section 5.2, drawing each repeat from the episode's seeded generator as [Gymnasium's `StickyAction`](https://gymnasium.farama.org/api/wrappers/action_wrappers/#gymnasium.wrappers.StickyAction) does; training stays free of sticky actions
+
+Every comparison reads the sampled or epsilon-greedy episodes, and [The Most Likely Press](../results/most-likely.md) sets beside each PPO seed's count of sampled episodes reaching the goal its count at the most likely press, and reports each agent's sticky-action share reaching the goal and steps to it.
 
 ## The Measures
 
@@ -73,6 +82,8 @@ The table below is written from the help `squirtl train` prints for each `--eval
 [^schulman2017]: Schulman et al. 2017. "Proximal Policy Optimization Algorithms." arXiv:1707.06347. <https://arxiv.org/abs/1707.06347>
 
 [^mhammedi2026]: Mhammedi and Cohan 2026. "Decoupling Exploration and Policy Optimization: Uncertainty Guided Tree Search for Hard Exploration." arXiv:2603.22273v4. <https://arxiv.org/abs/2603.22273v4>
+
+[^machado2018]: Machado et al. 2018. "Revisiting the Arcade Learning Environment: Evaluation Protocols and Open Problems for General Agents." *Journal of Artificial Intelligence Research* 61: 523–562. <https://doi.org/10.1613/jair.5699>
 
 [^agarwal2021]: Agarwal et al. 2021. "Deep Reinforcement Learning at the Edge of the Statistical Precipice." *Advances in Neural Information Processing Systems* 34: 29304–29320. <https://proceedings.neurips.cc/paper/2021/hash/f514cec81cb148559cf475e7426eed5e-Abstract.html>
 

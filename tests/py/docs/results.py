@@ -30,7 +30,7 @@ from pathlib           import Path
 from pytest            import approx, mark, param, raises
 
 from squirtl.agent.schemas       import AgentSettings, Algorithm
-from squirtl.docs.results        import ReleaseSettings, Results, Stop, Trained
+from squirtl.docs.results        import ReleaseSettings, Results, Sticky, Stop, Trained
 from squirtl.emulator.schemas    import EmulatorSettings
 from squirtl.environment.schemas import EnvironmentSettings, Finale, Outcome
 from squirtl.evaluation.schemas  import Evaluation
@@ -67,7 +67,7 @@ def recorded(
     folder = f"docs/runs/{run.name}"
     checkout(
         {
-            f"{folder}/baseline.json"     : Evaluation(
+            f"{folder}/baseline.json": Evaluation(
                 argmax   = None,
                 goal     = settings.environment.goal,
                 outcomes = [
@@ -75,7 +75,8 @@ def recorded(
                 ],
                 step = None
             ).model_dump_json(),
-            f"{folder}/evaluations.jsonl" : "".join(
+
+            f"{folder}/evaluations.jsonl": "".join(
                 Evaluation(
                     argmax = [outcome(reward, terminated=reward > 0.5)]
                     if settings.agent.algorithm.sampled
@@ -86,7 +87,8 @@ def recorded(
                 ).model_dump_json() + "\n"
                 for step, reward in enumerate(rewards, start=1)
             ),
-            f"{folder}/run.json"          : run.model_dump_json()
+
+            f"{folder}/run.json": run.model_dump_json()
         }
     )
 
@@ -307,6 +309,63 @@ def test_each_score_carries_ppos_share_at_its_most_likely_action(
         (1.0, 0.0),
         (None, 0.0)
     ]
+
+
+def test_each_score_carries_the_sticky_play_when_recorded(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that a score reads the sticky play's share reaching the goal and
+    mean steps to it for any agent when present, `None` steps where no
+    sticky episode reached the goal, and `None` for runs recorded before
+    sticky actions existed and for the baseline, while every comparison
+    still reads the agent's primary outcomes.
+    """
+    folder = recorded(
+        checkout = checkout,
+        rewards  = [0.25, 0.25],
+        second   = 1,
+        settings = RunSettings(agent=AgentSettings(algorithm=Algorithm.PQN))
+    )
+    lines = [
+        Evaluation.model_validate_json(line)
+        for line in (folder / "evaluations.jsonl").read_text().splitlines()
+    ]
+    first = lines[0].model_copy(
+        update = {"sticky": [outcome(0.0, length=100, terminated=False)]}
+    )
+    second = lines[1].model_copy(
+        update = {"sticky": [outcome(0.75, length=42, terminated=True)]}
+    )
+    (folder / "evaluations.jsonl").write_text(
+        first.model_dump_json() + "\n" + second.model_dump_json() + "\n"
+    )
+
+    old = recorded(
+        checkout = checkout,
+        rewards  = [0.25],
+        second   = 2,
+        settings = RunSettings(agent=AgentSettings(algorithm=Algorithm.DQN))
+    )
+    old_eval = Evaluation.model_validate_json(
+        (old / "evaluations.jsonl").read_text()
+    )
+    (old / "evaluations.jsonl").write_text(
+        old_eval.model_dump_json(exclude={"sticky"}) + "\n"
+    )
+
+    results = Results.read()
+    pqn     = next(run for run in results.runs if run.agent is Algorithm.PQN)
+    dqn     = next(run for run in results.runs if run.agent is Algorithm.DQN)
+    pqn_cmp = next(cmp for cmp in results.comparisons if cmp.agent is Algorithm.PQN)
+
+    assert [score.sticky for score in (*pqn.scores, pqn.baseline)] == [
+        Sticky(reached=0.0, steps=None),
+        Sticky(reached=1.0, steps=42.0),
+        None
+    ]
+    assert [score.sticky for score in (*dqn.scores, dqn.baseline)] == [None, None]
+    assert pqn_cmp.reached.value == 0.0
 
 
 def test_estimates_hold_whatever_order_the_runs_names_list_in(

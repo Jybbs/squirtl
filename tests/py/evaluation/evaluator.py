@@ -66,12 +66,13 @@ class Tally(Env):
     def step(self, action: int) -> tuple[dict[str, ndarray], float, bool, bool, dict]:
         """
         Records `action` and reports the episode's outcome once it has taken
-        its length's steps.
+        its length's steps, observing the step index as the frame value so a
+        network can vary its action across steps.
         """
         self.actions.append(int(action))
         ended = len(self.actions) >= self.length
 
-        return {"frames": zeros(1, uint8)}, 0.0, ended, False, {
+        return {"frames": zeros(1, uint8) + len(self.actions)}, 0.0, ended, False, {
             "outcome": Outcome(
                 length     = len(self.actions),
                 positions  = 1,
@@ -81,6 +82,20 @@ class Tally(Env):
                 terminated = True
             )
         } if ended else {}
+
+
+def value_the_step(observations: dict[str, Tensor]) -> Tensor:
+    """
+    Stands in for a network whose highest-valued action changes with each
+    step of `Tally`, choosing action 0 on step 0 and action 6 thereafter, so
+    sticky actions can repeat a distinct previous action.
+    """
+    return tensor(
+        [
+            [1.0] + [0.0] * 6 if int(frame[0]) == 0 else [0.0] * 6 + [1.0]
+            for frame in observations["frames"]
+        ]
+    )
 
 
 def value_the_last(observations: dict[str, Tensor]) -> Tensor:
@@ -143,36 +158,64 @@ def tallied(monkeypatch: MonkeyPatch):
 
 @mark.usefixtures("tallied")
 @mark.parametrize(
-    ("network", "sampled"),
+    ("epsilon", "network", "sampled", "sticky"),
     [
-        param(None,           False, id="the-baseline"),
-        param(value_the_last, False, id="the-agent"),
-        param(value_the_last, True,  id="ppos-sampled-policy")
+        param(0.5, None,           False, 0.0,  id="the-baseline"),
+        param(0.5, value_the_last, False, 0.0,  id="the-agent"),
+        param(0.5, value_the_last, True,  0.0,  id="ppos-sampled-policy"),
+        param(0.0, value_the_step, False, 0.25, id="sticky-actions")
     ]
 )
 def test_each_episode_plays_alike_however_many_environments_run(
+    epsilon   : float,
     evaluator : Callable[..., Evaluator],
     network   : Callable[[dict[str, Tensor]], Tensor] | None,
-    sampled   : bool
+    sampled   : bool,
+    sticky    : float
 ):
     """
     Asserts that five episodes of differing lengths reach the same outcomes
-    across one, two, or three environments, each episode's reset and random
-    actions seeded by its number alone, under the random baseline and
-    under an agent whose network values the last action highest, played
-    epsilon-greedily and sampled from its logits as PPO's is, and that
+    across one, two, or three environments, each episode's reset and
+    random actions seeded by its number alone, under the random baseline,
+    under an agent played epsilon-greedily or sampled from its logits, and
+    under sticky actions repeating the previous step's action, and that
     the episodes' lengths, which each reset's seed draws, differ from one
     another.
     """
     played = [
         evaluator(environments=environments, episodes=5).play(
-            Policy(epsilon=0.5, network=network, sampled=sampled)
+            Policy(
+                epsilon = epsilon,
+                network = network,
+                sampled = sampled,
+                sticky  = sticky
+            )
         )
         for environments in (1, 2, 3)
     ]
 
     assert played[0] == played[1] == played[2]
     assert len({outcome.length for outcome in played[0]}) > 1
+
+
+@mark.usefixtures("tallied")
+def test_sticky_actions_change_outcomes_compared_to_greedy_play(
+    evaluator: Callable[..., Evaluator]
+):
+    """
+    Asserts that sticky actions actually repeat prior presses across
+    episodes of `Tally`, yielding lower returns than pure greedy play where
+    step 0 chooses action 0 and later steps choose action 6.
+    """
+    built  = evaluator(environments=2, episodes=10)
+    greedy = built.play(Policy(epsilon=0.0, network=value_the_step, sticky=0.0))
+    sticky = built.play(Policy(epsilon=0.0, network=value_the_step, sticky=0.25))
+
+    assert [each.reward for each in sticky] != [each.reward for each in greedy]
+    assert all(
+        stuck.reward <= plain.reward
+        for stuck, plain in zip(sticky, greedy, strict=True)
+    )
 
 
 def test_a_policy_takes_the_largest_logit_of_ppos_network_at_no_chance():
@@ -217,31 +260,86 @@ def test_a_sampled_policy_draws_each_action_from_its_spaces_generator():
     assert set(peaked.act(frames, spaces()).tolist()) == {6}
 
 
+def test_sticky_policy_draws_repeats_from_each_spaces_generator():
+    """
+    Asserts that a sticky policy never draws or repeats on an episode's
+    first step (`previous` is `None`), always repeats `previous` at
+    `sticky=1.0`, never repeats at `sticky=0.0`, and at `sticky=0.25`
+    repeats precisely where each space's generator draws below 0.25.
+    """
+    frames = {"frames": zeros((32, 1), uint8)}
+    spaces = lambda: [Discrete(7, seed=seed) for seed in range(32)]
+    prev   = [2] * 32
+
+    first_spaces = spaces()
+    first        = Policy(epsilon=0.0, network=value_the_last, sticky=1.0).act(
+        frames,
+        first_spaces,
+        [None] * 32
+    )
+    assert first.tolist() == [6] * 32
+    assert [space.np_random.random() for space in first_spaces] == [
+        space.np_random.random() for space in spaces()
+    ]
+
+    always = Policy(epsilon=0.0, network=value_the_last, sticky=1.0).act(
+        frames,
+        spaces(),
+        prev
+    )
+    never = Policy(epsilon=0.0, network=value_the_last, sticky=0.0).act(
+        frames,
+        spaces(),
+        prev
+    )
+    drawn = Policy(epsilon=0.0, network=value_the_last, sticky=0.25).act(
+        frames,
+        spaces(),
+        prev
+    )
+    expected = [2 if space.np_random.random() < 0.25 else 6 for space in spaces()]
+
+    assert always.tolist() == prev
+    assert never.tolist() == [6] * 32
+    assert drawn.tolist() == expected
+    assert set(drawn.tolist()) == {2, 6}
+
+
 @starts_processes
 @mark.parametrize(
     ("algorithm", "played"),
     [
-        param(Algorithm.DQN, [(0.05, False)],              id="the-deep-q-network"),
+        param(
+            Algorithm.DQN,
+            [(0.05, False, 0.0), (0.0, False, 0.25)],
+            id = "the-deep-q-network"
+        ),
         param(
             Algorithm.PPO,
-            [(0.0, False), (0.0, True)],
-            id = "ppo-sampled-and-at-its-mode"
+            [(0.0, False, 0.0), (0.0, True, 0.0), (0.0, False, 0.25)],
+            id = "ppo-sampled-mode-and-sticky"
         ),
-        param(Algorithm.PQN, [(0.05, False)],              id="pqn")
+        param(
+            Algorithm.PQN,
+            [(0.05, False, 0.0), (0.0, False, 0.25)],
+            id = "pqn"
+        )
     ]
 )
 def test_each_agent_plays_its_network_as_it_trains(
     algorithm   : Algorithm,
     evaluator   : Callable[..., Evaluator],
     monkeypatch : MonkeyPatch,
-    played      : list[tuple[float, bool]]
+    played      : list[tuple[float, bool, float]]
 ):
     """
     Asserts that an evaluation builds the agent's own network from its
     weights and plays it at the epsilon the evaluation settings name, 0.05
     by default, for the deep Q-network and PQN, and for PPO plays it at its
-    most likely action and then sampled from its policy, recording the first
-    beside the second, whereas the baseline plays every action at random.
+    most likely action and then sampled from its policy, and for every agent
+    plays it once more at its most likely action under sticky actions at
+    probability 0.25, whereas the baseline plays every action at random with
+    no sticky play.
     """
     policies = []
     monkeypatch.setattr(
@@ -260,15 +358,19 @@ def test_each_agent_plays_its_network_as_it_trains(
         baseline   = started.baseline()
 
     assert [
-        (policy.epsilon, policy.sampled, policy.network is None) for policy in policies
-    ] == [(*each, False) for each in played] + [(1.0, False, True)]
+        (policy.epsilon, policy.sampled, policy.sticky, policy.network is None)
+        for policy in policies
+    ] == [(*each, False) for each in played] + [(1.0, False, 0.0, True)]
     assert type(policies[0].network) is type(built)
     assert_close(policies[0].network.state_dict(), built.state_dict(), atol=0, rtol=0)
     assert (
         evaluation.outcomes[0].reward,
         None if evaluation.argmax is None else evaluation.argmax[0].reward,
-        baseline.argmax
-    ) == ((2.0, 1.0) if algorithm.sampled else (1.0, None)) + (None,)
+        None if evaluation.sticky is None else evaluation.sticky[0].reward,
+        baseline.argmax, baseline.sticky
+    ) == (
+        (2.0, 1.0, 3.0) if algorithm.sampled else (1.0, None, 2.0)
+    ) + (None, None)
 
 
 @starts_processes
@@ -410,12 +512,15 @@ def test_the_baseline_and_the_agent_play_their_episodes_across_worker_processes(
     assert [
         (
             evaluation.goal, evaluation.step,
-            [(o.length, o.terminated) for o in evaluation.outcomes]
+            [(o.length, o.terminated) for o in evaluation.outcomes],
+            None if evaluation.sticky is None else [
+                (o.length, o.terminated) for o in evaluation.sticky
+            ]
         )
         for evaluation in played
     ] == [
-        (Event.EVENT_GOT_STARTER, None, [(3, False)] * 3),
-        (Event.EVENT_GOT_STARTER, 9, [(3, False)] * 3)
+        (Event.EVENT_GOT_STARTER, None, [(3, False)] * 3, None),
+        (Event.EVENT_GOT_STARTER, 9, [(3, False)] * 3, [(3, False)] * 3)
     ]
 
 
