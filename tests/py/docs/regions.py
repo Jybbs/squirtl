@@ -1,23 +1,27 @@
 """
 Pins how `Region` writes each table into a page, covering the pages it
 finds, a table written between its pair of markers in place of what the pair
-held, the tables of the addresses and the flags, each table of the identity
-and a name it does not table, and a marker left unpaired, how `Page` writes
-the parts of a command's page around its own prose, covering a page not
-yet written and markers naming other parts, and how `Summary` writes the
-README's sentence on the results, covering a README holding no marker.
+held, the tables of the addresses and the flags, the table of the states
+runs' truncated episodes ended in, each table of the identity and a name it
+does not table, and a marker left unpaired, how `Page` writes the parts of
+a command's page around its own prose, covering a page not yet written and
+markers naming other parts, and how `Summary` writes the README's sentence
+on the results, covering a README holding no marker.
 """
 
 from collections.abc    import Callable, Mapping
 from importlib.metadata import metadata
 from pathlib            import Path
 from pytest             import mark, param, raises
+from types              import SimpleNamespace
 
+from squirtl.agent.schemas    import Algorithm
 from squirtl.cli              import app
 from squirtl.docs.commands    import Command
-from squirtl.docs.regions     import Page, Region, Summary, identity_table, table
-from squirtl.docs.results     import Results
+from squirtl.docs.regions     import Page, Region, Summary, ending_rows, identity_table, table
+from squirtl.docs.results     import Results, Stop
 from squirtl.identity.schemas import Identity
+from squirtl.reward.schemas   import Event
 
 IDENTITY = Identity.read()
 """
@@ -53,10 +57,13 @@ def test_a_name_the_identity_tables_no_part_of_fails(field: str):
             "symbols",
             [
                 "| `0xC3A0` | `wTileMap` |", "| `0xCC2F` | `wPlayerMonNumber` |",
-                "| `0xD014` | `wBattleMon` |", "| `0xD057` | `wIsInBattle` |",
-                "| `0xD163` | `wPartyCount` |", "| `0xD16B` | `wPartyMons` |",
-                "| `0xD35E` | `wCurMap` |", "| `0xD361` | `wYCoord` |",
-                "| `0xD362` | `wXCoord` |", "| `0xD747` | `wEventFlags` |"
+                "| `0xCD6B` | `wJoyIgnore` |", "| `0xD014` | `wBattleMon` |",
+                "| `0xD057` | `wIsInBattle` |", "| `0xD163` | `wPartyCount` |",
+                "| `0xD16B` | `wPartyMons` |", "| `0xD35E` | `wCurMap` |",
+                "| `0xD361` | `wYCoord` |", "| `0xD362` | `wXCoord` |",
+                "| `0xD5F0` | `wOaksLabCurScript` |",
+                "| `0xD5F1` | `wPalletTownCurScript` |",
+                "| `0xD747` | `wEventFlags` |"
             ],
             id = "symbols"
         ),
@@ -124,6 +131,23 @@ def test_a_page_not_yet_written_holds_each_part_of_its_command(
         "<!-- help -->\n\n" + STOP.parts["help"] + "\n\n<!-- /help -->\n\n"
         "<!-- settings -->\n\n" + STOP.parts["settings"]
         + "\n\n<!-- /settings -->\n"
+    )
+
+
+def test_a_pair_of_endings_markers_takes_the_table_of_the_states_runs_ended_in():
+    """
+    Asserts that a page's pair of `endings` markers holds the table of the
+    states the committed runs' truncated episodes ended in once written,
+    under its seven headings.
+    """
+    region = Region(path=Path("page.md"), text="<!-- endings -->\n<!-- /endings -->\n")
+
+    assert region.written(TRAIN) == (
+        "<!-- endings -->\n\n" + table("endings", TRAIN) + "\n\n<!-- /endings -->\n"
+    )
+    assert table("endings", TRAIN).splitlines()[0] == (
+        "| **Run** | **Agent** | **Last flag** | **Map** | **Scene** "
+        "| **Episodes** | **Ignoring the joypad** |"
     )
 
 
@@ -310,6 +334,77 @@ def test_only_a_page_holding_a_marker_is_a_region(
     assert [region.path for region in Region.every()] == [
         Path("docs/pages/a/a.md"),
         Path("docs/pages/b.md")
+    ]
+
+
+def test_the_endings_table_rows_each_state_a_run_ended_in():
+    """
+    Asserts that the endings table gives each state a run's truncated
+    episodes ended in a row naming the run and its agent, the last flag,
+    the map and scene in hexadecimal, the episodes, and those ignoring the
+    joypad, and reads each cell of an outcome recorded without an ending as
+    not recorded and a map with no scene as none.
+    """
+    run = SimpleNamespace(
+        agent      = Algorithm.PPO,
+        curriculum = True,
+        name       = "run",
+        seed       = 4,
+        stops      = (
+            Stop(
+                count    = 3,
+                flag     = Event.EVENT_FOLLOWED_OAK_INTO_LAB,
+                ignoring = 2,
+                map      = 0x28,
+                scene    = 4
+            ),
+            Stop(
+                count    = 2,
+                flag     = None,
+                ignoring = 0,
+                map      = 0x01,
+                scene    = None
+            ),
+            Stop(
+                count    = 1,
+                flag     = None,
+                ignoring = 0,
+                map      = None,
+                scene    = None
+            )
+        )
+    )
+
+    bedroom = SimpleNamespace(
+        agent      = Algorithm.PPO,
+        curriculum = False,
+        name       = "other",
+        seed       = 4,
+        stops      = (
+            Stop(
+                count    = 1,
+                flag     = None,
+                ignoring = 0,
+                map      = 0x01,
+                scene    = None
+            ),
+        )
+    )
+
+    assert list(ending_rows([bedroom])) == [
+        ("`other`", "PPO, bedroom, seed 4", "none", "`0x01`", "none", "1", "0")
+    ]
+    assert list(ending_rows([run])) == [
+        (
+            "`run`", "PPO, curriculum, seed 4", "`EVENT_FOLLOWED_OAK_INTO_LAB`",
+            "`0x28`", "`0x04`",
+            "3", "2"
+        ),
+        ("`run`", "PPO, curriculum, seed 4", "none", "`0x01`", "none", "2", "0"),
+        (
+            "`run`", "PPO, curriculum, seed 4", "none", "not recorded",
+            "not recorded", "1", "not recorded"
+        )
     ]
 
 
