@@ -449,16 +449,62 @@ def test_a_tally_holds_the_progress_as_it_stands(
     tally = progress.tally
 
     assert (
-        tally.earned, tally.events, tally.firsts,
-        tally.position, tally.reached, tally.steps
+        tally.earned, tally.events, tally.firsts, tally.position,
+        tally.reached, tally.since_flag, tally.steps
     ) == (
         {Term.MILESTONE: 1, Term.NOVELTY: 1},
         {Event.EVENT_FOLLOWED_OAK_INTO_LAB},
         {Event.EVENT_FOLLOWED_OAK_INTO_LAB: 1},
         Position(map=0, x=1, y=0),
         {Position(map=0, x=0, y=0), Position(map=0, x=1, y=0)},
+        {Position(map=0, x=1, y=0)},
         1
     )
+
+
+def test_squares_since_the_newest_flag_reopen_after_each_flag_without_repaying_novelty(
+    flag     : Callable[[Event], None],
+    move     : Callable[[Position], None],
+    progress : Progress
+):
+    """
+    Asserts that `since` resets to the player's square when a flag up to
+    the goal sets, counts each square walked again once after that flag
+    while the reward pays no second novelty for it, and reopens squares
+    again after the next flag, while a flag past the goal leaves `since`
+    unchanged.
+    """
+    first  = Position(map=0, x=1, y=0)
+    second = Position(map=0, x=2, y=0)
+
+    move(first)
+    progress.score()
+    assert progress.since == {Position(map=0, x=0, y=0), first}
+
+    move(second)
+    flag(Event.EVENT_OAK_APPEARED_IN_PALLET)
+    progress.score()
+    assert progress.since == {second}
+
+    move(first)
+    assert (progress.score(), progress.since) == (earning(), {first, second})
+
+    move(second)
+    progress.score()
+    move(first)
+    progress.score()
+    assert progress.since == {first, second}
+
+    flag(Event.EVENT_GOT_POKEDEX)
+    progress.score()
+    assert progress.since == {first, second}
+
+    flag(Event.EVENT_FOLLOWED_OAK_INTO_LAB)
+    progress.score()
+    assert progress.since == {first}
+
+    move(second)
+    assert (progress.score(), progress.since) == (earning(), {first, second})
 
 
 def test_the_progress_records_the_step_first_setting_each_flag(

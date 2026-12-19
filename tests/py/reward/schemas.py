@@ -98,22 +98,33 @@ def test_each_event_before_a_goal_earns_a_milestone_and_the_goal_its_own_term(
 
 def test_a_tally_packs_what_a_step_holds_leaving_out_a_term_none_earned():
     """
-    Asserts that a tally keeps each term some step has earned, and that the
-    positions it packs at three bytes each read back as the ones packed.
+    Asserts that a tally keeps each term some step has earned, packs each
+    distinct position at three bytes each, and packs the squares reached
+    since the newest flag separately when given.
     """
-    positions = {Position(map=1, x=2, y=3), Position(map=4, x=5, y=6)}
-    tally     = ProgressTally.of(
+    first  = Position(map=1, x=2, y=3)
+    second = Position(map=4, x=5, y=6)
+    tally  = ProgressTally.of(
         {Term.MILESTONE: 0, Term.NOVELTY: 2},
         {Event.EVENT_GOT_STARTER},
         {Event.EVENT_GOT_STARTER: 4},
-        Position(map=4, x=5, y=6),
-        positions,
-        4
+        second,
+        [first, second, second],
+        4,
+        [second, second]
     )
 
-    assert (tally.earned, tally.reached, len(tally.positions)) == (
+    assert (
+        tally.earned, tally.reached,
+        len(tally.positions),
+        tally.since_flag,
+        len(tally.since)
+    ) == (
         {Term.NOVELTY: 2},
-        positions, 6
+        {first, second},
+        6,
+        {second},
+        3
     )
 
 
@@ -176,9 +187,17 @@ def test_a_tally_reads_the_start_of_an_episode_from_the_games_memory(
     tally = ProgressTally.read(game_boy)
 
     assert (
-        tally.earned, tally.events, tally.firsts,
-        tally.position, tally.reached, tally.steps
-    ) == ({}, {Event.EVENT_FOLLOWED_OAK_INTO_LAB}, {}, position, {position}, 0)
+        tally.earned, tally.events, tally.firsts, tally.position,
+        tally.reached, tally.since_flag, tally.steps
+    ) == (
+        {},
+        {Event.EVENT_FOLLOWED_OAK_INTO_LAB},
+        {},
+        position,
+        {position},
+        {position},
+        0
+    )
 
 
 @mark.parametrize("field", RewardSettings.model_fields)

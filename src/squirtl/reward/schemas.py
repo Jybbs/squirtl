@@ -196,7 +196,8 @@ class ProgressTally(Record, ser_json_bytes="base64", val_json_bytes="base64"):
     - How often its steps have earned each term
     - Each `Event` flag set, and the step first setting each flag its own
       steps set
-    - The position the player stands on, and each position reached
+    - The position the player stands on, each position reached, and each
+      position reached since setting the newest flag
     - The steps taken
     """
 
@@ -227,6 +228,13 @@ class ProgressTally(Record, ser_json_bytes="base64", val_json_bytes="base64"):
     as the three bytes `wCurMap`, `wXCoord`, and `wYCoord` hold for it.
     """
 
+    since: bytes
+    """
+    Each position the episode has reached since setting its newest flag, or
+    since its start before any flag is set, the one stood on then included,
+    as the three bytes `wCurMap`, `wXCoord`, and `wYCoord` hold for it.
+    """
+
     steps: int
     """
     The steps the episode has taken.
@@ -237,10 +245,15 @@ class ProgressTally(Record, ser_json_bytes="base64", val_json_bytes="base64"):
         """
         Unpacks `positions` into the positions they hold.
         """
-        return {
-            Position.model_construct(map=number, x=x, y=y)
-            for number, x, y in batched(self.positions, 3)
-        }
+        return self.unpack(self.positions)
+
+    @property
+    def since_flag(self) -> set[Position]:
+        """
+        Unpacks `since` into the positions reached since setting the newest
+        flag.
+        """
+        return self.unpack(self.since)
 
     @classmethod
     def of(
@@ -250,23 +263,36 @@ class ProgressTally(Record, ser_json_bytes="base64", val_json_bytes="base64"):
         firsts    : Mapping[Event, int],
         position  : Position,
         positions : Iterable[Position],
-        steps     : int
+        steps     : int,
+        since     : Iterable[Position] | None = None
     ) -> Self:
         """
         Packs the progress `Progress` holds, leaving out each term no step
-        has earned.
+        has earned, defaulting `since` to `positions` where none is given.
         """
+        packed = cls.pack(positions)
+
         return cls(
             earned    = {term: count for term, count in earned.items() if count},
             events    = frozenset(events),
             firsts    = dict(firsts),
             position  = position,
-            positions = bytes(
-                chain.from_iterable(
-                    (reached.map, reached.x, reached.y) for reached in positions
-                )
-            ),
-            steps = steps
+            positions = packed,
+            since     = packed if since is None else cls.pack(since),
+            steps     = steps
+        )
+
+    @staticmethod
+    def pack(positions: Iterable[Position]) -> bytes:
+        """
+        Packs each distinct position of `positions` into the three bytes
+        `wCurMap`, `wXCoord`, and `wYCoord` hold for it.
+        """
+        return bytes(
+            chain.from_iterable(
+                (reached.map, reached.x, reached.y)
+                for reached in dict.fromkeys(positions)
+            )
         )
 
     @classmethod
@@ -279,6 +305,17 @@ class ProgressTally(Record, ser_json_bytes="base64", val_json_bytes="base64"):
         position = Position.read(game_boy)
 
         return cls.of({}, Event.read(game_boy), {}, position, [position], 0)
+
+    @staticmethod
+    def unpack(positions: bytes) -> set[Position]:
+        """
+        Unpacks `positions`, three bytes per square, into the positions
+        they hold.
+        """
+        return {
+            Position.model_construct(map=number, x=x, y=y)
+            for number, x, y in batched(positions, 3)
+        }
 
 
 class RewardSettings(Record):
