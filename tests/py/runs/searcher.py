@@ -447,6 +447,47 @@ def test_an_interrupt_ends_the_search_at_its_iterations_end(
     assert SearchCheckpoint.from_path(run.checkpoint).frontier.presses == built.step
 
 
+def test_an_iteration_line_persists_rollbacks_run_during_the_iteration(
+    monkeypatch : MonkeyPatch,
+    searcher    : Callable[..., Searcher]
+):
+    """
+    Asserts that rollbacks run during an iteration are written onto that
+    iteration's line of `iterations.jsonl` with their group, presses, and
+    per-particle depths.
+    """
+    from common.search import ending
+
+    built = searcher(
+        search = SearchSettings(
+            batch_size   = 4,
+            capacity     = 64,
+            groups       = 1,
+            inner_steps  = (1, 1),
+            outer_steps  = (1, 1),
+            particles    = 2,
+            rollback     = (2, 2),
+            update_steps = 100,
+            workers      = 1
+        ),
+        steps = 2
+    )
+    replies = iter([ending(dead=True), ending(dead=True), ending(presses=b"")])
+
+    monkeypatch.setattr(
+        built.search,
+        "roll",
+        lambda rollouts: [next(replies) for _ in rollouts]
+    )
+
+    recorded = iterations(finish(built))
+
+    assert len(recorded) == 1
+    assert [(r.group, r.depths, r.presses) for r in recorded[0].rollbacks] == [
+        (0, [2, 2], 2)
+    ]
+
+
 def test_an_iteration_with_no_update_owed_records_no_loss(
     searcher: Callable[..., Searcher]
 ):

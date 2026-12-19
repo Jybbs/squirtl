@@ -16,7 +16,9 @@ from squirtl.environment.schemas import Recording, Snapshot
 from squirtl.reward.schemas      import Event
 from squirtl.search.checkpoint   import SearchCheckpoint
 from squirtl.search.novelty      import Novelty
-from squirtl.search.schemas      import Demotion, Ending, Frontier, Particle, SearchRollout, SearchSettings
+from squirtl.search.schemas      import (
+    Demotion, Ending, Frontier, Particle, Rollback, SearchRollout, SearchSettings
+)
 from squirtl.search.tree         import LineageTree
 
 
@@ -30,8 +32,9 @@ def highest(particles: Iterable[Particle]) -> Particle:
 
 class Group:
     """
-    One group of particles, the outer steps left to it in the iteration, and
-    the winner it ranks highest.
+    One group of particles, the outer steps left to it in the iteration,
+    the rollbacks it has run since its winner's reward last rose or it reset
+    onto another node, and the winner it ranks highest.
     """
 
     def __init__(self, particle: Particle, particles: int):
@@ -39,7 +42,9 @@ class Group:
         Starts `particles` particles on `particle`.
         """
         self.particles = [particle] * particles
+        self.peak      = particle.reward
         self.remaining = 0
+        self.rollbacks = 0
 
     @property
     def winner(self) -> Particle:
@@ -48,11 +53,28 @@ class Group:
         """
         return highest(self.particles)
 
+    def consolidate(self) -> Particle:
+        """
+        Moves every particle of the group to its own winner, keeping its
+        rollback count and peak reward intact.
+
+        Returns:
+            The group's winner.
+        """
+        winner = self.winner
+
+        self.particles = [winner] * len(self.particles)
+
+        return winner
+
     def reset(self, particle: Particle):
         """
-        Moves every particle of the group to `particle`.
+        Moves every particle of the group to `particle`, zeroing its
+        rollback count and setting its peak reward to that particle's.
         """
         self.particles = [particle] * len(self.particles)
+        self.peak      = particle.reward
+        self.rollbacks = 0
 
 
 class Search:
@@ -108,6 +130,7 @@ class Search:
         self.novelty    = Novelty(agent, sampling, seed, settings, space)
         self.presses    = 0
         self.roll       = roll
+        self.rollbacks  = list[Rollback]()
         self.settings   = settings
         self.steps      = steps
         self.tree       = LineageTree(root)
@@ -124,8 +147,10 @@ class Search:
             frontier = Frontier(
                 groups     = [group.winner for group in self.groups],
                 iterations = self.iterations,
+                peaks      = [group.peak for group in self.groups],
                 planning   = self.generator.bit_generator.state,
                 presses    = self.presses,
+                rollbacks  = [group.rollbacks for group in self.groups],
                 states     = self.tree.states,
                 winner     = self.winner
             ),
@@ -202,6 +227,10 @@ class Search:
 
         group.particles = [particle or winner for particle in moved]
 
+        if winner.reward > group.peak:
+            group.peak      = winner.reward
+            group.rollbacks = 0
+
     def consolidate(self):
         """
         Moves each group to its winner, keeping that node's state, makes the
@@ -217,9 +246,8 @@ class Search:
         ]
 
         for group in self.groups:
-            winner = group.winner
+            winner = group.consolidate()
 
-            group.reset(winner)
             self.tree.states[winner.node] = winner.snapshot
 
         self.winner = highest(
@@ -264,6 +292,7 @@ class Search:
         self.novelty.train(self.presses)
 
         self.demotions = []
+        self.rollbacks = []
 
         for index, group in enumerate(self.groups):
             if (winner := group.winner).reward < self.winner.reward:
@@ -331,21 +360,46 @@ class Search:
         self.presses    = frontier.presses
         self.winner     = frontier.winner
 
-        for group, particle in zip(self.groups, frontier.groups, strict=True):
+        for group, particle, peak, count in zip(
+            self.groups,
+            frontier.groups,
+            frontier.peaks or [particle.reward for particle in frontier.groups],
+            frontier.rollbacks or [0] * len(self.groups),
+            strict = True
+        ):
             group.reset(particle)
+
+            group.peak      = peak
+            group.rollbacks = count
 
     def rollback(self, group: Group):
         """
-        Moves each particle of `group` to a random ancestor drawn from
-        `rollback` generations up, as Algorithm 1 does once all are dead. A
-        worker brings back each distinct ancestor from the nearest state the
-        tree keeps, and the tree then keeps its state, since particles moved
-        to it.
+        Moves each particle of `group` to a random ancestor drawn uniformly
+        from the lower end of `rollback` to `2**(d - 1)` times its upper
+        end on the group's `d`-th rollback since its winner's reward last
+        rose or it reset onto another node, recording the rollback and each
+        particle's depth on `rollbacks`. A worker brings back each distinct
+        ancestor from the nearest state the tree keeps, and the tree then
+        keeps its state, since particles moved to it.
         """
-        nodes = [
-            self.tree.ancestor(self.draw(self.settings.rollback), particle.node)
-            for particle in group.particles
+        group.peak       = max(group.peak, group.winner.reward)
+        group.rollbacks += 1
+        low, high        = self.settings.rollback
+        upper            = min(high << group.rollbacks - 1, (1 << 62) - 1)
+        depths           = [self.draw((low, upper)) for _ in group.particles]
+        nodes            = [
+            self.tree.ancestor(depth, particle.node)
+            for depth, particle in zip(depths, group.particles, strict=True)
         ]
+
+        self.rollbacks.append(
+            Rollback(
+                depths  = depths,
+                group   = self.groups.index(group),
+                presses = self.presses
+            )
+        )
+
         unique   = list(dict.fromkeys(nodes))
         endings  = list(self.roll(map(self.tree.restoring, unique)))
         scores   = self.novelty.score(ending.snapshot for ending in endings)

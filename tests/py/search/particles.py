@@ -33,7 +33,7 @@ from squirtl.environment.schemas   import Recording, Snapshot
 from squirtl.reward.schemas        import Event
 from squirtl.search.checkpoint     import SearchCheckpoint
 from squirtl.search.particles      import Group, Search
-from squirtl.search.schemas        import Demotion, Ending, Particle, SearchRollout
+from squirtl.search.schemas        import Demotion, Ending, Particle, Rollback, SearchRollout
 from squirtl.search.workers        import roll
 
 type Script = Callable[..., Callable[[Iterable[SearchRollout]], Iterable[Ending]]]
@@ -323,6 +323,69 @@ def test_an_iteration_ends_at_the_starter_on_the_particle_holding_it(
     assert search.reached and search.finished
 
 
+def test_checkpoint_and_restore_preserve_each_groups_rollback_count_and_peak(
+    monkeypatch : MonkeyPatch,
+    rolled      : Script,
+    searching   : Callable[..., Search],
+    tmp_path    : Path
+):
+    """
+    Asserts that saving a checkpoint after a group has rolled back twice and
+    restoring it into a fresh search preserves its rollback count and peak,
+    so the next rollback widens to the third range `(low, 4 * high)` rather
+    than restarting from `(low, high)`.
+    """
+    path  = tmp_path / "widened.npz"
+    first = searching(
+        rolled(
+            [
+                ending(presses=b"\x01", reward=0.1, x=1),
+                ending(presses=b"\x02", reward=0.1, x=2),
+                ending(dead=True),
+                ending(dead=True),
+                ending(presses=b"", reward=0.05),
+                ending(dead=True),
+                ending(dead=True),
+                ending(presses=b"", reward=0.05)
+            ]
+        ),
+        groups   = 1,
+        rollback = (1, 3)
+    )
+    first.step(first.groups)
+    first.step(first.groups)
+    first.step(first.groups)
+    first.consolidate()
+    first.checkpoint.save(path)
+
+    bounds_seen: list[tuple[int, int]] = []
+    resumed = searching(
+        rolled(
+            [ending(dead=True), ending(dead=True), ending(presses=b"", reward=0.05)]
+        ),
+        groups   = 1,
+        rollback = (1, 3)
+    )
+    resumed.restore(SearchCheckpoint.from_path(path))
+
+    assert (resumed.groups[0].rollbacks, resumed.groups[0].peak) == (2, 0.1)
+
+    monkeypatch.setattr(
+        resumed,
+        "draw",
+        lambda bounds: (
+            bounds_seen.append(bounds)
+            if bounds != resumed.settings.inner_steps
+            else None
+        )
+        or bounds[1]
+    )
+    resumed.step(resumed.groups)
+
+    assert bounds_seen == [(1, 12), (1, 12)]
+    assert resumed.groups[0].rollbacks == 3
+
+
 def test_consolidating_drops_each_state_no_particle_can_reach(
     rolled    : Script,
     searching : Callable[..., Search]
@@ -341,40 +404,6 @@ def test_consolidating_drops_each_state_no_particle_can_reach(
     drive(search)
 
     assert stray not in search.tree.states and 0 in search.tree.states
-
-
-def test_consolidating_makes_the_best_particle_holding_the_goal_the_winner(
-    monkeypatch : MonkeyPatch,
-    rolled      : Script,
-    searching   : Callable[..., Search]
-):
-    """
-    Asserts that consolidating a search a particle has set the goal in makes
-    the highest-ranked particle holding the goal the winner, so the search
-    reads as reached and finished and demonstrates that particle's path,
-    even where particles without the goal hold more reward through their
-    squares, one of them its own group's winner.
-    """
-    search  = searching(rolled([]))
-    nodes   = [search.tree.add(0, bytes([press])) for press in range(1, 5)]
-    holding = (Event.EVENT_GOT_STARTER,)
-
-    search.groups[0].particles = [
-        particle(nodes[0], 0.5),
-        particle(nodes[1], 0.3, events=holding)
-    ]
-    search.groups[1].particles = [
-        particle(nodes[2], 0.9),
-        particle(nodes[3], 0.2, events=holding)
-    ]
-
-    scored(monkeypatch, search, 0.0)
-    search.consolidate()
-
-    assert (
-        search.reached, search.finished,
-        search.winner.node, search.demonstration.presses
-    ) == (True, True, nodes[1], b"\x02")
 
 
 @mark.parametrize(
@@ -416,41 +445,38 @@ def test_a_search_finishes_at_its_steps_or_the_starter(
     assert search.finished is finished
 
 
-def test_each_group_plays_only_while_it_has_outer_steps_left(
+def test_consolidating_makes_the_best_particle_holding_the_goal_the_winner(
     monkeypatch : MonkeyPatch,
-    searching   : Callable[..., Search],
-    subtests    : Subtests
+    rolled      : Script,
+    searching   : Callable[..., Search]
 ):
     """
-    Asserts that one iteration plays each group for the outer steps it drew
-    and no more, and that each group consolidates at the end.
+    Asserts that consolidating a search a particle has set the goal in makes
+    the highest-ranked particle holding the goal the winner, so the search
+    reads as reached and finished and demonstrates that particle's path,
+    even where particles without the goal hold more reward through their
+    squares, one of them its own group's winner.
     """
-    played = []
+    search  = searching(rolled([]))
+    nodes   = [search.tree.add(0, bytes([press])) for press in range(1, 5)]
+    holding = (Event.EVENT_GOT_STARTER,)
 
-    def play(rollouts: Iterable[SearchRollout]) -> list[Ending]:
-        """
-        Records how many rollouts each outer step submits.
-        """
-        rollouts = [*rollouts]
-        played.append(len(rollouts))
+    search.groups[0].particles = [
+        particle(nodes[0], 0.5),
+        particle(nodes[1], 0.3, events=holding)
+    ]
+    search.groups[1].particles = [
+        particle(nodes[2], 0.9),
+        particle(nodes[3], 0.2, events=holding)
+    ]
 
-        return [ending(x=len(played)) for _ in rollouts]
+    scored(monkeypatch, search, 0.0)
+    search.consolidate()
 
-    search = searching(play, outer_steps=(1, 2))
-    draws  = iter([1, 2])
-
-    monkeypatch.setattr(
-        search,
-        "draw",
-        lambda bounds: next(draws) if bounds == (1, 2) else 2
-    )
-    drive(search)
-
-    assert played == [4, 2]
-
-    for index, group in enumerate(search.groups):
-        with subtests.test(group=index):
-            assert len({held.node for held in group.particles}) == 1
+    assert (
+        search.reached, search.finished,
+        search.winner.node, search.demonstration.presses
+    ) == (True, True, nodes[1], b"\x02")
 
 
 @mark.parametrize(
@@ -528,88 +554,116 @@ def test_each_iteration_runs_the_updates_owed_for_the_presses_before_it(
     assert owed[-1] > owed[0]
 
 
-def test_each_survivor_adds_a_child_holding_its_presses_and_no_state_is_kept(
-    monkeypatch : MonkeyPatch,
-    rolled      : Script,
-    searching   : Callable[..., Search]
-):
-    """
-    Asserts that where no particle dies, each ending adds a child of its
-    particle's node reached by its presses, each particle moves there, and
-    the tree keeps no state beyond the root's, since no particle moved to
-    another's node.
-    """
-    search = searching(
-        rolled([ending(presses=b"\x01", x=1), ending(presses=b"\x02\x02", x=2)]),
-        groups = 1
-    )
-
-    scored(monkeypatch, search, 0.1, 0.2)
-    search.step(search.groups)
-
-    assert [held.node for held in search.groups[0].particles] == [1, 2]
-    assert (search.tree.path(1), search.tree.path(2)) == (b"\x01", b"\x02\x02")
-    assert ([*search.tree.states], search.presses) == ([0], 3)
-
-
-def test_every_dead_particle_rolls_back_to_an_ancestor_brought_back_from_a_kept_state(
-    monkeypatch : MonkeyPatch,
-    rolled      : Script,
-    searching   : Callable[..., Search]
-):
-    """
-    Asserts that once every particle of a group is dead, each moves the
-    generations `rollback` draws above its node, and that a worker brings
-    the ancestor back from the nearest kept state, playing on past any
-    reward, with the tree then keeping that ancestor's state.
-    """
-    restored = ending(presses=b"\x01", reward=0.1, x=5)
-    played   = []
-    search   = searching(
-        rolled(
-            [
-                ending(presses=b"\x01", x=1),
-                ending(presses=b"\x02", x=2),
-                ending(presses=b"\x03", x=3),
-                ending(presses=b"\x04", x=4),
-                ending(dead=True),
-                ending(dead=True),
-                restored
-            ],
-            played
-        ),
-        groups   = 1,
-        rollback = (1, 1)
-    )
-
-    scored(monkeypatch, search, 0.1, 0.2, 0.3, 0.4, 0.7)
-    search.step(search.groups)
-    search.step(search.groups)
-
-    particles = search.groups[0].particles
-    search.groups[0].particles = [particles[0], particles[0]]
-    search.step(search.groups)
-
-    node = search.tree.parents[particles[0].node]
-
-    assert [held.node for held in search.groups[0].particles] == [node, node]
-    assert search.groups[0].winner.reward == 0.1
-    assert (played[-1].halting, played[-1].snapshot) == (False, search.tree.states[0])
-    assert search.tree.states[node] == restored.snapshot
-
-
-def test_every_particle_of_a_new_search_starts_on_the_root(
+def test_deep_rollback_streak_caps_draw_and_stops_at_root(
     rolled    : Script,
     searching : Callable[..., Search]
 ):
     """
-    Asserts that each group of a new search holds its count of particles on
-    node 0, with no reward, and that the root is the winner.
+    Asserts that a long streak of consecutive rollbacks neither overflows
+    the random generator nor hangs walking past the root.
     """
-    search = searching(rolled([]))
+    search = searching(
+        rolled([ending(dead=True), ending(dead=True), ending(presses=b"")]),
+        groups   = 1,
+        rollback = (1, 3)
+    )
+    search.groups[0].rollbacks = 70
 
-    assert [group.particles for group in search.groups] == [[search.winner] * 2] * 2
-    assert (search.winner.node, search.winner.reward, len(search.tree)) == (0, 0.0, 1)
+    search.step(search.groups)
+
+    assert [held.node for held in search.groups[0].particles] == [0, 0]
+    assert search.groups[0].rollbacks == 71
+    assert len(search.rollbacks) == 1
+
+
+def test_each_group_plays_only_while_it_has_outer_steps_left(
+    monkeypatch : MonkeyPatch,
+    searching   : Callable[..., Search],
+    subtests    : Subtests
+):
+    """
+    Asserts that one iteration plays each group for the outer steps it drew
+    and no more, and that each group consolidates at the end.
+    """
+    played = []
+
+    def play(rollouts: Iterable[SearchRollout]) -> list[Ending]:
+        """
+        Records how many rollouts each outer step submits.
+        """
+        rollouts = [*rollouts]
+        played.append(len(rollouts))
+
+        return [ending(x=len(played)) for _ in rollouts]
+
+    search = searching(play, outer_steps=(1, 2))
+    draws  = iter([1, 2])
+
+    monkeypatch.setattr(
+        search,
+        "draw",
+        lambda bounds: next(draws) if bounds == (1, 2) else 2
+    )
+    drive(search)
+
+    assert played == [4, 2]
+
+    for index, group in enumerate(search.groups):
+        with subtests.test(group=index):
+            assert len({held.node for held in group.particles}) == 1
+
+
+def test_each_repeated_rollback_doubles_the_top_of_the_range_and_records_each_depth(
+    monkeypatch : MonkeyPatch,
+    rolled      : Script,
+    searching   : Callable[..., Search]
+):
+    """
+    Asserts that the d-th rollback of a group before its winner's
+    reward rises draws from `(low, high * 2**(d - 1))`, records each
+    rollback and its particles' depths on `search.rollbacks`, and clears
+    `search.rollbacks` when the next iteration opens.
+    """
+    bounds_seen: list[tuple[int, int]] = []
+    search = searching(
+        rolled(
+            [
+                ending(dead=True),
+                ending(dead=True),
+                ending(presses=b""),
+                ending(dead=True),
+                ending(dead=True),
+                ending(presses=b""),
+                ending(dead=True),
+                ending(dead=True),
+                ending(presses=b"")
+            ]
+        ),
+        groups   = 1,
+        rollback = (1, 3)
+    )
+
+    def draw_top(bounds: tuple[int, int]) -> int:
+        """
+        Records each rollback range drawn and returns its upper end.
+        """
+        if bounds != search.settings.inner_steps:
+            bounds_seen.append(bounds)
+
+        return bounds[1]
+
+    monkeypatch.setattr(search, "draw", draw_top)
+
+    for _ in range(3):
+        search.step(search.groups)
+
+    assert bounds_seen == [(1, 3), (1, 3), (1, 6), (1, 6), (1, 12), (1, 12)]
+    assert search.groups[0].rollbacks == 3
+    assert search.rollbacks == [
+        Rollback(depths=[3, 3],   group=0, presses=2),
+        Rollback(depths=[6, 6],   group=0, presses=4),
+        Rollback(depths=[12, 12], group=0, presses=6)
+    ]
 
 
 @mark.slow
@@ -717,6 +771,183 @@ def test_the_demonstration_plays_back_to_what_the_winner_reached(
     assert Event.EVENT_GOT_STARTER in played.progress.events
 
 
+def test_each_survivor_adds_a_child_holding_its_presses_and_no_state_is_kept(
+    monkeypatch : MonkeyPatch,
+    rolled      : Script,
+    searching   : Callable[..., Search]
+):
+    """
+    Asserts that where no particle dies, each ending adds a child of its
+    particle's node reached by its presses, each particle moves there, and
+    the tree keeps no state beyond the root's, since no particle moved to
+    another's node.
+    """
+    search = searching(
+        rolled([ending(presses=b"\x01", x=1), ending(presses=b"\x02\x02", x=2)]),
+        groups = 1
+    )
+
+    scored(monkeypatch, search, 0.1, 0.2)
+    search.step(search.groups)
+
+    assert [held.node for held in search.groups[0].particles] == [1, 2]
+    assert (search.tree.path(1), search.tree.path(2)) == (b"\x01", b"\x02\x02")
+    assert ([*search.tree.states], search.presses) == ([0], 3)
+
+
+@mark.parametrize(
+    ("goal", "events", "finished"),
+    [
+        param(Event.EVENT_GOT_STARTER, (), False, id="no-flag"),
+        param(
+            Event.EVENT_GOT_STARTER,
+            (Event.EVENT_OAK_APPEARED_IN_PALLET,),
+            False,
+            id = "a-milestone"
+        ),
+        param(Event.EVENT_GOT_STARTER, (Event.EVENT_GOT_STARTER,), True, id="the-goal"),
+        param(
+            Event.EVENT_BATTLED_RIVAL_IN_OAKS_LAB,
+            (Event.EVENT_GOT_STARTER,),
+            False,
+            id = "a-flag-short-of-a-later-goal"
+        )
+    ]
+)
+def test_a_search_finishes_on_a_particle_setting_its_goal_alone(
+    events    : tuple[Event, ...],
+    finished  : bool,
+    goal      : Event,
+    rolled    : Script,
+    searching : Callable[..., Search]
+):
+    """
+    Asserts that a search reads as finished once a particle's snapshot holds
+    the run's goal, and on no other flag, whichever goal the run names.
+    """
+    search = searching(rolled([]), goal=goal)
+    search.groups[0].particles[0] = particle(events=events)
+
+    assert search.finished is finished
+
+
+def test_every_dead_particle_rolls_back_to_an_ancestor_brought_back_from_a_kept_state(
+    monkeypatch : MonkeyPatch,
+    rolled      : Script,
+    searching   : Callable[..., Search]
+):
+    """
+    Asserts that once every particle of a group is dead, each moves the
+    generations `rollback` draws above its node, and that a worker brings
+    the ancestor back from the nearest kept state, playing on past any
+    reward, with the tree then keeping that ancestor's state.
+    """
+    restored = ending(presses=b"\x01", reward=0.1, x=5)
+    played   = []
+    search   = searching(
+        rolled(
+            [
+                ending(presses=b"\x01", x=1),
+                ending(presses=b"\x02", x=2),
+                ending(presses=b"\x03", x=3),
+                ending(presses=b"\x04", x=4),
+                ending(dead=True),
+                ending(dead=True),
+                restored
+            ],
+            played
+        ),
+        groups   = 1,
+        rollback = (1, 1)
+    )
+
+    scored(monkeypatch, search, 0.1, 0.2, 0.3, 0.4, 0.7)
+    search.step(search.groups)
+    search.step(search.groups)
+
+    particles = search.groups[0].particles
+    search.groups[0].particles = [particles[0], particles[0]]
+    search.step(search.groups)
+
+    node = search.tree.parents[particles[0].node]
+
+    assert [held.node for held in search.groups[0].particles] == [node, node]
+    assert search.groups[0].winner.reward == 0.1
+    assert (played[-1].halting, played[-1].snapshot) == (False, search.tree.states[0])
+    assert search.tree.states[node] == restored.snapshot
+
+
+def test_every_particle_of_a_new_search_starts_on_the_root(
+    rolled    : Script,
+    searching : Callable[..., Search]
+):
+    """
+    Asserts that each group of a new search holds its count of particles on
+    node 0, with no reward, and that the root is the winner.
+    """
+    search = searching(rolled([]))
+
+    assert [group.particles for group in search.groups] == [[search.winner] * 2] * 2
+    assert (search.winner.node, search.winner.reward, len(search.tree)) == (0, 0.0, 1)
+
+
+def test_rollback_count_resets_only_when_reward_rises_past_peak_or_group_moves(
+    monkeypatch : MonkeyPatch,
+    rolled      : Script,
+    searching   : Callable[..., Search]
+):
+    """
+    Asserts that surviving without beating the group's peak reward keeps its
+    rollback count, consolidating onto its own winner preserves the count,
+    beating its peak reward zeroes it, and moving onto the search's winner
+    zeroes it.
+    """
+    search = searching(
+        rolled(
+            [
+                ending(presses=b"\x01", reward=0.1, x=1),
+                ending(presses=b"\x02", reward=0.1, x=2),
+                ending(dead=True),
+                ending(dead=True),
+                ending(presses=b"", reward=0.02, x=0),
+                ending(presses=b"\x01", reward=0.05, x=3),
+                ending(presses=b"\x02", reward=0.05, x=4),
+                ending(dead=True),
+                ending(dead=True),
+                ending(presses=b"", reward=0.02, x=0),
+                ending(presses=b"\x01", reward=0.2, x=5),
+                ending(presses=b"\x02", reward=0.1, x=6)
+            ]
+        ),
+        groups   = 1,
+        rollback = (1, 3)
+    )
+
+    scored(monkeypatch, search, *[0.1] * 9)
+
+    search.step(search.groups)
+    assert (search.groups[0].peak, search.groups[0].rollbacks) == (0.1, 0)
+
+    search.step(search.groups)
+    assert (search.groups[0].peak, search.groups[0].rollbacks) == (0.1, 1)
+
+    search.step(search.groups)
+    assert (search.groups[0].peak, search.groups[0].rollbacks) == (0.1, 1)
+
+    search.consolidate()
+    assert (search.groups[0].peak, search.groups[0].rollbacks) == (0.1, 1)
+
+    search.step(search.groups)
+    assert (search.groups[0].peak, search.groups[0].rollbacks) == (0.1, 2)
+
+    search.step(search.groups)
+    assert (search.groups[0].peak, search.groups[0].rollbacks) == (0.2, 0)
+
+    search.groups[0].rollbacks = 4
+    search.groups[0].reset(particle(0, 0.3))
+    assert (search.groups[0].peak, search.groups[0].rollbacks) == (0.3, 0)
+
+
 def test_the_winner_is_the_best_of_the_groups_and_the_last_one_scored_afresh(
     monkeypatch : MonkeyPatch,
     rolled      : Script,
@@ -754,39 +985,3 @@ def test_the_winner_is_the_best_of_the_groups_and_the_last_one_scored_afresh(
         search.winner.node, search.winner.score, search.iterations
     ) == (node, 0.05, 1)
     assert node in search.tree.states
-
-
-@mark.parametrize(
-    ("goal", "events", "finished"),
-    [
-        param(Event.EVENT_GOT_STARTER, (), False, id="no-flag"),
-        param(
-            Event.EVENT_GOT_STARTER,
-            (Event.EVENT_OAK_APPEARED_IN_PALLET,),
-            False,
-            id = "a-milestone"
-        ),
-        param(Event.EVENT_GOT_STARTER, (Event.EVENT_GOT_STARTER,), True, id="the-goal"),
-        param(
-            Event.EVENT_BATTLED_RIVAL_IN_OAKS_LAB,
-            (Event.EVENT_GOT_STARTER,),
-            False,
-            id = "a-flag-short-of-a-later-goal"
-        )
-    ]
-)
-def test_a_search_finishes_on_a_particle_setting_its_goal_alone(
-    events    : tuple[Event, ...],
-    finished  : bool,
-    goal      : Event,
-    rolled    : Script,
-    searching : Callable[..., Search]
-):
-    """
-    Asserts that a search reads as finished once a particle's snapshot holds
-    the run's goal, and on no other flag, whichever goal the run names.
-    """
-    search = searching(rolled([]), goal=goal)
-    search.groups[0].particles[0] = particle(events=events)
-
-    assert search.finished is finished

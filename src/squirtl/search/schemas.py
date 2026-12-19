@@ -6,12 +6,13 @@ since a worker process imports this module:
   `Ending`, what they reach
 - `Particle`, one copy of the game the search plays forward
 - `Frontier`, the particles and counters a checkpoint holds
-- `Iteration`, one iteration as a line of a run's `iterations`, and
-  `Demotion`, a group it moved to a winner holding fewer flags
+- `Iteration`, one iteration as a line of a run's `iterations`, beside
+  `Demotion`, a group it moved to a winner holding fewer flags, and
+  `Rollback`, a group whose particles all died and moved up the tree
 - `SearchSettings`, the settings a search reads
 """
 
-from pydantic import Field, PositiveFloat, PositiveInt
+from pydantic import Field, NonNegativeInt, PositiveFloat, PositiveInt
 from typing   import Self
 
 from squirtl.emulator.schemas    import Range, Record, UnitInterval, processors
@@ -71,6 +72,30 @@ class Ending(Record):
     snapshot: Snapshot
     """
     The environment the rollout ended on.
+    """
+
+
+class Rollback(Record):
+    """
+    One rollback of a group whose particles all died in an outer step,
+    holding the group's index, the depth each particle moved up the tree,
+    and the presses the search had taken when it ran.
+    """
+
+    depths: list[PositiveInt]
+    """
+    The generations each particle of the group moved up the tree, in the
+    order of the group's particles.
+    """
+
+    group: NonNegativeInt
+    """
+    The group's index among the search's groups.
+    """
+
+    presses: NonNegativeInt
+    """
+    The presses the search's rollouts had taken when the rollback ran.
     """
 
 
@@ -230,6 +255,12 @@ class Iteration(Record):
     The wall time of the iteration, in seconds.
     """
 
+    rollbacks: list[Rollback] = []
+    """
+    Each rollback the iteration ran when every particle of a group died,
+    in the order they ran, empty for a line recorded without them.
+    """
+
 
 class Particle(Record):
     """
@@ -323,4 +354,18 @@ class Frontier(Record):
     winner: Particle
     """
     The best particle across the groups so far.
+    """
+
+    peaks: list[float] = []
+    """
+    The highest winner reward each group has reached since it last moved
+    onto the winner or a drawn square, in the order of the groups, empty
+    for a checkpoint written before rollback widening.
+    """
+
+    rollbacks: list[NonNegativeInt] = []
+    """
+    The rollbacks each group has run since its winner's reward last rose
+    or it moved onto the winner or a drawn square, in the order of the
+    groups, empty for a checkpoint written before rollback widening.
     """
