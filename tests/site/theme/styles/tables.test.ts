@@ -4,7 +4,10 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 import { markdownRules } from '../../../../docs/.vitepress/lib/markdown/rules.ts'
 import tablesSheet       from '../../../../docs/.vitepress/theme/styles/tables.css?raw'
+import { freshRenderer } from '../../common/markdown.ts'
 import { PAGES }         from '../../common/pages.ts'
+
+freshRenderer()
 
 /**
  * A page under `docs/pages/`, its path there beside its text.

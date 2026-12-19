@@ -7,4 +7,4 @@ source "$MISE_PROJECT_ROOT/.mise/lib/lock.sh"
 mise lock
 uv lock --no-locked
 lock_scripts --no-locked
-bun install --lockfile-only
+bun install --config=.mise/bunfig.toml --lockfile-only

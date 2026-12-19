@@ -371,6 +371,21 @@ def test_command_lines_join_continued_lines_and_drop_comments():
     }
 
 
+def test_command_lines_keep_a_quote_open_across_lines():
+    """
+    Pins that a quote left open at a line's end continues to the line
+    closing it, the command keyed by the line it opens on, and that a quote
+    no line closes raises `ValueError`.
+    """
+    assert command_lines("awk '\n  /a/ { b }\n' f\necho x\n") == {
+        1 : ("awk", "\n  /a/ { b }\n", "f"),
+        4 : ("echo", "x")
+    }
+
+    with raises(ValueError):
+        command_lines("awk 'a\nb\n")
+
+
 @mark.parametrize(
     ("path", "text", "read", "line", "message"),
     [
@@ -1063,6 +1078,11 @@ def test_a_push_filter_reads_each_pattern_as_github_does(
     ("run", "tasks"),
     [
         param("mise run --raw py:lint", ["py:lint"], id="a-flag-first"),
+        param(
+            "'mise run --report-file \"$REPORT\" py:split --group a'",
+            ["py:split"],
+            id = "a-report-file"
+        ),
         param(
             "'mise run site:press ::: site:links'",
             ["site:press", "site:links"],
