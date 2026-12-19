@@ -75,7 +75,8 @@ A search starts every particle on the state Blue's bedroom leaves, presses each 
 | `--environment.frame-stack` | `4` | *The frames each observation stacks, the newest last, whose default follows Mnih et al.* |
 | `--environment.frames-per-step` | `17` | *The frames a step advances from its press, by default the fewest under which a direction pressed on open ground moves the player one square whichever frame the press lands on.* |
 | `--environment.goal` | `event-got-starter` | *The flag whose first setting ends an episode, each flag `Event` declares before it paying the milestone, whose default is the starter and whose farthest is the Pokédex, since the old man lying across Viridian City's road north turns Blue back until `EVENT_GOT_POKEDEX` is set, as pret/pokered's `scripts/ViridianCity.asm` holds.* |
-| `--environment.grid-size` | `48` | *The side in squares of the grid of reached positions centered on the player, by default one square per cell of the 48 by 48 crop Pleines et al. observe.* |
+| `--environment.grid-cells` | `2` | *The cells along each side of one square of the grid of reached positions, by default 2, repeating each square of `grid_size` into a 2 by 2 block so 24 squares a side fill the 48 by 48 entry Pleines et al. observe.* |
+| `--environment.grid-size` | `24` | *The side in squares of the grid of reached positions centered on the player, by default the 24 by 24 crop Pleines et al. observe, repeated into 2 by 2 cells through `grid_cells` to fill a 48 by 48 entry.* |
 | `--environment.max-episode-steps` | `10240` | *The steps after which `TimeLimit` truncates an episode, by default the budget Pleines et al. start each episode with.* |
 | `--reward.goal` | `0.35` | *The reward the step first setting the run's goal earns, which has to be the largest term.* |
 | `--reward.milestone` | `0.1` | *The reward a step earns for each flag on the way to the goal it first sets.* |

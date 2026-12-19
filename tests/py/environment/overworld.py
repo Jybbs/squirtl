@@ -374,11 +374,25 @@ def test_the_environment_imports_nothing_from_the_agent():
             id = "the-defaults"
         ),
         param(
-            {"frame_stack": 2, "grid_size": 9, "frame_shape": (36, 40)},
+            {"grid_cells": 1, "grid_size": 48},
+            {
+                Entry.FLAGS  : (1, len(Event)),
+                Entry.FRAMES : (4, 72, 80),
+                Entry.GRID   : (1, 48, 48)
+            },
+            id = "48-squares-at-1-cell"
+        ),
+        param(
+            {
+                "frame_stack" : 2,
+                "grid_cells"  : 3,
+                "grid_size"   : 9,
+                "frame_shape" : (36, 40)
+            },
             {
                 Entry.FLAGS  : (1, len(Event)),
                 Entry.FRAMES : (2, 36, 40),
-                Entry.GRID   : (1, 9, 9)
+                Entry.GRID   : (1, 27, 27)
             },
             id = "other-shapes"
         )
@@ -392,9 +406,9 @@ def test_the_observation_lies_in_its_space_at_the_shapes_the_settings_name(
     """
     Asserts that each entry takes the shape the settings name, the frames
     `frame_stack` deep at `frame_shape` in the `uint8` `Box` from 0 to
-    255, the grid `grid_size` a side, and one flag per `Event`, and that a
-    reset's observation lies in the space declared in each entry's dtype,
-    which `MultiBinary.contains` leaves unchecked.
+    255, the grid `grid_size` times `grid_cells` a side, and one flag per
+    `Event`, and that a reset's observation lies in the space declared in
+    each entry's dtype, which `MultiBinary.contains` leaves unchecked.
     """
     env            = made(**fields)
     observation, _ = env.reset(seed=0)
@@ -463,15 +477,46 @@ def test_the_frame_a_step_observes_is_gymnasiums_grayscale_of_its_render(
         )
 
 
+@mark.parametrize(
+    ("fields", "started_cells", "stepped_cells"),
+    [
+        param(
+            {},
+            [[24, 24], [24, 25], [25, 24], [25, 25]],
+            [
+                [24, 22],
+                [24, 23],
+                [24, 24],
+                [24, 25],
+                [25, 22],
+                [25, 23],
+                [25, 24],
+                [25, 25]
+            ],
+            id = "24-squares-at-2-cells"
+        ),
+        param(
+            {"grid_cells": 1, "grid_size": 48},
+            [[24, 24]],
+            [[24, 23], [24, 24]],
+            id = "48-squares-at-1-cell"
+        )
+    ]
+)
 def test_the_observation_carries_the_grid_and_the_flags_of_the_episodes_progress(
-    made: Callable[..., Env]
+    fields        : dict[str, int],
+    made          : Callable[..., Env],
+    started_cells : list[list[int]],
+    stepped_cells : list[list[int]]
 ):
     """
-    Asserts that a reset's grid marks the player's square alone, and that a
-    step onto a new square setting a milestone's flag observes both squares
-    and that flag, paying the novelty and the milestone.
+    Asserts that a reset's grid marks the player's square alone in its
+    block of cells, and that a step onto a new square setting a milestone's
+    flag observes both squares and that flag, paying the novelty and the
+    milestone, at both the default 24 squares at 2 cells and 48 squares at
+    1 cell.
     """
-    env        = made()
+    env        = made(**fields)
     started, _ = env.reset(seed=0)
     memory     = env.unwrapped.game_boy.emulator.memory
 
@@ -479,8 +524,8 @@ def test_the_observation_carries_the_grid_and_the_flags_of_the_episodes_progress
     set_event(Event.EVENT_OAK_APPEARED_IN_PALLET, memory)
     stepped, reward, *_ = env.step(0)
 
-    assert argwhere(started[Entry.GRID][0]).tolist() == [[24, 24]]
-    assert argwhere(stepped[Entry.GRID][0]).tolist() == [[24, 23], [24, 24]]
+    assert argwhere(started[Entry.GRID][0]).tolist() == started_cells
+    assert argwhere(stepped[Entry.GRID][0]).tolist() == stepped_cells
     assert stepped[Entry.FLAGS][0].tolist() == [
         int(event is Event.EVENT_OAK_APPEARED_IN_PALLET) for event in Event
     ]

@@ -8,14 +8,14 @@ import EVENTS                            from '../rendered/events.json' with { t
 import SETTINGS                          from '../rendered/settings.json' with { type: 'json' }
 
 /**
- * The shape of what the network reads, each frame's height and width, the side
- * of the grid of squares reached, and the frames stacked, beside the luma from
- * 0 to 1 at or below which a pixel of the screen takes each next darker of
- * PyBoy's grays.
+ * The shape of what the network reads, each frame's height and width, the grid
+ * of squares reached in squares a side and cells per square, and the frames
+ * stacked, beside the luma from 0 to 1 at or below which a pixel of the screen
+ * takes each next darker of PyBoy's grays.
  */
 export interface Observing {
   frame  : { height: number, width: number }
-  grid   : number
+  grid   : { cells: number, size: number }
   levels : readonly number[]
   stack  : number
 }
@@ -40,7 +40,7 @@ const GRAY_TONES: readonly identity.Token[] = ['ground', 'muted', 'quiet', 'dark
  */
 export const OBSERVING: Observing = {
   frame  : { height: SETTINGS.environment.frame_shape[0]!, width: SETTINGS.environment.frame_shape[1]! },
-  grid   : SETTINGS.environment.grid_size,
+  grid   : { cells: SETTINGS.environment.grid_cells, size: SETTINGS.environment.grid_size },
   levels : [0.85, 0.62, 0.36],
   stack  : SETTINGS.environment.frame_stack
 }
@@ -92,12 +92,13 @@ function rampOf(tones: readonly (readonly number[])[]): Uint32Array {
 
 /**
  * Counts the bytes each entry of the observation holds, one a pixel of each
- * frame, one a square of the grid, and one each event flag the package's
- * `Event` declares, those past the default goal among them.
+ * frame, one a cell of the grid, and one each event flag the package's `Event`
+ * declares, those past the default goal among them.
  */
 export function bytesOf(observing: Observing = OBSERVING): Record<'flags' | 'frames' | 'grid', number> {
   const { frame, grid, stack } = observing
-  return { flags: EVENTS.length, frames: stack * frame.height * frame.width, grid: grid * grid }
+  const side                   = grid.size * grid.cells
+  return { flags: EVENTS.length, frames: stack * frame.height * frame.width, grid: side * side }
 }
 
 /**
@@ -110,16 +111,23 @@ export function paintFrame(frame: Uint8Array, pixels: Uint8ClampedArray): void {
 }
 
 /**
- * Writes the grid of squares reached `grid` into `pixels`, four bytes a square,
- * a square reached in PyBoy's white and one not reached in its black, each in
- * the color the identity's neutrals give it, and Blue's own square at the
- * center in the agent's hue.
+ * Writes the grid of squares reached `grid` into `pixels`, four bytes a cell,
+ * a cell of a reached square in PyBoy's white and one not reached in its black,
+ * each in the color the identity's neutrals give it, and the block of Blue's
+ * own square at the center in the agent's hue.
  */
-export function paintGrid(grid: Uint8Array, pixels: Uint8ClampedArray, side = OBSERVING.grid): void {
+export function paintGrid(
+  grid   : Uint8Array,
+  pixels : Uint8ClampedArray,
+  shape  : Observing['grid'] = OBSERVING.grid
+): void {
+  const side   = shape.size * shape.cells
   const words  = new Uint32Array(pixels.buffer, pixels.byteOffset, grid.length)
-  const center = Math.floor(side / 2)
+  const center = Math.floor(shape.size / 2) * shape.cells
   for (let i = 0; i < grid.length; i++) words[i] = ramp[grid[i]! * 255]!
-  words[center * side + center] = agent
+  for (let dy = 0; dy < shape.cells; dy++) {
+    for (let dx = 0; dx < shape.cells; dx++) words[(center + dy) * side + center + dx] = agent
+  }
 }
 
 /**
@@ -178,8 +186,9 @@ export class Observation {
   ) {
     const { frame, grid, stack } = observing
     const area                   = frame.height * frame.width
+    const side                   = grid.size * grid.cells
     this.frames                  = Array.from({ length: stack }, () => new Uint8Array(area))
-    this.grid                    = new Uint8Array(grid * grid)
+    this.grid                    = new Uint8Array(side * side)
     this.player                  = new Player(playing)
     this.#look                   = look
     this.#observing              = observing
@@ -202,21 +211,28 @@ export class Observation {
   }
 
   /**
-   * Marks each square Blue has reached on the map he stands on, 1 where he has
-   * reached it and 0 elsewhere, his own square at the grid's center and every
-   * square farther from it than half the grid's side left off.
+   * Marks each square Blue has reached on the map he stands on, filling its
+   * `cells` by `cells` block with 1 where he has reached it and 0 elsewhere,
+   * his own square at the grid's center and every square farther from it than
+   * half the grid's side in squares left off.
    */
   #mark(): void {
     const { at, place, reached } = this.player.episode
-    const { grid: size }         = this.#observing
+    const { cells, size }        = this.#observing.grid
     const center                 = Math.floor(size / 2)
+    const side                   = size * cells
     this.grid.fill(0)
     for (let y = 0; y < WORLD[place].h; y++) {
       for (let x = 0; x < WORLD[place].w; x++) {
         const row    = y - at[1] + center
         const column = x - at[0] + center
         const inside = row >= 0 && row < size && column >= 0 && column < size
-        if (inside && reached.has(squareKey(place, [x, y]))) this.grid[row * size + column] = 1
+        if (!inside || !reached.has(squareKey(place, [x, y]))) continue
+        for (let dy = 0; dy < cells; dy++) {
+          for (let dx = 0; dx < cells; dx++) {
+            this.grid[(row * cells + dy) * side + column * cells + dx] = 1
+          }
+        }
       }
     }
   }

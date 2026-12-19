@@ -11,7 +11,13 @@ import SETTINGS      from '../../../../docs/.vitepress/lib/rendered/settings.jso
 /**
  * The shape the settings give the environment's observation.
  */
-const { frame_shape: [height, width], frame_stack: stack, grid_size: side } = SETTINGS.environment
+const {
+  frame_shape : [height, width],
+  frame_stack : stack,
+  grid_cells  : cells,
+  grid_size   : size
+} = SETTINGS.environment
+const side = size * cells
 
 /**
  * The presses the default episode takes to reach the starter.
@@ -31,6 +37,23 @@ function alternating(observing: sees.Observing = sees.OBSERVING): sees.Observati
     observing
   )
   return observation
+}
+
+/**
+ * Lists the cell indices in `grid` for a square at `(row, column)` in a grid
+ * of `size` squares at `cells` cells per square, empty where the square falls
+ * outside the grid.
+ */
+function blockOf(row: number, column: number, gridSize = size, gridCells = cells): number[] {
+  if (row < 0 || row >= gridSize || column < 0 || column >= gridSize) return []
+  const gridSide = gridSize * gridCells
+  const indices  = []
+  for (let dy = 0; dy < gridCells; dy++) {
+    for (let dx = 0; dx < gridCells; dx++) {
+      indices.push((row * gridCells + dy) * gridSide + column * gridCells + dx)
+    }
+  }
+  return indices
 }
 
 /**
@@ -133,22 +156,23 @@ describe('Observation frames', () => {
 describe('Observation grid', () => {
   it.each([0, 40, 100, last])('marks the squares reached on Blue’s map around him at step %i', step => {
     const observation = alternating()
-    const center      = Math.floor(side / 2)
+    const center      = Math.floor(size / 2)
 
     observation.seek(step)
     const { at, place, reached } = observation.player.episode
     const expected               = [...reached]
       .filter(key => key.startsWith(`${place}:`))
       .map(key => key.slice(place.length + 1).split(',').map(Number))
-      .map(([x, y]) => (y! - at[1] + center) * side + x! - at[0] + center)
+      .flatMap(([x, y]) => blockOf(y! - at[1] + center, x! - at[0] + center))
 
     expect([...observation.grid.keys()].filter(i => observation.grid[i] === 1))
       .toStrictEqual(expected.toSorted((a, b) => a - b))
-    expect(observation.grid[center * side + center]).toBe(1)
+    expect(blockOf(center, center).map(i => observation.grid[i]))
+      .toStrictEqual(Array.from({ length: cells * cells }, () => 1))
   })
 
   it('leaves off every square farther from Blue than half the grid’s side', () => {
-    const observation = alternating({ ...sees.OBSERVING, grid: 3 })
+    const observation = alternating({ ...sees.OBSERVING, grid: { cells: 1, size: 3 } })
 
     observation.seek(last)
     const { at, place, reached } = observation.player.episode
@@ -200,8 +224,15 @@ describe('stepsOf', () => {
 describe('bytesOf', () => {
   it.each([
     [sees.OBSERVING, { flags: 7, frames: stack * height! * width!, grid: side * side }],
-    [{ ...sees.OBSERVING, frame: { height: 2, width: 3 }, grid: 5 }, { flags: 7, frames: 24, grid: 25 }]
-  ])('counts a byte a pixel of each frame, a square of the grid, and a flag up to the '
+    [
+      { ...sees.OBSERVING, frame: { height: 2, width: 3 }, grid: { cells: 1, size: 5 } },
+      { flags: 7, frames: 24, grid: 25 }
+    ],
+    [
+      { ...sees.OBSERVING, frame: { height: 2, width: 3 }, grid: { cells: 2, size: 5 } },
+      { flags: 7, frames: 24, grid: 100 }
+    ]
+  ])('counts a byte a pixel of each frame, a cell of the grid, and a flag up to the '
    + 'Pokédex', (observing, bytes) => {
     expect(sees.bytesOf(observing)).toStrictEqual(bytes)
   })
@@ -232,16 +263,16 @@ describe('paintFrame', () => {
 })
 
 describe('paintGrid', () => {
-  it('draws a square reached in white, one not reached in black, and Blue’s in the agent’s Denim', () => {
-    const center = Math.floor(side / 2) * (side + 1)
+  it('draws a reached cell in white, an unreached one in black, and Blue’s block in Denim', () => {
+    const center = Math.floor(size / 2)
     const grid   = new Uint8Array(side * side)
     const pixels = new Uint8ClampedArray(side * side * 4)
     grid[0]      = 1
-    grid[center] = 1
 
     sees.paintGrid(grid, pixels)
 
-    expect([pixelAt(pixels), pixelAt(pixels, 1), pixelAt(pixels, center), pixels[center * 4 + 3]])
-      .toStrictEqual([rgb('ground'), rgb('dark'), rgb('primary'), 255])
+    expect([pixelAt(pixels), pixelAt(pixels, 1)]).toStrictEqual([rgb('ground'), rgb('dark')])
+    expect(blockOf(center, center).map(index => [pixelAt(pixels, index), pixels[index * 4 + 3]]))
+      .toStrictEqual(Array.from({ length: cells * cells }, () => [rgb('primary'), 255]))
   })
 })

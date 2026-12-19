@@ -312,3 +312,17 @@ def test_the_settings_read_the_screen_and_the_clock_pyboy_declares():
 
     with raises(ValidationError, match=f"{ROWS} by {COLS} screen"):
         EnvironmentSettings(frame_shape=(ROWS + 1, COLS))
+
+
+def test_the_settings_refuse_non_positive_grid_dimensions():
+    """
+    Asserts that `EnvironmentSettings` defaults to 24 squares at 2 cells per
+    square and refuses a non-positive `grid_size` or `grid_cells`.
+    """
+    defaults = EnvironmentSettings()
+
+    assert (defaults.grid_size, defaults.grid_cells) == (24, 2)
+
+    for fields in ({"grid_cells": 0}, {"grid_size": 0}):
+        with raises(ValidationError):
+            EnvironmentSettings(**fields)

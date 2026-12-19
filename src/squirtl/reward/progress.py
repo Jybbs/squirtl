@@ -98,15 +98,17 @@ class Progress:
         """
         return fsum(self.shares.values())
 
-    def grid(self, size: int) -> ndarray:
+    def grid(self, size: int, cells: int = 1) -> ndarray:
         """
-        Marks each position the episode has reached on the player's map in a
-        `size` by `size` grid, one cell per square, the player's own at row
-        and column `size // 2`.
+        Marks each position the episode has reached on the player's map in
+        a grid of `size` by `size` squares repeated into `cells` by `cells`
+        cells each, the player's own square filling the `cells` by `cells`
+        block starting at row and column `(size // 2) * cells`.
 
         Returns:
-            A `(size, size)` array of `int8`, 1 in each reached cell and 0
-            elsewhere, rows running down the map and columns across.
+            A `(size * cells, size * cells)` array of `int8`, 1 in each
+            cell of a reached square and 0 elsewhere, rows running down the
+            map and columns across.
         """
         reached = zeros((size, size), int8)
         offsets = array(
@@ -119,7 +121,10 @@ class Progress:
 
         reached[*offsets[((offsets >= 0) & (offsets < size)).all(axis=1)].T] = 1
 
-        return reached
+        if cells == 1:
+            return reached
+
+        return reached.repeat(cells, axis=0).repeat(cells, axis=1)
 
     def score(self) -> Score:
         """
