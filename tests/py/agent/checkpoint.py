@@ -255,13 +255,13 @@ def test_a_save_flushes_the_whole_archive_then_the_directory_it_lands_in(
     flushed     = []
     directories = []
     monkeypatch.setattr(
-        "squirtl.agent.checkpoint.flush",
+        "squirtl.agent.schemas.flush",
         lambda descriptor: flushed.append(
             (fstat(descriptor).st_ino, fstat(descriptor).st_size)
         )
     )
     monkeypatch.setattr(
-        "squirtl.agent.checkpoint.fsync",
+        "squirtl.agent.schemas.fsync",
         lambda descriptor: directories.append(S_ISDIR(fstat(descriptor).st_mode))
     )
     path = tmp_path / "checkpoint.npz"

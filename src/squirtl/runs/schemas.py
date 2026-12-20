@@ -27,8 +27,7 @@ from pydantic        import AwareDatetime, PrivateAttr, StringConstraints, Valid
 from subprocess      import check_output
 from typing          import Annotated, ClassVar, Self
 
-from squirtl.agent.checkpoint    import publishing
-from squirtl.agent.schemas       import Algorithm, PolicyUpdate, Update, flush
+from squirtl.agent.schemas       import Algorithm, PolicyUpdate, Update, flush, publishing
 from squirtl.emulator.schemas    import Record, failures
 from squirtl.environment.schemas import Outcome, Recording
 from squirtl.evaluation.schemas  import Evaluation, EvaluationProtocol

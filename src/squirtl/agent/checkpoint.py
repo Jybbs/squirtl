@@ -15,20 +15,18 @@ from collections.abc  import Iterator, Mapping
 from compression.zstd import ZstdError
 from contextlib       import contextmanager
 from hashlib          import sha256
-from io               import BufferedRandom, BytesIO
+from io               import BytesIO
 from json             import dumps
 from numpy            import load as load_npz, ndarray, save as save_npy
 from numpy.lib.npyio  import NpzFile
-from os               import O_RDONLY, close, fsync, open as os_open
 from pathlib          import Path
 from pydantic         import InstanceOf, ValidatorFunctionWrapHandler, WrapValidator
-from tempfile         import NamedTemporaryFile
 from torch            import Tensor, load, save, uint8
 from torch.serialization import safe_globals
 from typing              import Annotated, Self
 from zipfile             import BadZipFile, ZIP_ZSTANDARD, ZipFile
 
-from squirtl.agent.schemas    import flush
+from squirtl.agent.schemas    import publishing
 from squirtl.emulator.schemas import Record
 
 type StateDict = Annotated[
@@ -244,30 +242,6 @@ def archiving(arrays: Mapping[str, ndarray], path: Path) -> Iterator[ZipFile]:
             # ZIP64 lets the frames of a large replay memory pass 2 GiB.
             with archive.open(f"{name}.npy", "w", force_zip64=True) as written:
                 save_npy(written, array)
-
-
-@contextmanager
-def publishing(path: Path) -> Iterator[BufferedRandom]:
-    """
-    Flushes one writer's file before replacing `path`, then flushes the
-    directory. On failure the writer removes only its own temporary file.
-    """
-    with NamedTemporaryFile(
-        delete_on_close = False,
-        dir             = path.parent,
-        suffix          = ".partial"
-    ) as file:
-        yield file
-        file.flush()
-        flush(file.fileno())
-        Path(file.name).replace(path)
-
-    directory = os_open(path.parent, O_RDONLY)
-
-    try:
-        fsync(directory)
-    finally:
-        close(directory)
 
 
 @contextmanager
