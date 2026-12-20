@@ -12,24 +12,27 @@ Defines the records one run writes:
 
 from collections     import deque
 from collections.abc import Iterable, Iterator
+from contextlib      import contextmanager
 from datetime        import UTC, datetime
 from enum            import StrEnum, auto
+from fcntl           import LOCK_EX, flock
 from hashlib         import sha256
-from itertools       import islice, takewhile
-from json            import loads
+from itertools       import islice
+from json            import dumps, loads
 from loguru          import logger
 from operator        import attrgetter
-from os              import SEEK_END, pread
+from os              import O_RDONLY, SEEK_END, close, open as os_open, pread
 from pathlib         import Path
 from pydantic        import AwareDatetime, PrivateAttr, StringConstraints, ValidationError
 from subprocess      import check_output
 from typing          import Annotated, ClassVar, Self
 
+from squirtl.agent.checkpoint    import publishing
 from squirtl.agent.schemas       import Algorithm, PolicyUpdate, Update, flush
 from squirtl.emulator.schemas    import Record, failures
 from squirtl.environment.schemas import Outcome, Recording
-from squirtl.evaluation.schemas  import Evaluation
-from squirtl.runs.settings       import RunSettings
+from squirtl.evaluation.schemas  import Evaluation, EvaluationProtocol
+from squirtl.runs.settings       import RunSettings, Stream
 
 type Hexadecimal = Annotated[
     str, StringConstraints(pattern=r"^[0-9a-f]+$", strip_whitespace=True)
@@ -158,14 +161,32 @@ class Run(Record):
         return self.directory / "baseline.json"
 
     @property
+    def baseline_path(self) -> Path:
+        """
+        Keeps the original baseline in place if another protocol evaluates
+        the same directory. Each further protocol gets its own file.
+        """
+        if self.baseline.exists():
+            first = Evaluation.model_validate_json(self.baseline.read_bytes())
+            if first.protocol is not None and first.protocol != self.protocol:
+                key = sha256(self.protocol.model_dump_json().encode()).hexdigest()
+                return self.directory / f"baseline-{key}.json"
+
+        return self.baseline
+
+    @property
     def baselined(self) -> Evaluation | None:
         """
         Reads the random baseline's evaluation `baseline` holds, or `None`
         where the run has played none.
         """
-        return Evaluation.model_validate_json(
-            self.baseline.read_bytes()
-        ) if self.baseline.exists() else None
+        path = self.baseline_path
+        if path.exists():
+            baseline = Evaluation.model_validate_json(path.read_bytes())
+            if baseline.step is None and baseline.protocol in (None, self.protocol):
+                return baseline
+
+        return None
 
     @property
     def checkpoint(self) -> Path:
@@ -249,6 +270,29 @@ class Run(Record):
         return f"{self.started.astimezone(UTC):%Y%m%dT%H%M%S.%fZ}"
 
     @property
+    def protocol(self) -> EvaluationProtocol:
+        """
+        Identifies the evaluation seeds, policy, emulator timing,
+        observations, rewards and episode settings independently of the
+        training schedule.
+        """
+        settings = self.settings.model_dump(
+            include = {
+                "environment" : True,
+                "evaluation"  : True,
+                "reward"      : True,
+                "agent"       : {"algorithm", "device"},
+                "emulator"    : {"hold"}
+            },
+            mode = "json"
+        )
+        settings["seed"] = self.settings.seeds[Stream.EVALUATION]
+        return EvaluationProtocol(
+            console  = self.digest,
+            settings = sha256(dumps(settings, sort_keys=True).encode()).hexdigest()
+        )
+
+    @property
     def record(self) -> Path:
         """
         Locates the JSON file holding the run's settings, its revision, the
@@ -288,8 +332,15 @@ class Run(Record):
                 end - 1
             ) != b"\n":
                 logger.warning("Cutting the unfinished last line of {}", path)
-                lines.seek(0)
-                lines.truncate(lines.read().rfind(b"\n") + 1)
+                while end:
+                    start = max(0, end - 8192)
+                    chunk = pread(lines.fileno(), end - start, start)
+                    end   = start
+                    if (last := chunk.rfind(b"\n")) >= 0:
+                        end += last + 1
+                        break
+
+                lines.truncate(end)
 
             lines.writelines(
                 f"{record.model_dump_json()}\n".encode() for record in records
@@ -428,7 +479,19 @@ class Run(Record):
         Reads each evaluation `evaluations` holds of the agent at `step` of
         the run or before it, in the order the run played them.
         """
-        return takewhile(lambda evaluation: evaluation.step <= step, self.evaluated)
+        seen     = set()
+        protocol = self.protocol
+        for evaluation in self.evaluated:
+            if evaluation.step is None or evaluation.step > step:
+                continue
+
+            if evaluation.protocol not in (None, protocol):
+                continue
+
+            key = evaluation.step, evaluation.model_digest, evaluation.protocol
+            if key not in seen:
+                seen.add(key)
+                yield evaluation
 
     def first(self, count: int, path: Path | None = None) -> list[str]:
         """
@@ -457,12 +520,25 @@ class Run(Record):
         newline, as a run that stopped while writing it leaves it.
         """
         if path.exists():
-            with path.open(encoding="utf-8") as lines:
+            with path.open("rb") as lines:
                 for line in lines:
-                    if line.endswith("\n"):
-                        yield line
+                    if line.endswith(b"\n"):
+                        yield line.decode("utf-8")
                     else:
                         logger.warning("Skipping the unfinished last line of {}", path)
+
+    @contextmanager
+    def locked(self) -> Iterator[None]:
+        """
+        Serializes publishers on the run directory, which stays in place
+        across replacements of the checkpoint or baseline.
+        """
+        directory = os_open(self.directory, O_RDONLY)
+        try:
+            flock(directory, LOCK_EX)
+            yield
+        finally:
+            close(directory)
 
     @classmethod
     def read(cls, directory: Path) -> Self:
@@ -480,6 +556,13 @@ class Run(Record):
         run._read_from = directory
 
         return run
+
+    def save_baseline(self, baseline: Evaluation):
+        """
+        Publishes the entire baseline before any result paired with it.
+        """
+        with publishing(self.baseline_path) as file:
+            file.write(baseline.model_dump_json().encode())
 
     @classmethod
     def start(

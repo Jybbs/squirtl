@@ -4,17 +4,20 @@ them and reads where the run holds them, under the run's evaluation stream
 and settings.
 """
 
-from common.evaluation import EvaluatorStandIn, played
-from datetime          import UTC, datetime
-from pathlib           import Path
-from pytest            import mark
+from common.evaluation  import EvaluatorStandIn, played
+from concurrent.futures import ThreadPoolExecutor
+from datetime           import UTC, datetime
+from pathlib            import Path
+from pytest             import MonkeyPatch, mark
+from threading          import Barrier
+from torch              import tensor
 
 from squirtl.agent.checkpoint      import Weights
 from squirtl.agent.schemas         import AgentSettings
 from squirtl.emulator.schemas      import Cartridge, EmulatorSettings
 from squirtl.environment.overworld import Overworld
 from squirtl.environment.schemas   import EnvironmentSettings
-from squirtl.evaluation.schemas    import EvaluationSettings
+from squirtl.evaluation.schemas    import Evaluation, EvaluationSettings
 from squirtl.reward.schemas        import RewardSettings
 from squirtl.runs.benchmark        import Benchmark
 from squirtl.runs.schemas          import Run
@@ -78,10 +81,75 @@ def test_a_run_holding_its_evaluation_but_no_baseline_plays_the_baseline_alone(
     plays the baseline alone and writes it into the run.
     """
     run = Run.start("0", RunSettings(), datetime(2026, 10, 4, tzinfo=UTC))
-    run.append(run.evaluations, played([0.01], 10))
+    Benchmark.from_run(cartridge, run, Weights(online={}, step=10))
+    run.baseline.unlink()
+    evaluators.clear()
     Benchmark.from_run(cartridge, run, Weights(online={}, step=10))
 
     assert ([stand_in.asked for stand_in in evaluators], run.baseline.exists()) == (
         [[None]],
         True
     )
+
+
+@mark.usefixtures("clone")
+def test_overlapping_evaluations_publish_one_pair(
+    cartridge   : Cartridge,
+    evaluators  : list[EvaluatorStandIn],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Both writers finish playing before either publishes. They must return
+    the same pair even if the wall times they measured differ.
+    """
+
+    run     = Run.start("0", RunSettings(), datetime(2026, 10, 4, tzinfo=UTC))
+    barrier = Barrier(2, timeout=30)
+
+    def together(evaluator: EvaluatorStandIn) -> Evaluation:
+        evaluator.asked.append(None)
+        return played([barrier.wait() / 2], None)
+
+    monkeypatch.setattr(EvaluatorStandIn, "baseline", together)
+    weights = Weights(online={"a": tensor([1.])}, step=100)
+    with ThreadPoolExecutor(2) as pool:
+        first, second = pool.map(
+            lambda _: Benchmark.from_run(cartridge, Run.read(run.directory), weights),
+            range(2)
+        )
+
+    assert len(evaluators) == 2
+    assert first == second
+    assert list(run.evaluated) == [first.agent]
+    assert run.baselined == first.baseline
+
+
+@mark.usefixtures("clone")
+def test_model_console_and_protocol_each_identify_a_result(
+    cartridge  : Cartridge,
+    evaluators : list[EvaluatorStandIn]
+):
+    """
+    Only the model may change without requiring a fresh baseline.
+    """
+    run     = Run.start("0", RunSettings(), datetime(2026, 10, 4, tzinfo=UTC))
+    weights = Weights(online={"a": tensor([1.])}, step=100)
+    first   = Benchmark.from_run(cartridge, run, weights)
+    changed = Weights(online={"a": tensor([2.])}, step=100)
+    second  = Benchmark.from_run(cartridge, run, changed)
+    assert first.agent.model_digest != second.agent.model_digest
+    assert first.baseline == second.baseline
+    for fields in (
+        {"digest": "1"},
+        {"settings": RunSettings(seed=2)},
+        {"settings": RunSettings(evaluation=EvaluationSettings(epsilon=0.1))}
+    ):
+        other  = run.model_copy(update=fields)
+        result = Benchmark.from_run(cartridge, other, weights)
+        assert result.agent.protocol == result.baseline.protocol == other.protocol
+        assert result.baseline != first.baseline
+        assert Benchmark.from_run(cartridge, other, weights) == result
+
+    assert Benchmark.from_run(cartridge, run, weights) == first
+    assert list(run.evaluated_by(100)) == [first.agent, second.agent]
+    assert [e.asked for e in evaluators] == [[100, None], [100], *[[100, None]] * 3]

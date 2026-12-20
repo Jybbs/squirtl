@@ -875,15 +875,22 @@ def test_an_episode_reads_back_the_measures_of_the_agent_that_played_it(
     assert Episode.model_validate_json(written.model_dump_json()) == written
 
 
-def test_reading_a_directory_holding_no_run_raises(clone: Path):
+def test_only_an_unterminated_byte_tail_is_repaired(run: Run, tmp_path: Path):
     """
-    Asserts that reading a directory holding no run record raises rather
-    than reading a run from somewhere else.
+    An interrupted UTF-8 sequence in a long tail must not prevent a read of
+    the last complete line or change its bytes on the next append.
     """
-    (clone / "data/runs/empty").mkdir(parents=True)
+    path  = tmp_path / "rows.jsonl"
+    whole = '["Pokémon"]\n'.encode()
+    path.write_bytes(whole + b"x" * 9000 + b"\xc3")
+    assert list(run.lines(path)) == [whole.decode()]
+    row = played([0.1], 100)
+    run.append(path, row)
+    assert path.read_bytes() == whole + row.model_dump_json().encode() + b"\n"
 
-    with raises(FileNotFoundError):
-        Run.read(clone / "data/runs/empty")
+    path.write_bytes(whole + b"\xc3\n")
+    with raises(UnicodeDecodeError):
+        list(run.lines(path))
 
 
 @mark.parametrize(
@@ -947,3 +954,14 @@ def test_a_run_missing_its_checkpoint_or_its_episodes_is_refused_by_name(
 
     with raises(FileNotFoundError, match=escape(f"{run.directory} holds no {missing}")):
         run.check_files()
+
+
+def test_reading_a_directory_holding_no_run_raises(clone: Path):
+    """
+    Asserts that reading a directory holding no run record raises rather
+    than reading a run from somewhere else.
+    """
+    (clone / "data/runs/empty").mkdir(parents=True)
+
+    with raises(FileNotFoundError):
+        Run.read(clone / "data/runs/empty")

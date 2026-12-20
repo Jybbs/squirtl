@@ -53,9 +53,9 @@ class Handover(Record):
     Each evaluation of the agent at the checkpoint's step or before it.
     """
 
-    name: str
+    previous: Run
     """
-    The stopped run's name, which the new run records under `resumes`.
+    The stopped run, whose console digest each environment must match.
     """
 
     @property
@@ -64,7 +64,14 @@ class Handover(Record):
         Reads the step of the last evaluation carried over, or 0 where none
         is.
         """
-        return self.evaluations[-1].step if self.evaluations else 0
+        return max((evaluation.step for evaluation in self.evaluations), default=0)
+
+    @property
+    def name(self) -> str:
+        """
+        Reads the name the new run records under `resumes`.
+        """
+        return self.previous.name
 
     def write(self, run: Run):
         """
@@ -73,10 +80,11 @@ class Handover(Record):
         baseline's where it played one.
         """
         run.carry(self.episodes, run.episodes)
-        run.append(run.evaluations, *self.evaluations)
+        with run.locked():
+            if self.baseline is not None:
+                run.save_baseline(self.baseline)
 
-        if self.baseline is not None:
-            run.baseline.write_text(self.baseline.model_dump_json(), encoding="utf-8")
+            run.append(run.evaluations, *self.evaluations)
 
 
 class Moments(Record):

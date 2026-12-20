@@ -52,14 +52,15 @@ from datetime          import UTC, datetime
 from functools         import partial
 from gymnasium.spaces  import Box, Dict
 from gymnasium.vector  import AutoresetMode
-from itertools         import count
-from numpy             import array, full, ndarray, uint8
-from os                import kill
-from pathlib           import Path
-from pytest            import MonkeyPatch, approx, fail, mark, param, raises
-from signal            import ITIMER_REAL, SIGALRM, SIGINT, SIGTERM, getsignal, raise_signal, setitimer, signal
-from torch.testing     import assert_close
-from types             import SimpleNamespace
+from gymnasium.wrappers.vector import NormalizeReward
+from itertools                 import count
+from numpy         import array, full, ndarray, uint8
+from os            import kill
+from pathlib       import Path
+from pytest        import MonkeyPatch, approx, fail, mark, param, raises
+from signal        import ITIMER_REAL, SIGALRM, SIGINT, SIGTERM, getsignal, raise_signal, setitimer, signal
+from torch.testing import assert_close
+from types         import SimpleNamespace
 
 from squirtl.agent.checkpoint      import ReplayCheckpoint
 from squirtl.agent.schemas         import AgentSettings, Algorithm, Measures, PolicyUpdate, Update
@@ -73,6 +74,92 @@ from squirtl.runs.handover         import VectorCheckpoint
 from squirtl.runs.schemas          import Run
 from squirtl.runs.settings         import CurriculumSettings, RunSettings, Stream
 from squirtl.runs.trainer          import EpisodeTrainer, RolloutTrainer, Trainer
+
+
+class TestTrainerRecovery:
+    """
+    Checks cleanup and the history inherited from interrupted training runs.
+    """
+
+    def test_a_resume_refuses_the_wrong_console_and_closes_the_environment(
+        self,
+        monkeypatch : MonkeyPatch,
+        trainer     : Callable[..., Trainer]
+    ):
+        stopped = finish(trainer(), stop_at_eight)
+        closed  = []
+        close   = Overworld.close
+        monkeypatch.setattr(
+            Overworld,
+            "close",
+            lambda env: closed.append(env) or close(env)
+        )
+
+        with raises(ValueError, match="digest"):
+            trainer(resumes=stopped.model_copy(update={"digest": "0"}))
+
+        assert len(closed) == 1
+        assert list(stopped.directory.parent.iterdir()) == [stopped.directory]
+
+    def test_a_rollout_refuses_a_later_worker_with_another_digest_and_closes_all(
+        self,
+        monkeypatch : MonkeyPatch,
+        rolling     : Callable[..., Trainer]
+    ):
+        stopped = finish(rolling(Algorithm.PQN), stop_at_eight)
+        vectors = []
+        make    = RolloutTrainer.make
+
+        def mismatched(trainer: RolloutTrainer) -> NormalizeReward:
+            vector = make(trainer)
+            vectors.append(vector)
+            vector.unwrapped.envs[-1].unwrapped.digest = "0"
+            return vector
+
+        monkeypatch.setattr(RolloutTrainer, "make", mismatched)
+        with raises(ValueError, match="digest"):
+            rolling(Algorithm.PQN, resumes=stopped)
+
+        assert vectors[0].unwrapped.closed
+        assert list(stopped.directory.parent.iterdir()) == [stopped.directory]
+
+    def test_failed_initial_reset_closes_all_environments(
+        self,
+        monkeypatch : MonkeyPatch,
+        rolling     : Callable[..., Trainer]
+    ):
+        vectors = []
+        def interrupted(trainer: RolloutTrainer):
+            vectors.append(trainer.env)
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(RolloutTrainer, "initialize", interrupted)
+        with raises(KeyboardInterrupt):
+            rolling(Algorithm.PQN)
+        assert vectors[0].unwrapped.closed
+
+    def test_resuming_keeps_a_late_result_once_and_counts_the_highest_step(
+        self,
+        trainer: Callable[..., Trainer]
+    ):
+        """
+        A later checkpoint finished evaluating first, followed by two writes
+        of the current step and an older result.
+        """
+        stopped = finish(
+            trainer = trainer(
+                steps       = 300,
+                environment = EnvironmentSettings(max_episode_steps=100)
+            ),
+            stop = stop_at_eight
+        )
+        for step in (200, 100, 100, 50):
+            stopped.append(stopped.evaluations, played([0.5], step))
+
+        handover = Trainer.handover(stopped)
+
+        assert handover.evaluated == 100
+        assert [row.step for row in handover.evaluations] == [100, 50]
 
 
 def along(
