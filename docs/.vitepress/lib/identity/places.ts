@@ -1,8 +1,8 @@
 import { type Ref, ref } from 'vue'
 
 import { useAutoplay } from '../widgets/autoplay.ts'
-import { useChoice }   from '../widgets/choice.ts'
-import { fromMouse }   from '../widgets/scrub.ts'
+import { useChoice } from '../widgets/choice.ts'
+import { fromMouse } from '../widgets/scrub.ts'
 
 /**
  * A place the tagline or the byline is read in, the name its tab reads.
@@ -13,7 +13,7 @@ export type Place = 'card' | 'front' | 'github'
  * The places the widget folds between, in the order their tabs stand, each
  * beside the name its tab reads.
  */
-export const PLACES: readonly { name: string, place: Place }[] = [
+export const PLACES: readonly { name: string; place: Place }[] = [
   { name: 'GitHub’s repository page', place: 'github' },
   { name: 'The site’s front page', place: 'front' },
   { name: 'The site’s card in a link', place: 'card' }
@@ -29,7 +29,7 @@ export const BEAT = 2400
  * Reads the owner and the name of the repository at `repository`, a GitHub
  * address such as `https://github.com/owner/name`.
  */
-export function repositoryOf(repository: string): { name: string, owner: string } {
+export function repositoryOf(repository: string): { name: string; owner: string } {
   const [owner = '', name = ''] = new URL(repository).pathname.split('/').filter(Boolean)
   return { name, owner }
 }
@@ -46,14 +46,16 @@ export function repositoryOf(repository: string): { name: string, owner: string 
  *   widget takes.
  */
 export function usePlaces(box: Ref<HTMLElement | undefined>) {
-  const values = PLACES.map(each => each.place)
-  const at     = ref<Place>(values[0]!)
+  const values = PLACES.map((each) => each.place)
+  const at = ref<Place>(values[0]!)
   const opened = ref(false)
-  const play   = useAutoplay(box, {
-    beat   : BEAT,
-    done   : () => false,
-    finish : () => { opened.value = true },
-    tick   : () => {
+  const play = useAutoplay(box, {
+    beat: BEAT,
+    done: () => false,
+    finish: () => {
+      opened.value = true
+    },
+    tick: () => {
       if (opened.value) at.value = values[(values.indexOf(at.value) + 1) % values.length]!
       opened.value = true
     }
@@ -64,13 +66,23 @@ export function usePlaces(box: Ref<HTMLElement | undefined>) {
   }
 
   return {
-    at        : at,
-    listeners : {
-      onFocusin      : () => play.hold('keys', true),
-      onFocusout     : () => release('keys'),
-      onPointerenter : (event: PointerEvent) => { if (fromMouse(event)) play.hold('pointer', true) },
-      onPointerleave : (event: PointerEvent) => { if (fromMouse(event)) release('pointer') }
+    at: at,
+    listeners: {
+      onFocusin: () => play.hold('keys', true),
+      onFocusout: () => release('keys'),
+      onPointerenter: (event: PointerEvent) => {
+        if (fromMouse(event)) play.hold('pointer', true)
+      },
+      onPointerleave: (event: PointerEvent) => {
+        if (fromMouse(event)) release('pointer')
+      }
     },
-    tabs      : useChoice(values, () => { opened.value = false }, at)
+    tabs: useChoice(
+      values,
+      () => {
+        opened.value = false
+      },
+      at
+    )
   }
 }

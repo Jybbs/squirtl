@@ -1,7 +1,7 @@
 import { Gait, STEP, type Stance } from '../game/gait.ts'
-import { type Press, pressName }   from '../game/pad.ts'
-import * as rooms                  from '../game/rooms.ts'
-import { SQUARE }                  from '../game/screen.ts'
+import { type Press, pressName } from '../game/pad.ts'
+import * as rooms from '../game/rooms.ts'
+import { SQUARE } from '../game/screen.ts'
 
 /**
  * One frame of a step as pret/pokered draws Blue in it, his facing, his
@@ -9,9 +9,9 @@ import { SQUARE }                  from '../game/screen.ts'
  * passes of `OverworldLoop` before it.
  */
 interface StepFrame {
-  facing : rooms.Direction
-  pixels : number
-  stance : Stance
+  facing: rooms.Direction
+  pixels: number
+  stance: Stance
 }
 
 /**
@@ -20,11 +20,11 @@ interface StepFrame {
  * the pad on, and each of its frames.
  */
 export interface SheetStep {
-  frames : readonly StepFrame[]
-  from   : rooms.Square
-  move   : rooms.Square | null
-  press  : Press
-  read   : number
+  frames: readonly StepFrame[]
+  from: rooms.Square
+  move: rooms.Square | null
+  press: Press
+  read: number
 }
 
 /**
@@ -67,17 +67,17 @@ export const TEMPO = { rest: 700, tick: 90 } as const
  * an odd count of frames.
  */
 export function stepsOf(script: readonly Press[] = SCRIPT, start = START): SheetStep[] {
-  const gait   = new Gait(start.facing)
-  let at       = start.at
+  const gait = new Gait(start.facing)
+  let at = start.at
   let lastStop = start.facing
   return script.map((press, n) => {
-    const direction = rooms.DIRECTIONS.find(each => each === press)
-    const turn      = direction !== undefined && direction !== lastStop
-    const move      = direction && !turn ? rooms.MOVES[direction] : null
-    const frames    = Array.from(gait.frames(n, press, !move, turn), ({ f, read }): StepFrame => ({
-      facing : gait.facing,
-      pixels : move && f > read ? Math.min(SQUARE, PACE * Math.ceil((f - read) / 2)) : 0,
-      stance : gait.stance
+    const direction = rooms.DIRECTIONS.find((each) => each === press)
+    const turn = direction !== undefined && direction !== lastStop
+    const move = direction && !turn ? rooms.MOVES[direction] : null
+    const frames = Array.from(gait.frames(n, press, !move, turn), ({ f, read }): StepFrame => ({
+      facing: gait.facing,
+      pixels: move && f > read ? Math.min(SQUARE, PACE * Math.ceil((f - read) / 2)) : 0,
+      stance: gait.stance
     }))
     const step = { frames, from: at, move, press, read: 1 + (n % 2) }
     if (direction) lastStop = direction
@@ -94,15 +94,15 @@ export const STEPS = stepsOf()
  */
 export function viewAt(step: SheetStep, f: number): [number, number] {
   const { pixels } = step.frames[f - 1]!
-  const [dx, dy]   = step.move ?? [0, 0]
-  return [step.from[0] + dx * pixels / SQUARE, step.from[1] + dy * pixels / SQUARE]
+  const [dx, dy] = step.move ?? [0, 0]
+  return [step.from[0] + (dx * pixels) / SQUARE, step.from[1] + (dy * pixels) / SQUARE]
 }
 
 /**
  * The sheet's position `at`, counted along its rows, as the step and the frame
  * from 1.
  */
-export const cellOf = (at: number) => ({ f: at % FRAMES + 1, s: Math.floor(at / FRAMES) })
+export const cellOf = (at: number) => ({ f: (at % FRAMES) + 1, s: Math.floor(at / FRAMES) })
 
 /**
  * Describes the position `at` for a screen reader.

@@ -1,10 +1,10 @@
 import { createMarkdownRenderer } from 'vitepress'
-import { describe, expect, it }   from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { SINGLES, placed, slugOf }                 from '../../../../docs/.vitepress/lib/config/sections.ts'
+import { SINGLES, placed, slugOf } from '../../../../docs/.vitepress/lib/config/sections.ts'
 import { type Placement, WIDGETS, sectionWidgets } from '../../../../docs/.vitepress/lib/markdown/widgets.ts'
-import { freshRenderer }                           from '../../common/markdown.ts'
-import { PAGES }                                   from '../../common/pages.ts'
+import { freshRenderer } from '../../common/markdown.ts'
+import { PAGES } from '../../common/pages.ts'
 
 freshRenderer()
 
@@ -19,9 +19,24 @@ const FOLD = '<details>\n<summary>The table</summary>\n\nA table.\n\n</details>\
  * theirs.
  */
 const PAGE = [
-  '<!-- help -->', '', '# `squirtl watch`', '', 'Plays an episode back.', '', '<!-- /help -->', '',
-  'A point of its own.', '', '<!-- settings -->', '', '## Settings', '', 'A table.', '',
-  '<!-- /settings -->', ''
+  '<!-- help -->',
+  '',
+  '# `squirtl watch`',
+  '',
+  'Plays an episode back.',
+  '',
+  '<!-- /help -->',
+  '',
+  'A point of its own.',
+  '',
+  '<!-- settings -->',
+  '',
+  '## Settings',
+  '',
+  'A table.',
+  '',
+  '<!-- /settings -->',
+  ''
 ].join('\n')
 
 /**
@@ -43,17 +58,16 @@ const PLACED: readonly Placement[] = [
  * carries.
  */
 const headingsOf = (page: string): string[] =>
-  [...(PAGES[page] ?? '').matchAll(/^#+ (.+)$/gmu)].map(match => match[1]!)
+  [...(PAGES[page] ?? '').matchAll(/^#+ (.+)$/gmu)].map((match) => match[1]!)
 
 /**
  * Renders `source` as the page at `relativePath`, through a renderer carrying
  * the rule placing `widgets`.
  */
 async function rendered(source: string, relativePath: string, widgets = PLACED): Promise<string> {
-  const md = await createMarkdownRenderer(
-    process.cwd(),
-    { config: renderer => sectionWidgets(renderer, widgets) }
-  )
+  const md = await createMarkdownRenderer(process.cwd(), {
+    config: (renderer) => sectionWidgets(renderer, widgets)
+  })
   return md.renderAsync(source, { relativePath })
 }
 
@@ -80,15 +94,18 @@ describe('sectionWidgets', () => {
   })
 
   it('places every widget in a section or on a page outside them the site carries', () => {
-    const folders = new Set(placed().map(section => section.folder as string))
-    const singles = new Set(SINGLES.map(single => `${slugOf(single)}.md`))
+    const folders = new Set(placed().map((section) => section.folder as string))
+    const singles = new Set(SINGLES.map((single) => `${slugOf(single)}.md`))
 
-    expect(WIDGETS
-      .map(({ page }) => page)
-      .filter(page => !folders.has(page.split('/')[0]!))
-      .filter(page => !singles.has(page))).toStrictEqual([])
+    expect(
+      WIDGETS.map(({ page }) => page)
+        .filter((page) => !folders.has(page.split('/')[0]!))
+        .filter((page) => !singles.has(page))
+    ).toStrictEqual([])
   })
+})
 
+describe('sectionWidgets at folds and page boundaries', () => {
   it('closes a part folding a table shut on its widget, ahead of the fold', async () => {
     const html = await rendered('# `squirtl watch`\n\nLead.\n\n' + FOLD, WATCH)
 

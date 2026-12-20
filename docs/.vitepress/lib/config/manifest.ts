@@ -1,33 +1,33 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { parse } from 'smol-toml'
 
 import { coverageOf } from './coverage.ts'
-import { repoRoot }   from './paths.ts'
+import { repoRoot } from './paths.ts'
 
 /**
  * The type a manifest value of each kind `required` reads takes.
  */
 interface Kinds {
-  number : number
-  string : string
+  number: number
+  string: string
 }
 
 /**
  * What the site states about the project, read from `pyproject.toml`.
  */
 export interface ProjectFacts {
-  base        : string
-  coverage    : string | undefined
-  description : string
-  gate        : number
-  homepage    : string
-  host        : string
-  keywords    : readonly string[]
-  python      : string
-  repository  : string
-  version     : string
+  base: string
+  coverage: string | undefined
+  description: string
+  gate: number
+  homepage: string
+  host: string
+  keywords: readonly string[]
+  python: string
+  repository: string
+  version: string
 }
 
 /**
@@ -52,7 +52,7 @@ function required<K extends keyof Kinds>(manifest: unknown, kind: K, ...keys: st
  */
 function keywordsOf(manifest: unknown): string[] {
   const keywords = ((manifest as Table).project as Table | undefined)?.keywords
-  const named    = Array.isArray(keywords) && keywords.every(each => typeof each === 'string')
+  const named = Array.isArray(keywords) && keywords.every((each) => typeof each === 'string')
   if (!named || keywords.length === 0) {
     throw new Error('pyproject.toml declares no project.keywords')
   }
@@ -79,15 +79,15 @@ export function projectFacts(metaUrl: string): ProjectFacts {
   const { host, pathname } = new URL(homepage)
 
   return {
-    base        : pathname,
-    coverage    : coverageOf(metaUrl),
-    description : required(manifest, 'string', 'project', 'description'),
-    gate        : required(manifest, 'number', 'tool', 'coverage', 'report', 'fail_under'),
-    homepage    : homepage,
-    host        : host,
-    keywords    : keywordsOf(manifest),
-    python      : required(manifest, 'string', 'project', 'requires-python').replace(/^>=/u, ''),
-    repository  : required(manifest, 'string', 'project', 'urls', 'Repository'),
-    version     : required(manifest, 'string', 'project', 'version')
+    base: pathname,
+    coverage: coverageOf(metaUrl),
+    description: required(manifest, 'string', 'project', 'description'),
+    gate: required(manifest, 'number', 'tool', 'coverage', 'report', 'fail_under'),
+    homepage: homepage,
+    host: host,
+    keywords: keywordsOf(manifest),
+    python: required(manifest, 'string', 'project', 'requires-python').replace(/^>=/u, ''),
+    repository: required(manifest, 'string', 'project', 'urls', 'Repository'),
+    version: required(manifest, 'string', 'project', 'version')
   }
 }

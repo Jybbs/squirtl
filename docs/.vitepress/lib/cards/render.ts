@@ -1,14 +1,14 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { type ResvgRenderOptions, renderAsync } from '@resvg/resvg-js'
 
-import { docsDir }                               from '../config/paths.ts'
-import { SECTIONS, type Section, sectionOf }     from '../config/sections.ts'
-import { IDENTITY }                              from '../identity/identity.ts'
+import { docsDir } from '../config/paths.ts'
+import { SECTIONS, type Section, sectionOf } from '../config/sections.ts'
+import { IDENTITY } from '../identity/identity.ts'
 import { type CardPage, type Edition, cardPath } from './cards.ts'
-import { drawSectionCard }                       from './section-card.ts'
-import { drawSiteCard }                          from './site-card.ts'
+import { drawSectionCard } from './section-card.ts'
+import { drawSiteCard } from './site-card.ts'
 
 /**
  * The folder under `docs/` holding the TrueType faces a card's words are set
@@ -21,12 +21,12 @@ const FACES = path.join('.vitepress', 'lib', 'cards', 'faces')
  * and drawing every card once the build ends.
  */
 export class Cards {
-  readonly #facts   : Edition
-  readonly #metaUrl : string
-  readonly #pages   : CardPage[] = []
+  readonly #facts: Edition
+  readonly #metaUrl: string
+  readonly #pages: CardPage[] = []
 
   constructor(facts: Edition, metaUrl: string) {
-    this.#facts   = facts
+    this.#facts = facts
     this.#metaUrl = metaUrl
   }
 
@@ -54,9 +54,9 @@ export class Cards {
  */
 export function facesOf(metaUrl: string): ResvgRenderOptions['font'] {
   return {
-    defaultFontFamily : IDENTITY.faces.body.family,
-    fontDirs          : [path.join(docsDir(metaUrl), FACES)],
-    loadSystemFonts   : false
+    defaultFontFamily: IDENTITY.faces.body.family,
+    fontDirs: [path.join(docsDir(metaUrl), FACES)],
+    loadSystemFonts: false
   }
 }
 
@@ -78,26 +78,30 @@ export function facesOf(metaUrl: string): ResvgRenderOptions['font'] {
  *   The path of each card written, under `outDir`.
  */
 export async function renderCards(
-  facts    : Edition,
-  metaUrl  : string,
-  outDir   : string,
-  pages    : readonly CardPage[],
-  sections : readonly Section[] = SECTIONS
+  facts: Edition,
+  metaUrl: string,
+  outDir: string,
+  pages: readonly CardPage[],
+  sections: readonly Section[] = SECTIONS
 ): Promise<string[]> {
   const font = facesOf(metaUrl)
 
-  const cards = new Map(pages.map((page): [string, string] => {
-    const section = sectionOf(page, sections)
-    const drawing = section ? drawSectionCard(facts, section, page.title, sections) : drawSiteCard(facts)
-    return [cardPath(page), drawing]
-  }))
+  const cards = new Map(
+    pages.map((page): [string, string] => {
+      const section = sectionOf(page, sections)
+      const drawing = section ? drawSectionCard(facts, section, page.title, sections) : drawSiteCard(facts)
+      return [cardPath(page), drawing]
+    })
+  )
 
-  await Promise.all([...cards].map(async ([file, svg]) => {
-    const target = path.join(outDir, file)
-    const image  = await renderAsync(svg, { font })
-    await fs.promises.mkdir(path.dirname(target), { recursive: true })
-    await fs.promises.writeFile(target, image.asPng())
-  }))
+  await Promise.all(
+    [...cards].map(async ([file, svg]) => {
+      const target = path.join(outDir, file)
+      const image = await renderAsync(svg, { font })
+      await fs.promises.mkdir(path.dirname(target), { recursive: true })
+      await fs.promises.writeFile(target, image.asPng())
+    })
+  )
 
   return [...cards.keys()]
 }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import * as learning from '../../../../docs/.vitepress/lib/front/learning.ts'
-import * as rooms    from '../../../../docs/.vitepress/lib/game/rooms.ts'
-import * as town     from '../../../../docs/.vitepress/lib/game/town.ts'
+import * as rooms from '../../../../docs/.vitepress/lib/game/rooms.ts'
+import * as town from '../../../../docs/.vitepress/lib/game/town.ts'
 
 /**
  * The walks the front page reads, read once for every case.
@@ -14,11 +14,11 @@ const moments = learning.walksOf()
  * stops at the cap short of the north edge.
  */
 const STOPPED: learning.Moment = {
-  episodes : 2,
-  presses  : 3,
-  reached  : false,
-  stances  : [],
-  steps    : [
+  episodes: 2,
+  presses: 3,
+  reached: false,
+  stances: [],
+  steps: [
     { at: [5, 6], facing: 'down', sure: false },
     { at: [4, 6], facing: 'left', sure: true },
     { at: [4, 5], facing: 'up', sure: true },
@@ -45,13 +45,17 @@ function tableWith(values: readonly number[]): Float32Array {
 
 describe('walksOf', () => {
   it('reads walks of 204, 158, 50, and 18 presses, each reaching the north edge', () => {
-    expect(moments.map(moment => [moment.episodes, moment.presses, moment.reached]))
-      .toStrictEqual([[6, 204, true], [30, 158, true], [40, 50, true], [50, 18, true]])
+    expect(moments.map((moment) => [moment.episodes, moment.presses, moment.reached])).toStrictEqual([
+      [6, 204, true],
+      [30, 158, true],
+      [40, 50, true],
+      [50, 18, true]
+    ])
   })
 
   it.each(moments)(
     'walks from Blue’s door after $episodes episodes a square a press until the north edge',
-    moment => {
+    (moment) => {
       const moves = moment.steps.slice(1).map((step, n) => {
         const from = moment.steps[n]!.at
         return Math.abs(step.at[0] - from[0]) + Math.abs(step.at[1] - from[1])
@@ -65,7 +69,7 @@ describe('walksOf', () => {
   )
 
   it('reads the table after more episodes into a walk with fewer of the coin’s presses', () => {
-    const coins = moments.map(moment => moment.steps.slice(0, -1).filter(step => !step.sure).length)
+    const coins = moments.map((moment) => moment.steps.slice(0, -1).filter((step) => !step.sure).length)
 
     expect(coins).toStrictEqual(coins.toSorted((a, b) => b - a))
     expect(coins.at(-1)).toBe(0)
@@ -73,7 +77,7 @@ describe('walksOf', () => {
 
   it('walks the earlier moments together on the coin’s one seed until the table takes one over', () => {
     const [six, thirty] = moments
-    const coined        = learning.stretchesOf(thirty!)[0]!.to
+    const coined = learning.stretchesOf(thirty!)[0]!.to
 
     expect(placesOf(thirty!, coined)).toStrictEqual(placesOf(six!, coined))
     expect(thirty!.steps[coined]!.sure).toBe(true)
@@ -83,20 +87,21 @@ describe('walksOf', () => {
 describe('walksOf facing', () => {
   it.each(moments)(
     'faces each press of the walk after $episodes episodes the way it went or would have gone',
-    moment => {
+    (moment) => {
       const presses = moment.steps.slice(1).map((step, n) => [moment.steps[n]!.at, step] as const)
-      const moved   = presses.filter(([from, step]) => !rooms.same(from, step.at))
+      const moved = presses.filter(([from, step]) => !rooms.same(from, step.at))
 
-      expect(moved.filter(([from, step]) => !rooms.same(rooms.neighbor(from, step.facing), step.at)))
-        .toStrictEqual([])
+      expect(
+        moved.filter(([from, step]) => !rooms.same(rooms.neighbor(from, step.facing), step.at))
+      ).toStrictEqual([])
     }
   )
 
   it.each(moments)(
     'only turns Blue on his square wherever a press of the walk after $episodes episodes changes his facing',
-    moment => {
+    (moment) => {
       const presses = moment.steps.slice(1).map((step, n) => [moment.steps[n]!, step] as const)
-      const turns   = presses.filter(([before, after]) => before.facing !== after.facing)
+      const turns = presses.filter(([before, after]) => before.facing !== after.facing)
 
       expect(turns.length).toBeGreaterThan(0)
       expect(turns.filter(([before, after]) => !rooms.same(before.at, after.at))).toStrictEqual([])
@@ -124,17 +129,19 @@ describe('favored', () => {
 describe('stretchesOf', () => {
   it('splits a walk into the coin’s and the table’s presses, end to end', () => {
     expect(learning.stretchesOf(STOPPED)).toStrictEqual([
-      { from: 0, sure: false, to: 1 }, { from: 1, sure: true, to: 3 }
+      { from: 0, sure: false, to: 1 },
+      { from: 1, sure: true, to: 3 }
     ])
   })
 
   it.each(moments)(
     'covers every press of the walk after $episodes episodes once, as the table or the coin chose it',
-    moment => {
-      const presses = learning.stretchesOf(moment)
+    (moment) => {
+      const presses = learning
+        .stretchesOf(moment)
         .flatMap(({ from, sure, to }) => Array.from({ length: to - from }, () => sure))
 
-      expect(presses).toStrictEqual(moment.steps.slice(0, -1).map(step => step.sure))
+      expect(presses).toStrictEqual(moment.steps.slice(0, -1).map((step) => step.sure))
     }
   )
 })
@@ -143,10 +150,16 @@ describe('clockText', () => {
   it.each([
     [0, 'At 0 presses, the walks after 6, 30, 40, and 50 episodes are still under way'],
     [1, 'At 1 press, the walks after 6, 30, 40, and 50 episodes are still under way'],
-    [18, 'At 18 presses, the walk after 50 episodes has reached the north edge, while the walks after 6, 30, '
-       + 'and 40 episodes are still under way'],
-    [50, 'At 50 presses, the walks after 40 and 50 episodes have reached the north edge, while the walks '
-       + 'after 6 and 30 episodes are still under way'],
+    [
+      18,
+      'At 18 presses, the walk after 50 episodes has reached the north edge, while the walks after 6, 30, ' +
+        'and 40 episodes are still under way'
+    ],
+    [
+      50,
+      'At 50 presses, the walks after 40 and 50 episodes have reached the north edge, while the walks ' +
+        'after 6 and 30 episodes are still under way'
+    ],
     [204, 'At 204 presses, the walks after 6, 30, 40, and 50 episodes have reached the north edge']
   ])('says where every walk stands at %i presses', (press, text) => {
     expect(learning.clockText(moments, press)).toBe(text)
@@ -156,8 +169,10 @@ describe('clockText', () => {
   it('names a walk stopped at the cap short of the north edge', () => {
     const text = learning.clockText([moments.at(-1)!, STOPPED], 18)
 
-    expect(text).toBe('At 18 presses, the walk after 50 episodes has reached the north edge, while the walk '
-                    + 'after 2 episodes has stopped short of it')
+    expect(text).toBe(
+      'At 18 presses, the walk after 50 episodes has reached the north edge, while the walk ' +
+        'after 2 episodes has stopped short of it'
+    )
   })
 })
 

@@ -3,20 +3,20 @@ import { describe, expect, it, vi } from 'vitest'
 import { createApp, reactive, ref } from 'vue'
 
 vi.mock('vitepress/theme-without-fonts', () => ({ default: {} }))
-vi.mock('vitepress', async original => ({ ...await original<object>(), inBrowser: true }))
+vi.mock('vitepress', async (original) => ({ ...(await original<object>()), inBrowser: true }))
 
-const { default: theme }        = await import('../../../docs/.vitepress/theme/index.ts')
+const { default: theme } = await import('../../../docs/.vitepress/theme/index.ts')
 const { default: DefaultTheme } = await import('vitepress/theme-without-fonts')
-const { STORY }                 = await import('../../../docs/.vitepress/lib/markdown/story.ts')
-const { WIDGETS }               = await import('../../../docs/.vitepress/lib/markdown/widgets.ts')
+const { STORY } = await import('../../../docs/.vitepress/lib/markdown/story.ts')
+const { WIDGETS } = await import('../../../docs/.vitepress/lib/markdown/widgets.ts')
 
 /**
  * Sets the theme up on a fresh app with a router standing on `data`, and reads
  * the router back.
  */
 function enhanced(data: object) {
-  const app      = createApp({})
-  const router   = reactive({ onAfterRouteChange: undefined as (() => void) | undefined, route: { data } })
+  const app = createApp({})
+  const router = reactive({ onAfterRouteChange: undefined as (() => void) | undefined, route: { data } })
   const siteData = ref({ description: 'Plays.' })
   theme.enhanceApp({ app, router, siteData } as never)
   return { app, router }
@@ -27,14 +27,15 @@ describe('the theme', () => {
     const { app } = enhanced({ isNotFound: false })
 
     expect(theme.extends).toBe(DefaultTheme)
-    expect(STORY.filter(chapter => !app.component(chapter.name))).toStrictEqual([])
+    expect(STORY.filter((chapter) => !app.component(chapter.name))).toStrictEqual([])
   })
 
   it('registers every widget a section’s page places', () => {
     const { app } = enhanced({ isNotFound: false })
 
-    expect(WIDGETS.filter(placement => !app.component(placement.name)).map(placement => placement.name))
-      .toStrictEqual([])
+    expect(
+      WIDGETS.filter((placement) => !app.component(placement.name)).map((placement) => placement.name)
+    ).toStrictEqual([])
   })
 
   it('titles a missing address as its own page and describes it by the site’s byline', () => {
@@ -42,15 +43,19 @@ describe('the theme', () => {
 
     router.onAfterRouteChange!()
 
-    expect(router.route.data)
-      .toStrictEqual({ description: 'Plays.', isNotFound: true, title: 'Page Not Found' })
+    expect(router.route.data).toStrictEqual({
+      description: 'Plays.',
+      isNotFound: true,
+      title: 'Page Not Found'
+    })
   })
 
   it('follows a footnote’s jump in the document', () => {
     enhanced({ isNotFound: false })
-    document.body.innerHTML = '<sup class="footnote-ref"><a href="#footnote-a" id="footnote-ref-a"></a></sup>'
-                            + '<ol><li id="footnote-a"></li></ol>'
-    document.querySelector('a')!.addEventListener('click', event => event.preventDefault())
+    document.body.innerHTML =
+      '<sup class="footnote-ref"><a href="#footnote-a" id="footnote-ref-a"></a></sup>' +
+      '<ol><li id="footnote-a"></li></ol>'
+    document.querySelector('a')!.addEventListener('click', (event) => event.preventDefault())
     document.querySelector('a')!.click()
 
     expect(document.querySelector('#footnote-a')!.classList).toContain('footnote-hit')

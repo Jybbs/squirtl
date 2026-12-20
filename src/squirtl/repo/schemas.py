@@ -2048,7 +2048,7 @@ class Tasks(Record):
 
     commands: frozenset[str] = frozenset()
     """
-    Each command and command alias `mise --help` lists, any of which `mise
+    Each command and command alias `mise usage` lists, any of which `mise
     <word>` runs ahead of a task alias of the same word.
     """
 
@@ -2070,12 +2070,10 @@ class Tasks(Record):
     def read(cls) -> Self:
         """
         Lists every task the checkout declares through `mise tasks ls`,
-        validates each through `mise tasks validate`, which exits 1 where
-        it reports an error, and reads each command name and each alias in
-        the brackets after a command's summary from the `Commands:` section
-        of `mise --help`, raising `Unreadable` on `.mise/config.toml` where
-        mise cannot list the tasks, prints a report that fails to parse, or
-        lists no command.
+        validates each through `mise tasks validate`, which exits 1 where it
+        reports an error, and reads the top-level commands and their direct
+        aliases in the Usage spec, hidden commands included. Flags and
+        nested commands occupy other levels of indentation.
         """
         with Finding.reading(MiseConfig.file):
             tasks = TypeAdapter(list[Task]).validate_json(
@@ -2086,17 +2084,22 @@ class Tasks(Record):
                 capture_output = True,
                 encoding       = "utf-8"
             )
-            listing = check_output(["mise", "--help"], encoding="utf-8").partition(
-                "\nCommands:"
-            )[2].partition("\n")[2].partition("\n\n")[0]
+            commands   = set()
+            in_command = False
+            for line in check_output(["mise", "usage"], encoding="utf-8").splitlines():
+                if line.startswith("cmd "):
+                    commands.add(split(line)[1])
+                    in_command = True
+                elif line == "}":
+                    in_command = False
+                elif in_command and line.startswith("    alias "):
+                    commands.update(word for word in split(line)[1:] if "=" not in word)
 
-            if not (commands := findall(r"(?m)^  ([\w-]+)", listing)):
-                raise ValueError("`mise --help` lists no command")
-
-            aliases = " ".join(findall(r"\[aliases:\s+([^\]]+)\]", listing))
+            if not commands:
+                raise ValueError("`mise usage` lists no command")
 
             return cls(
-                commands = frozenset(commands + findall(r"[\w-]+", aliases)),
+                commands = frozenset(commands),
                 issues   = TaskValidation.model_validate_json(report.stdout).issues,
                 tasks    = tasks
             )

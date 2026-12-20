@@ -1,18 +1,18 @@
 import { type Grid, spriteMarkup } from '../drawing/sprites.ts'
-import * as identity               from '../identity/identity.ts'
-import type { Episode, Term }      from './episode.ts'
-import type { Stance }             from './gait.ts'
-import * as rooms                  from './rooms.ts'
+import * as identity from '../identity/identity.ts'
+import type { Episode, Term } from './episode.ts'
+import type { Stance } from './gait.ts'
+import * as rooms from './rooms.ts'
 
 /**
  * Someone standing in a room, or a Poké Ball on Oak's table, beside the way it
  * faces and the stance of its walk it shows.
  */
 export interface Actor {
-  at     : rooms.Square
-  facing : rooms.Direction
-  name   : Sprite
-  stance : Stance
+  at: rooms.Square
+  facing: rooms.Direction
+  name: Sprite
+  stance: Stance
 }
 
 /**
@@ -20,8 +20,8 @@ export interface Actor {
  * left turns to face right.
  */
 export interface Pose {
-  grid     : Grid
-  mirrored : boolean
+  grid: Grid
+  mirrored: boolean
 }
 
 /**
@@ -36,10 +36,10 @@ export type Sprite = keyof identity.Identity['sprites']
  * `data/sprites/facings.asm` lines 3 to 18.
  */
 const FACING: Readonly<Record<rooms.Direction, readonly [standing: number, walking: number]>> = {
-  down  : [0, 3],
-  left  : [2, 5],
-  right : [2, 5],
-  up    : [1, 4]
+  down: [0, 3],
+  left: [2, 5],
+  right: [2, 5],
+  up: [1, 4]
 }
 
 /**
@@ -47,9 +47,9 @@ const FACING: Readonly<Record<rooms.Direction, readonly [standing: number, walki
  * places them, each facing the way the game first draws them.
  */
 export const PEOPLE = {
-  mom   : { at: [5, 4], facing: 'left', name: 'mom', stance: 'standing' },
-  oak   : { at: [5, 2], facing: 'down', name: 'oak', stance: 'standing' },
-  rival : { at: [4, 3], facing: 'down', name: 'rival', stance: 'standing' }
+  mom: { at: [5, 4], facing: 'left', name: 'mom', stance: 'standing' },
+  oak: { at: [5, 2], facing: 'down', name: 'oak', stance: 'standing' },
+  rival: { at: [4, 3], facing: 'down', name: 'rival', stance: 'standing' }
 } as const satisfies Record<string, Actor>
 
 /**
@@ -62,25 +62,31 @@ const STEP_DOT = '<svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="3" fill="cur
  * Poké Ball for the goal, and none for a new position, which the dot marks.
  */
 const TERM_SPRITES = {
-  goal      : 'ball',
-  milestone : 'oak',
-  novelty   : null
+  goal: 'ball',
+  milestone: 'oak',
+  novelty: null
 } as const satisfies Record<Term, Sprite | null>
 
 /**
  * The Poké Balls on Oak's table.
  */
-const balls: readonly Actor[] = rooms.RULES.lab.balls
-  .map(at => ({ at, facing: 'down', name: 'ball', stance: 'standing' }))
+const balls: readonly Actor[] = rooms.RULES.lab.balls.map((at) => ({
+  at,
+  facing: 'down',
+  name: 'ball',
+  stance: 'standing'
+}))
 
 /**
  * Every pose of every sprite in each stance of its walk in each direction,
  * built once as the module loads.
  */
-const poses = Object.fromEntries(Object.entries(identity.IDENTITY.sprites).map(([name, { frames }]) => [
-  name,
-  Object.fromEntries(rooms.DIRECTIONS.map(facing => [facing, posesOf(frames, facing)]))
-])) as Readonly<Record<Sprite, Readonly<Record<rooms.Direction, Readonly<Record<Stance, Pose>>>>>>
+const poses = Object.fromEntries(
+  Object.entries(identity.IDENTITY.sprites).map(([name, { frames }]) => [
+    name,
+    Object.fromEntries(rooms.DIRECTIONS.map((facing) => [facing, posesOf(frames, facing)]))
+  ])
+) as Readonly<Record<Sprite, Readonly<Record<rooms.Direction, Readonly<Record<Stance, Pose>>>>>>
 
 /**
  * Chooses the frames of `frames` a sprite shows facing `facing` in each stance
@@ -91,12 +97,12 @@ const poses = Object.fromEntries(Object.entries(identity.IDENTITY.sprites).map((
  */
 function posesOf(frames: readonly Grid[], facing: rooms.Direction): Readonly<Record<Stance, Pose>> {
   const standing = frames[FACING[facing][0]] ?? frames[0]!
-  const walking  = frames[FACING[facing][1]]
+  const walking = frames[FACING[facing][1]]
   const mirrored = facing === 'right'
   return {
-    mirrored : walking ? { grid: walking, mirrored: facing !== 'left' } : { grid: standing, mirrored },
-    standing : { grid: standing, mirrored },
-    walking  : { grid: walking ?? standing, mirrored }
+    mirrored: walking ? { grid: walking, mirrored: facing !== 'left' } : { grid: standing, mirrored },
+    standing: { grid: standing, mirrored },
+    walking: { grid: walking ?? standing, mirrored }
   }
 }
 
@@ -106,15 +112,15 @@ function posesOf(frames: readonly Grid[], facing: rooms.Direction): Readonly<Rec
  * the table, and Oak at `leaderAt` in `stance` while he leads Blue there.
  */
 export function actorsOf(
-  episode   : Pick<Episode, 'chosen' | 'leader' | 'place'>,
-  leaderAt? : rooms.Square,
-  stance    : Stance = 'standing'
+  episode: Pick<Episode, 'chosen' | 'leader' | 'place'>,
+  leaderAt?: rooms.Square,
+  stance: Stance = 'standing'
 ): Actor[] {
-  const leader          = episode.leader?.place === episode.place ? episode.leader : null
+  const leader = episode.leader?.place === episode.place ? episode.leader : null
   const actors: Actor[] = []
   if (episode.place === 'house') actors.push(PEOPLE.mom)
   if (episode.place === 'lab') {
-    const table = balls.filter(ball => !episode.chosen || !rooms.same(ball.at, episode.chosen))
+    const table = balls.filter((ball) => !episode.chosen || !rooms.same(ball.at, episode.chosen))
     if (!leader) actors.push(PEOPLE.oak)
     actors.push(PEOPLE.rival, ...table)
   }
@@ -136,7 +142,7 @@ export function frameFor(name: Sprite, facing: rooms.Direction, stance: Stance =
  */
 export function spriteMark(name: Sprite, fills: readonly string[] = identity.spriteShades): string {
   const { grid } = frameFor(name, 'down')
-  const markup   = spriteMarkup(grid, { fills, size: 1, x: 0, y: 0 })
+  const markup = spriteMarkup(grid, { fills, size: 1, x: 0, y: 0 })
   return `<svg viewBox="0 0 ${grid.length} ${grid.length}" shape-rendering="crispEdges">${markup}</svg>`
 }
 

@@ -45,7 +45,7 @@ export function fixed(value: number, places: number, sign: 'auto' | 'exceptZero'
  * and a closing "and", as a sentence lists them.
  */
 export function listed(values: readonly number[]): string {
-  return andList.format(values.map(value => count(value)))
+  return andList.format(values.map((value) => count(value)))
 }
 
 /**

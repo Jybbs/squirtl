@@ -18,21 +18,21 @@ from dataclasses import dataclass, fields
 from json        import loads
 from os          import environ
 from pathlib     import Path
-from subprocess  import run
+from re          import fullmatch
+from subprocess  import CompletedProcess, run
 from sys         import stderr
 from tomllib     import loads as read_toml
 from typing      import Self
 
 
-def mise(*args: str) -> str:
+def mise(*args: str) -> CompletedProcess[str]:
     """
     Runs `mise` with `args`, under `MISE_QUIET` and `MISE_VERBOSE` so a
     reader's debug logging leaves only errors on standard error, which tells
     an error apart from the exit 1 `mise audit` takes on an advisory.
 
     Returns:
-        What `mise` printed to standard output, the task stopping on what it
-        printed to standard error, or where it printed nothing.
+        The process result, stopping on diagnostics or an empty report.
     """
     result = run(
         ["mise", *args],
@@ -44,7 +44,14 @@ def mise(*args: str) -> str:
     if result.stderr or not result.stdout:
         raise SystemExit(result.stderr.strip() or f"mise {args[0]} printed nothing")
 
-    return result.stdout
+    return result
+
+
+def text(value: object) -> bool:
+    """
+    Checks that a report field contains nonempty text.
+    """
+    return isinstance(value, str) and bool(value.strip())
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -88,7 +95,14 @@ class Advisory:
             )
 
         line   = ".".join(self.version.split(".")[:2])
-        newest = mise("latest", f"{self.tool}@{line}").strip()
+        latest = mise("latest", f"{self.tool}@{line}")
+        newest = latest.stdout.strip()
+        if (
+            latest.returncode
+            or not fullmatch(r"\d+\.\d+\.\d+", newest)
+            or not newest.startswith(f"{line}.")
+        ):
+            raise SystemExit("mise latest failed to resolve a release")
 
         if (
             newest     == self.version
@@ -118,7 +132,10 @@ class Audit:
         """
         Tells whether the audit reports the advisory whose id is `key`.
         """
-        return any(advisory.id == key for advisory in self.advisories)
+        return (
+            not self.unchecked
+            and any(advisory.id == key for advisory in self.advisories)
+        )
 
     @classmethod
     def from_mise(cls, *tools: str) -> Self:
@@ -130,16 +147,36 @@ class Audit:
         config = Path(environ["MISE_PROJECT_ROOT"], ".mise/config.toml")
         tools  = tools or tuple(read_toml(config.read_text(encoding="utf-8"))["tools"])
 
-        audit = loads(mise("audit", "--json", *tools))
+        result = mise("audit", "--json", *tools)
+        try:
+            report    = loads(result.stdout)
+            findings  = report["vulnerabilities"]
+            unchecked = report["unchecked"]
+            if not isinstance(findings, list) or not isinstance(unchecked, list):
+                raise ValueError
+            for item in [*findings, *unchecked]:
+                if not text(item["tool"]) or not text(item["version"]):
+                    raise ValueError
+            for item in findings:
+                if not text(item["id"]) or not text(item["summary"]):
+                    raise ValueError
+                for key in ("aliases", "fixed"):
+                    if not isinstance(item[key], list) or not all(map(text, item[key])):
+                        raise ValueError
+        except (KeyError, TypeError, ValueError) as error:
+            raise SystemExit("Malformed mise audit report") from error
+
+        if result.returncode != int(bool(findings)):
+            raise SystemExit(f"mise audit failed with status {result.returncode}")
 
         return cls(
             [
                 Advisory(
                     **{field.name: finding[field.name] for field in fields(Advisory)}
                 )
-                for finding in audit["vulnerabilities"]
+                for finding in findings
             ],
-            [f"{tool['tool']} {tool['version']}" for tool in audit["unchecked"]]
+            [f"{tool['tool']} {tool['version']}" for tool in unchecked]
         )
 
     def report(self) -> int:

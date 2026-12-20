@@ -1,8 +1,8 @@
-import { termMark }                   from '../../game/actors.ts'
+import { termMark } from '../../game/actors.ts'
 import { type EventFlag, eventFlags } from '../../game/flags.ts'
-import EVENTS                         from '../../rendered/events.json' with { type: 'json' }
-import * as numbers                   from '../../widgets/numbers.ts'
-import * as sees                      from '../sees.ts'
+import EVENTS from '../../rendered/events.json' with { type: 'json' }
+import * as numbers from '../../widgets/numbers.ts'
+import * as sees from '../sees.ts'
 
 /**
  * One event flag the network reads beside the mark of the term it pays.
@@ -16,9 +16,9 @@ export interface FlagMark extends EventFlag {
  * beside its name for a screen reader and the tag set over it.
  */
 export interface FrameName {
-  back  : number
-  label : string
-  tag   : string
+  back: number
+  label: string
+  tag: string
 }
 
 /**
@@ -26,8 +26,8 @@ export interface FrameName {
  * the game never sets, its index in `wEventFlags` beside its name on a widget.
  */
 export interface PastFlag {
-  index : number
-  name  : string
+  index: number
+  name: string
 }
 
 /**
@@ -35,9 +35,9 @@ export interface PastFlag {
  * the package's `Event` gives the flag.
  */
 const PAST = {
-  EVENT_BATTLED_RIVAL_IN_OAKS_LAB : 'Battled the rival',
-  EVENT_GOT_OAKS_PARCEL           : 'Got Oak’s parcel',
-  EVENT_GOT_POKEDEX               : 'Got the Pokédex'
+  EVENT_BATTLED_RIVAL_IN_OAKS_LAB: 'Battled the rival',
+  EVENT_GOT_OAKS_PARCEL: 'Got Oak’s parcel',
+  EVENT_GOT_POKEDEX: 'Got the Pokédex'
 } as const
 
 /**
@@ -45,15 +45,14 @@ const PAST = {
  * sets out, the caption set beneath its drawing.
  */
 export function captionsOf(
-  observing : sees.Observing = sees.OBSERVING
+  observing: sees.Observing = sees.OBSERVING
 ): Record<keyof ReturnType<typeof sees.bytesOf>, string> {
   const { frame, grid, stack } = observing
-  const bytes                  = sees.bytesOf(observing)
+  const bytes = sees.bytesOf(observing)
   return {
-    flags  : `${bytes.flags}, in the order the opening sets them · ${numbers.count(bytes.flags)} bytes`,
-    frames : `${stack} × ${frame.height} × ${frame.width}, `
-           + `newest last · ${numbers.count(bytes.frames)} bytes`,
-    grid   : `${grid} × ${grid}, Blue at the center · ${numbers.count(bytes.grid)} bytes`
+    flags: `${bytes.flags}, in the order the opening sets them · ${numbers.count(bytes.flags)} bytes`,
+    frames: `${stack} × ${frame.height} × ${frame.width}, newest last · ${numbers.count(bytes.frames)} bytes`,
+    grid: `${grid} × ${grid}, Blue at the center · ${numbers.count(bytes.grid)} bytes`
   }
 }
 
@@ -62,7 +61,7 @@ export function captionsOf(
  * network reads the flags.
  */
 export function flagsOf(): FlagMark[] {
-  return eventFlags.map(each => Object.assign({ mark: termMark(each.term) }, each))
+  return eventFlags.map((each) => Object.assign({ mark: termMark(each.term) }, each))
 }
 
 /**
@@ -85,5 +84,6 @@ export function frameNamesOf(observing: sees.Observing = sees.OBSERVING): FrameN
  */
 export function pastOf(): PastFlag[] {
   return EVENTS.flatMap(({ index, name, term }) =>
-    term ? [] : [{ index, name: PAST[name as keyof typeof PAST] }])
+    term ? [] : [{ index, name: PAST[name as keyof typeof PAST] }]
+  )
 }

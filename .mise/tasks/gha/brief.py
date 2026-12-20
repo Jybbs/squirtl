@@ -13,8 +13,8 @@ the jobs its `🎒 Brief` gate waited on, as the `gha:brief` task every gate
 job runs. `Brief` reads each job it waited on as a `Job` and fills in the
 template `.github/scripts/summaries/` holds under the name of the running
 workflow's file, or `base.md.j2` where it holds none, beside a table of the
-tasks the jobs' `.cache/reports` files hold. The task exits 1 where any job
-ended in anything but success.
+tasks the jobs' `.cache/reports` files hold. The task accepts only those
+skips the draft state or path selection calls for.
 """
 
 from contextlib  import nullcontext
@@ -35,6 +35,7 @@ class Brief:
     """
 
     commit     : str
+    draft      : bool
     file       : Path
     needs      : dict[str, Job]
     ref        : str
@@ -45,9 +46,25 @@ class Brief:
     @property
     def passed(self) -> bool:
         """
-        Tells whether every job the gate waited on succeeded.
+        Checks that every selected job succeeded and only jobs excluded by
+        the pull request's draft state or its diff were skipped.
         """
-        return all(job.succeeded for job in self.needs.values())
+        optional = set()
+        if self.file.name == "ci.yml":
+            if self.draft:
+                optional.update(
+                    ("check", "paths", "python", "suite", "combine", "site")
+                )
+            elif paths := self.needs.get("paths"):
+                if paths.outputs.get("python") == "false":
+                    optional.update(("python", "suite", "combine"))
+                if paths.outputs.get("site") == "false":
+                    optional.add("site")
+
+        return all(
+            job.succeeded or name in optional and job.result == "skipped"
+            for name, job in self.needs.items()
+        )
 
     @property
     def reports(self) -> dict[str, str]:
@@ -62,7 +79,7 @@ class Brief:
             name: url
             for job in self.needs.values()
             for name, url in job.outputs.items()
-            if name.endswith("coverage")
+            if url and name.endswith("coverage")
         }
 
     @property
@@ -118,6 +135,7 @@ class Brief:
         """
         return cls(
             commit = environ.get("COMMIT") or environ["GITHUB_SHA"],
+            draft  = environ.get("DRAFT") == "true",
             file   = Path(environ["GITHUB_WORKFLOW_REF"].partition("@")[0]),
             needs  = {
                 name: Job(**job) for name, job in loads(environ["NEEDS"]).items()

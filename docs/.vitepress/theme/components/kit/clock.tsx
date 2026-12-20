@@ -8,10 +8,10 @@ import { IDENTITY } from '../../../lib/identity/identity.ts'
  * on its leading edge.
  */
 const CLOCK_CHIP = {
-  baseline : 14,
-  corner   : IDENTITY.lengths.radii['1'],
-  height   : 20,
-  rule     : IDENTITY.lengths.borders.bar
+  baseline: 14,
+  corner: IDENTITY.lengths.radii['1'],
+  height: 20,
+  rule: IDENTITY.lengths.borders.bar
 } as const
 
 /**

@@ -1348,11 +1348,11 @@ def test_a_site_lift_with_no_listed_time_stays_undated(
     """
     checkout({"package.json": dumps({"devDependencies": {"@types/node": "26.6.5"}})})
     fp.register(
-        ["bun", "outdated", "--config=.mise/bunfig.toml"],
+        ["bun", "--no-orphans", "outdated", "--config=.mise/bunfig.toml"],
         stdout = "| @types/node (dev) | 26.6.5 | 26.6.5 | 26.7.0 |"
     )
     fp.register(
-        ["bun", "info", "@types/node", "time", "--json"],
+        ["bun", "--no-orphans", "info", "@types/node", "time", "--json"],
         stdout = dumps({"created": "2020-01-01T00:00:00Z"})
     )
 
@@ -1470,8 +1470,8 @@ def test_a_site_package_named_for_the_deployer_takes_the_manifests_route(
     """
     fp.register(
         [
-            "bun", "update", "--latest", "--exact",
-            "--lockfile-only", "--config=.mise/bunfig.toml", "wrangler"
+            "bun", "--no-orphans", "update", "--latest",
+            "--exact", "--lockfile-only", "--config=.mise/bunfig.toml", "wrangler"
         ]
     )
 
@@ -1479,7 +1479,7 @@ def test_a_site_package_named_for_the_deployer_takes_the_manifests_route(
         lifts = (lift_of("wrangler 4.151.3 4.200.0", home=Path("package.json")),)
     ).write(Checkout(root=tmp_path))
 
-    assert fp.call_count(["bun", "update", fp.any()]) == 1
+    assert fp.call_count(["bun", "--no-orphans", "update", fp.any()]) == 1
 
 
 def test_a_site_write_of_wrangler_alone_runs_no_bun_add(
@@ -1520,14 +1520,15 @@ def test_a_site_write_pins_each_package_and_the_deploy_step(
     checkout({str(path): WORKFLOW})
     fp.register(
         [
-            "bun", "update", "--latest", "--exact",
-            "--lockfile-only", "--config=.mise/bunfig.toml", "oxlint"
+            "bun", "--no-orphans", "update", "--latest",
+            "--exact", "--lockfile-only", "--config=.mise/bunfig.toml", "oxlint"
         ]
     )
     fp.register(
         [
-            "bun", "add", "--dev", "--exact",
-            "--lockfile-only", "--config=.mise/bunfig.toml", "vitepress@2.0.0-alpha.21"
+            "bun", "--no-orphans", "add",
+            "--dev", "--exact", "--lockfile-only",
+            "--config=.mise/bunfig.toml", "vitepress@2.0.0-alpha.21"
         ]
     )
 
@@ -2860,7 +2861,7 @@ def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
         {".github/workflows/pages.yml": WORKFLOW, "package.json": SITE}
     )
     fp.register(
-        ["bun", "outdated", "--config=.mise/bunfig.toml"],
+        ["bun", "--no-orphans", "outdated", "--config=.mise/bunfig.toml"],
         stdout = dedent(
             """\
             |--------------------------------------------------------|
@@ -2876,18 +2877,18 @@ def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
         )
     )
     fp.register(
-        ["bun", "info", "vitepress", "dist-tags", "--json"],
+        ["bun", "--no-orphans", "info", "vitepress", "dist-tags", "--json"],
         stdout = dumps({"latest": "1.6.4", "next": "2.0.0-alpha.21"})
     )
     fp.register(
-        ["bun", "info", "wrangler", "dist-tags", "--json"],
+        ["bun", "--no-orphans", "info", "wrangler", "dist-tags", "--json"],
         stdout = dumps({"latest": "4.200.0"})
     )
 
     fresh = datetime.now(UTC) - timedelta(hours=2)
 
     fp.register(
-        ["bun", "info", "oxlint", "time", "--json"],
+        ["bun", "--no-orphans", "info", "oxlint", "time", "--json"],
         stdout = dumps(
             {
                 "1.2.0"      : "2026-10-01T00:00:00Z",
@@ -2904,7 +2905,7 @@ def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
         ("wrangler", "4.200.0")
     ):
         fp.register(
-            ["bun", "info", name, "time", "--json"],
+            ["bun", "--no-orphans", "info", name, "time", "--json"],
             stdout = dumps(
                 {"created": "2020-01-01T00:00:00Z", newest: "2026-10-01T00:00:00Z"}
             )
@@ -2932,7 +2933,10 @@ def test_the_site_lists_young_tags_as_waiting_when_no_lift_qualifies(
     the window even when neither appears in the report from `bun outdated`.
     """
     checkout({".github/workflows/pages.yml": WORKFLOW, "package.json": SITE})
-    fp.register(["bun", "outdated", "--config=.mise/bunfig.toml"], stdout="")
+    fp.register(
+        ["bun", "--no-orphans", "outdated", "--config=.mise/bunfig.toml"],
+        stdout = ""
+    )
     fresh = datetime.now(UTC) - timedelta(hours=1)
 
     for name, tag, version in (
@@ -2940,11 +2944,11 @@ def test_the_site_lists_young_tags_as_waiting_when_no_lift_qualifies(
         ("wrangler", "latest", "4.200.0")
     ):
         fp.register(
-            ["bun", "info", name, "dist-tags", "--json"],
+            ["bun", "--no-orphans", "info", name, "dist-tags", "--json"],
             stdout = dumps({tag: version})
         )
         fp.register(
-            ["bun", "info", name, "time", "--json"],
+            ["bun", "--no-orphans", "info", name, "time", "--json"],
             stdout = dumps({version: fresh.isoformat()})
         )
 

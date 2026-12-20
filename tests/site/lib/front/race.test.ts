@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import * as race    from '../../../../docs/.vitepress/lib/front/race.ts'
-import { EPISODE }  from '../../../../docs/.vitepress/lib/game/episode.ts'
+import * as race from '../../../../docs/.vitepress/lib/front/race.ts'
+import { EPISODE } from '../../../../docs/.vitepress/lib/game/episode.ts'
 import { IDENTITY } from '../../../../docs/.vitepress/lib/identity/identity.ts'
 
 /**
@@ -11,19 +11,19 @@ const RACE = race.raceOf()
 
 describe('raceOf', () => {
   it('plays each player’s episodes under the evaluation’s seeds, as many as the settings declare', () => {
-    expect(race.RACERS.map(racer => RACE[racer].length)).toStrictEqual([30, 30])
+    expect(race.RACERS.map((racer) => RACE[racer].length)).toStrictEqual([30, 30])
   })
 
   it('has the agent’s stand-in reach the starter in every episode, and random presses in fewer', () => {
-    const reached = race.RACERS.map(racer => race.reachedBy(RACE[racer], EPISODE.limit))
+    const reached = race.RACERS.map((racer) => race.reachedBy(RACE[racer], EPISODE.limit))
 
     expect(reached).toStrictEqual([30, 8])
   })
 
   it('ends every episode random presses never reach the starter in at the episode’s limit', () => {
-    const missed = RACE.random.filter(outcome => !outcome.reached)
+    const missed = RACE.random.filter((outcome) => !outcome.reached)
 
-    expect(new Set(missed.map(outcome => outcome.steps))).toStrictEqual(new Set([EPISODE.limit]))
+    expect(new Set(missed.map((outcome) => outcome.steps))).toStrictEqual(new Set([EPISODE.limit]))
   })
 
   it('plays the same race again from the same seeds, and another from others', () => {
@@ -80,8 +80,9 @@ describe('stepsTo', () => {
 
 describe('PLAYERS', () => {
   it('names the agent and then random presses, each in a role the identity gives a hue', () => {
-    expect(race.PLAYERS.map(player => [player.name, player.role in IDENTITY.roles])).toStrictEqual([
-      ['The agent', true], ['Random presses', true]
+    expect(race.PLAYERS.map((player) => [player.name, player.role in IDENTITY.roles])).toStrictEqual([
+      ['The agent', true],
+      ['Random presses', true]
     ])
   })
 })
@@ -89,8 +90,11 @@ describe('PLAYERS', () => {
 describe('scoresOf', () => {
   it('sets each player beside the episodes that had reached the starter and their mean steps', () => {
     const drawn = {
-      agent  : [{ reached: true, steps: 10 }, { reached: true, steps: 21 }],
-      random : [{ reached: false, steps: EPISODE.limit }]
+      agent: [
+        { reached: true, steps: 10 },
+        { reached: true, steps: 21 }
+      ],
+      random: [{ reached: false, steps: EPISODE.limit }]
     }
 
     expect(race.scoresOf(15, drawn)).toStrictEqual([

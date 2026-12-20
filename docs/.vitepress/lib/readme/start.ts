@@ -1,9 +1,9 @@
-import { fitCell }      from '../cards/cards.ts'
-import { dotText }      from '../drawing/dots.ts'
+import { fitCell } from '../cards/cards.ts'
+import { dotText } from '../drawing/dots.ts'
 import { spriteMarkup } from '../drawing/sprites.ts'
-import { frameFor }     from '../game/actors.ts'
-import * as identity    from '../identity/identity.ts'
-import { logoColors }   from '../marks/logo.ts'
+import { frameFor } from '../game/actors.ts'
+import * as identity from '../identity/identity.ts'
+import { logoColors } from '../marks/logo.ts'
 
 /**
  * How each card of Start Here is drawn, in its image's pixels: the image's
@@ -14,12 +14,12 @@ import { logoColors }   from '../marks/logo.ts'
  * each of the sprite's own.
  */
 interface Start {
-  ball  : number
-  block : { inset: number, radius: number, side: number, x: number, y: number }
-  card  : { radius: number, x: number }
-  image : { height: number, width: number }
-  trail : { dot: number, legs: number, pitch: number, run: number, x: number, y: number }
-  word  : { room: number, x: number, y: number }
+  ball: number
+  block: { inset: number; radius: number; side: number; x: number; y: number }
+  card: { radius: number; x: number }
+  image: { height: number; width: number }
+  trail: { dot: number; legs: number; pitch: number; run: number; x: number; y: number }
+  word: { room: number; x: number; y: number }
 }
 
 /**
@@ -29,21 +29,21 @@ interface Start {
  * none where it runs level.
  */
 export interface StartCard {
-  folder : identity.Folder
-  rise   : -1 | 0 | 1
-  word   : string
+  folder: identity.Folder
+  rise: -1 | 0 | 1
+  word: string
 }
 
 /**
  * Start Here as the README carries it, each card an image of 260 by 150.
  */
 const START: Start = {
-  ball  : 1.5,
-  block : { inset: 4, radius: 11, side: 40, x: 14, y: 80 },
-  card  : { radius: 14, x: 4 },
-  image : { height: 150, width: 260 },
-  trail : { dot: 6, legs: 3, pitch: 18, run: 3, x: 66, y: 100 },
-  word  : { room: 200, x: 20, y: 46 }
+  ball: 1.5,
+  block: { inset: 4, radius: 11, side: 40, x: 14, y: 80 },
+  card: { radius: 14, x: 4 },
+  image: { height: 150, width: 260 },
+  trail: { dot: 6, legs: 3, pitch: 18, run: 3, x: 66, y: 100 },
+  word: { room: 200, x: 20, y: 46 }
 }
 
 /**
@@ -82,47 +82,51 @@ function trailOf(rise: number, trail: Start['trail']): [x: number, y: number][] 
  */
 export function drawStartCard(card: StartCard, scheme: identity.Scheme, start: Start = START): string {
   const { ball, block, image, trail, word } = start
-  const hue                                 = identity.sectionHue(card.folder)
-  const steps                               = identity.IDENTITY.hues[hue][scheme]
-  const mark                                = identity.IDENTITY.marks[hue][scheme]
-  const shades                              = steps.shades
-  const dark                                = scheme === 'dark'
-  const thirds                              = [shades[3]!, mark, dark ? steps.pale : steps.deep]
-  const ballFills                           = [
-    dark ? steps.pale : identity.hexOf('ground-lift'), shades[dark ? 3 : 2]!, mark, identity.hexOf('dark')
-  ]
-  const fits     = START_CARDS.map(each => fitCell(each.word, Number.POSITIVE_INFINITY, word.room))
-  const cell     = Math.min(...fits)
-  const dots     = trailOf(card.rise, trail)
-  const [end]    = dots.splice(-1) as [[number, number]]
-  const sprite   = identity.IDENTITY.sprites.ball.frames[0]!
+  const hue = identity.sectionHue(card.folder)
+  const steps = identity.IDENTITY.hues[hue][scheme]
+  const mark = identity.IDENTITY.marks[hue][scheme]
+  const shades = steps.shades
+  const dark = scheme === 'dark'
+  const thirds = [shades[3]!, mark, dark ? steps.pale : steps.deep]
+  const light = dark ? steps.pale : identity.hexOf('ground-lift')
+  const ballFills = [light, shades[dark ? 3 : 2]!, mark, identity.hexOf('dark')]
+  const fits = START_CARDS.map((each) => fitCell(each.word, Number.POSITIVE_INFINITY, word.room))
+  const cell = Math.min(...fits)
+  const dots = trailOf(card.rise, trail)
+  const [end] = dots.splice(-1) as [[number, number]]
+  const sprite = identity.IDENTITY.sprites.ball.frames[0]!
   const ballSide = ball * sprite.length
-  const player   = frameFor('player', 'right', 'walking')
+  const player = frameFor('player', 'right', 'walking')
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${image.width}" height="${image.height}" `
-       + `viewBox="0 0 ${image.width} ${image.height}" role="img" aria-label="${card.word}">`
-       + `<rect x="${start.card.x}" width="${image.width - 2 * start.card.x}" height="${image.height}" `
-       + `rx="${start.card.radius}" fill="${shades[0]}"/>`
-       + dotText(card.word, { cell, fill: mark, x: word.x, y: word.y })
-       + dots.map(([x, y], n) =>
-           `<circle cx="${x}" cy="${y}" r="${trail.dot}" fill="${thirds[Math.floor(3 * n / dots.length)]}"/>`)
-         .join('')
-       + spriteMarkup(sprite, {
-         fills : ballFills,
-         size  : ball,
-         x     : end[0] - ballSide / 2,
-         y     : end[1] - ballSide / 2
-       })
-       + `<rect x="${block.x}" y="${block.y}" width="${block.side}" height="${block.side}" `
-       + `rx="${block.radius}" fill="${logoColors(scheme).block}"/>`
-       + spriteMarkup(player.grid, {
-         fills  : identity.spriteShades,
-         mirror : player.mirrored,
-         size   : (block.side - 2 * block.inset) / player.grid.length,
-         x      : block.x + block.inset,
-         y      : block.y + block.inset
-       })
-       + '</svg>'
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${image.width}" height="${image.height}" ` +
+    `viewBox="0 0 ${image.width} ${image.height}" role="img" aria-label="${card.word}">` +
+    `<rect x="${start.card.x}" width="${image.width - 2 * start.card.x}" height="${image.height}" ` +
+    `rx="${start.card.radius}" fill="${shades[0]}"/>` +
+    dotText(card.word, { cell, fill: mark, x: word.x, y: word.y }) +
+    dots
+      .map(
+        ([x, y], n) =>
+          `<circle cx="${x}" cy="${y}" r="${trail.dot}" fill="${thirds[Math.floor((3 * n) / dots.length)]}"/>`
+      )
+      .join('') +
+    spriteMarkup(sprite, {
+      fills: ballFills,
+      size: ball,
+      x: end[0] - ballSide / 2,
+      y: end[1] - ballSide / 2
+    }) +
+    `<rect x="${block.x}" y="${block.y}" width="${block.side}" height="${block.side}" ` +
+    `rx="${block.radius}" fill="${logoColors(scheme).block}"/>` +
+    spriteMarkup(player.grid, {
+      fills: identity.spriteShades,
+      mirror: player.mirrored,
+      size: (block.side - 2 * block.inset) / player.grid.length,
+      x: block.x + block.inset,
+      y: block.y + block.inset
+    }) +
+    '</svg>'
+  )
 }
 
 /**

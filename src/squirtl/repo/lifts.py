@@ -1231,7 +1231,7 @@ class SiteLifts(Manager):
         """
         Reads `field` of the package `name` through `bun info`, as `shape`.
         """
-        return parsed(shape, "bun", "info", name, field, "--json")
+        return parsed(shape, "bun", "--no-orphans", "info", name, field, "--json")
 
     @classmethod
     def read(cls) -> Self:
@@ -1250,7 +1250,7 @@ class SiteLifts(Manager):
                 r"(?m)^\| (?P<name>[@\w]\S*)(?: \(\w+\))? +\| \S+ +\| \S+ +\| "
                 r"(?P<latest>\d\S*)(?P<star> \*)? +\|$",
                 check_output(
-                    ["bun", "outdated", "--config=.mise/bunfig.toml"],
+                    ["bun", "--no-orphans", "outdated", "--config=.mise/bunfig.toml"],
                     text = True
                 )
             )
@@ -1334,6 +1334,7 @@ class SiteLifts(Manager):
             if lifts:
                 checkout.run(
                     "bun",
+                    "--no-orphans",
                     *command,
                     "--exact",
                     "--lockfile-only",

@@ -5,12 +5,12 @@ import { type Hue, type Role, roleHue } from '../identity/identity.ts'
  * takes, the game's mark, a quiet note, and its value.
  */
 export interface ChipContent {
-  name   : string
-  hue?   : Hue | null
-  mark?  : string
-  note?  : string | null
-  role?  : Role | 'none'
-  value? : string | null
+  name: string
+  hue?: Hue | null
+  mark?: string
+  note?: string | null
+  role?: Role | 'none'
+  value?: string | null
 }
 
 /**
@@ -19,8 +19,8 @@ export interface ChipContent {
  * where the key sets figures under its heads.
  */
 export interface KeyEntry extends ChipContent {
-  figures? : KeyFigures
-  label?   : string
+  figures?: KeyFigures
+  label?: string
 }
 
 /**

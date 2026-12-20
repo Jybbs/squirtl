@@ -1,13 +1,13 @@
 import { defineComponent, ref } from 'vue'
 
-import { padMark, pressName }             from '../../../lib/game/pad.ts'
-import * as step                          from '../../../lib/methods/step.ts'
-import { useStepPlayback }                from '../../../lib/methods/step/playback.ts'
+import { padMark, pressName } from '../../../lib/game/pad.ts'
+import * as step from '../../../lib/methods/step.ts'
+import { useStepPlayback } from '../../../lib/methods/step/playback.ts'
 import { HEIGHT, PITCH, WIDTH, useSheet } from '../../../lib/methods/step/sheet.ts'
-import { Chip }                           from '../kit/chip.tsx'
-import { ROLES }                          from '../kit/hues.ts'
-import { OVER, Slider }                   from '../kit/slider.tsx'
-import { DETAIL }                         from '../kit/widget.ts'
+import { Chip } from '../kit/chip.tsx'
+import { ROLES } from '../kit/hues.ts'
+import { OVER, Slider } from '../kit/slider.tsx'
+import { DETAIL } from '../kit/widget.ts'
 
 /**
  * The marks the sheet's key names, drawn as the sheet draws them: the bar over
@@ -15,12 +15,14 @@ import { DETAIL }                         from '../kit/widget.ts'
  * frame run but never drawn, and the ring round the frame PyBoy draws.
  */
 const MARKS = {
-  bar   : '<svg viewBox="0 0 16 16"><rect x="1" y="6" width="14" height="4" fill="currentColor"/></svg>',
-  dot   : '<svg viewBox="0 0 16 16"><rect x="6" y="6" width="4" height="4" fill="currentColor"/></svg>',
-  drawn : '<svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" fill="none" '
-        + 'stroke="currentColor" stroke-width="2"/></svg>',
-  run   : '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" fill="currentColor" '
-        + 'opacity="0.4"/></svg>'
+  bar: '<svg viewBox="0 0 16 16"><rect x="1" y="6" width="14" height="4" fill="currentColor"/></svg>',
+  dot: '<svg viewBox="0 0 16 16"><rect x="6" y="6" width="4" height="4" fill="currentColor"/></svg>',
+  drawn:
+    '<svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" fill="none" ' +
+    'stroke="currentColor" stroke-width="2"/></svg>',
+  run:
+    '<svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" fill="currentColor" ' +
+    'opacity="0.4"/></svg>'
 }
 
 /**
@@ -39,9 +41,10 @@ const KEY = [
  * for its slider.
  */
 const WORDS = {
-  sheet  : 'The frames of ten steps, a row a step and a column a frame, the seventeenth of each row the one '
-         + 'PyBoy draws',
-  slider : 'The frame the sheet stands at, a row a step and a column a frame'
+  sheet:
+    'The frames of ten steps, a row a step and a column a frame, the seventeenth of each row the one ' +
+    'PyBoy draws',
+  slider: 'The frame the sheet stands at, a row a step and a column a frame'
 }
 
 /**
@@ -50,7 +53,7 @@ const WORDS = {
  */
 function drawMarks(at: number) {
   const { cell, gap } = step.SHEET
-  const now           = step.cellOf(at)
+  const now = step.cellOf(at)
   return (
     <svg aria-hidden="true" class="absolute inset-0 block size-full" viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
       {step.STEPS.map((each, s) => drawRow(at, each, s))}
@@ -76,8 +79,8 @@ function drawMarks(at: number) {
  */
 function drawRow(at: number, each: step.SheetStep, s: number) {
   const { cell, gap } = step.SHEET
-  const fade          = 'motion-safe:transition-opacity'
-  const y             = s * PITCH + gap / 2
+  const fade = 'motion-safe:transition-opacity'
+  const y = s * PITCH + gap / 2
   return [
     ...each.frames.map((_, f) => (
       <rect
@@ -98,9 +101,9 @@ function drawRow(at: number, each: step.SheetStep, s: number) {
       x={(step.FRAMES - 1) * PITCH + gap / 2 + 1}
       y={y + 1}
     />,
-    each.press === null
-      ? null
-      : <rect class={ROLES.agent.fill} height="3" width={step.HOLD * PITCH - gap} x={gap / 2} y={y} />,
+    each.press === null ? null : (
+      <rect class={ROLES.agent.fill} height="3" width={step.HOLD * PITCH - gap} x={gap / 2} y={y} />
+    ),
     <rect
       class="fill-ink"
       height="3"
@@ -123,9 +126,13 @@ function drawHead() {
       style={{ gridTemplateColumns: `repeat(${step.FRAMES}, minmax(0, 1fr))` }}
     >
       {Array.from({ length: step.FRAMES }, (_, f) => (
-        <span class={[
-          DETAIL, 'step-number text-center', f + 1 === step.FRAMES ? 'font-bold text-denim-text' : ''
-        ]}>
+        <span
+          class={[
+            DETAIL,
+            'step-number text-center',
+            f + 1 === step.FRAMES ? 'font-bold text-denim-text' : ''
+          ]}
+        >
           {f + 1}
         </span>
       ))}
@@ -143,7 +150,7 @@ function drawLabels() {
       class="step-labels grid"
       style={{ gridTemplateRows: `repeat(${step.STEPS.length}, minmax(0, 1fr))` }}
     >
-      {step.STEPS.map(each => (
+      {step.STEPS.map((each) => (
         <span class="grid min-h-0 place-items-center text-denim-mark" title={pressName(each.press)}>
           <span
             aria-hidden="true"
@@ -166,9 +173,9 @@ function drawLabels() {
  * keys hold it there.
  */
 export const MethodsStep = defineComponent({
-  name  : 'MethodsStep',
-  setup : () => {
-    const box    = ref<HTMLElement>()
+  name: 'MethodsStep',
+  setup: () => {
+    const box = ref<HTMLElement>()
     const canvas = ref<HTMLCanvasElement>()
     const { at, band, scrub, where } = useStepPlayback(box, WORDS.slider)
     useSheet(canvas)
@@ -196,7 +203,9 @@ export const MethodsStep = defineComponent({
             {`Step ${where.value.s + 1} of ${step.STEPS.length} · frame ${where.value.f} of ${step.FRAMES}`}
           </span>
           <div class="step-key grid grid-cols-1 gap-2 @lg:grid-cols-2">
-            {KEY.map(each => <Chip class="w-full" {...each} />)}
+            {KEY.map((each) => (
+              <Chip class="w-full" {...each} />
+            ))}
           </div>
         </div>
       </div>

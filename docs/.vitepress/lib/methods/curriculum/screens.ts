@@ -1,9 +1,9 @@
-import { Episode }                    from '../../game/episode.ts'
-import type { RoomImages }            from '../../game/images.ts'
+import { Episode } from '../../game/episode.ts'
+import type { RoomImages } from '../../game/images.ts'
 import { CENTER, GameScreen, SQUARE } from '../../game/screen.ts'
-import { IDENTITY, hueHex, roleHue }  from '../../identity/identity.ts'
-import { type Segment, TIMING }       from '../curriculum.ts'
-import { TRACE }                      from '../memory.ts'
+import { IDENTITY, hueHex, roleHue } from '../../identity/identity.ts'
+import { type Segment, TIMING } from '../curriculum.ts'
+import { TRACE } from '../memory.ts'
 
 /**
  * Where a segment's screen stands while a batch plays: the steps of the
@@ -11,8 +11,8 @@ import { TRACE }                      from '../memory.ts'
  * agent at its start, in color.
  */
 export interface Lane {
-  phase : 'agent' | 'recording'
-  step  : number
+  phase: 'agent' | 'recording'
+  step: number
 }
 
 /**
@@ -30,8 +30,8 @@ export const LENS = { height: 100, left: 16, top: 18, width: 112 } as const
  */
 export function laneAt(start: number, t: number): Lane {
   return t < TIMING.replay && start > 0
-       ? { phase: 'recording', step: Math.floor(t / TIMING.replay * start) }
-       : { phase: 'agent', step: start }
+    ? { phase: 'recording', step: Math.floor((t / TIMING.replay) * start) }
+    : { phase: 'agent', step: start }
 }
 
 /**
@@ -41,13 +41,13 @@ export function laneAt(start: number, t: number): Lane {
  */
 export class LaneScreen {
   readonly #episode = new Episode()
-  readonly #goal    : (typeof TRACE)[number]
-  readonly #ring    : string
-  readonly #screen  : GameScreen
+  readonly #goal: (typeof TRACE)[number]
+  readonly #ring: string
+  readonly #screen: GameScreen
 
   constructor(segment: Segment, images: RoomImages) {
-    this.#goal   = TRACE[segment.end + 1]!
-    this.#ring   = hueHex(roleHue(segment.term))
+    this.#goal = TRACE[segment.end + 1]!
+    this.#ring = hueHex(roleHue(segment.term))
     this.#screen = new GameScreen(this.#episode, images)
   }
 
@@ -69,7 +69,7 @@ export class LaneScreen {
     const y = (this.#goal.at[1] - at[1] + CENTER) * SQUARE - LENS.top
     const line = IDENTITY.lengths.borders.ring
     context.strokeStyle = this.#ring
-    context.lineWidth   = line
+    context.lineWidth = line
     context.strokeRect(x + line / 2, y + line / 2, SQUARE - line, SQUARE - line)
   }
 }

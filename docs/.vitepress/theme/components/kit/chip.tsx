@@ -1,18 +1,18 @@
 import { type PropType, defineComponent } from 'vue'
 
 import type { Hue, Role } from '../../../lib/identity/identity.ts'
-import { hueOf }          from '../../../lib/widgets/chips.ts'
-import { HUES }           from './hues.ts'
-import { SWATCH }         from './widget.ts'
+import { hueOf } from '../../../lib/widgets/chips.ts'
+import { HUES } from './hues.ts'
+import { SWATCH } from './widget.ts'
 
 /**
  * The classes coloring the parts of a chip, its ground and rule, its mark's
  * ring and ink, and its name.
  */
 interface Tint {
-  chip : string
-  mark : string
-  name : string
+  chip: string
+  mark: string
+  name: string
 }
 
 /**
@@ -25,15 +25,15 @@ const NONE: Tint = { chip: 'chip-none border-quiet', mark: 'border-rule text-qui
  * The classes laying out each part of a chip, which every role shares.
  */
 const PARTS = {
-  chip   : 'inline-flex min-w-0 items-center gap-2 whitespace-nowrap rounded-r-1 border-l-bar '
-         + 'pr-chip-end pl-2',
-  mark   : 'chip-mark inline-grid size-mark flex-none place-items-center rounded-full border-hairline '
-         + 'bg-athens-gray *:size-mark-art *:pixelated',
-  name   : 'font-code text-label leading-tight font-semibold tracking-caps uppercase',
-  note   : 'font-code text-small leading-tight text-quiet tabular-nums',
-  slot   : 'inline-grid size-mark flex-none place-items-center',
-  swatch : SWATCH,
-  value  : 'ml-auto pl-3 font-code leading-none font-medium tabular-nums'
+  chip: 'inline-flex min-w-0 items-center gap-2 whitespace-nowrap rounded-r-1 border-l-bar pr-chip-end pl-2',
+  mark:
+    'chip-mark inline-grid size-mark flex-none place-items-center rounded-full border-hairline ' +
+    'bg-athens-gray *:size-mark-art *:pixelated',
+  name: 'font-code text-label leading-tight font-semibold tracking-caps uppercase',
+  note: 'font-code text-small leading-tight text-quiet tabular-nums',
+  slot: 'inline-grid size-mark flex-none place-items-center',
+  swatch: SWATCH,
+  value: 'ml-auto pl-3 font-code leading-none font-medium tabular-nums'
 }
 
 /**
@@ -42,8 +42,8 @@ const PARTS = {
  * name and value in the quiet gray.
  */
 const SIZES = {
-  full  : { chip: 'py-chip-block', name: null, value: 'text-body text-ink' },
-  quiet : { chip: 'py-chip-quiet-block', name: 'text-quiet', value: 'text-small text-quiet' }
+  full: { chip: 'py-chip-block', name: null, value: 'text-body text-ink' },
+  quiet: { chip: 'py-chip-quiet-block', name: 'text-quiet', value: 'text-small text-quiet' }
 } as const
 
 /**
@@ -69,24 +69,28 @@ export const Chip = defineComponent({
   name: 'Chip',
 
   props: {
-    hue   : { default: null, type: String as PropType<Hue | null> },
-    mark  : { default: '', type: String },
-    name  : { required: true, type: String },
-    note  : { default: null, type: String as PropType<string | null> },
-    quiet : { default: false, type: Boolean },
-    role  : { default: 'none', type: String as PropType<Role | 'none'> },
-    value : { default: null, type: String as PropType<string | null> }
+    hue: { default: null, type: String as PropType<Hue | null> },
+    mark: { default: '', type: String },
+    name: { required: true, type: String },
+    note: { default: null, type: String as PropType<string | null> },
+    quiet: { default: false, type: Boolean },
+    role: { default: 'none', type: String as PropType<Role | 'none'> },
+    value: { default: null, type: String as PropType<string | null> }
   },
 
-  setup: props => () => {
+  setup: (props) => () => {
     const tint = tintOf(hueOf(props))
     const size = SIZES[props.quiet ? 'quiet' : 'full']
 
     return (
       <span class={[PARTS.chip, size.chip, tint.chip]}>
-        {props.mark
-          ? <span aria-hidden="true" class={[PARTS.mark, tint.mark]} innerHTML={props.mark} />
-          : <span aria-hidden="true" class={PARTS.slot}><span class={[PARTS.swatch, tint.mark]} /></span>}
+        {props.mark ? (
+          <span aria-hidden="true" class={[PARTS.mark, tint.mark]} innerHTML={props.mark} />
+        ) : (
+          <span aria-hidden="true" class={PARTS.slot}>
+            <span class={[PARTS.swatch, tint.mark]} />
+          </span>
+        )}
         <span class={[PARTS.name, size.name ?? tint.name]}>{props.name}</span>
         {props.note === null ? null : <span class={PARTS.note}>{props.note}</span>}
         {props.value === null ? null : <span class={[PARTS.value, size.value]}>{props.value}</span>}

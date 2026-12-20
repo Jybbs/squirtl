@@ -1,13 +1,13 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { describe, expect } from 'vitest'
 
-import { CARD }               from '../../../../docs/.vitepress/lib/cards/cards.ts'
+import { CARD } from '../../../../docs/.vitepress/lib/cards/cards.ts'
 import { Cards, renderCards } from '../../../../docs/.vitepress/lib/cards/render.ts'
-import { test }               from '../../common/checkout.ts'
-import { FACTS }              from '../../common/facts.ts'
-import { METHODS }            from '../../common/sections.ts'
+import { test } from '../../common/checkout.ts'
+import { FACTS } from '../../common/facts.ts'
+import { METHODS } from '../../common/sections.ts'
 
 /**
  * The pages one build renders, the front page, the page a reader meets at a
@@ -36,8 +36,8 @@ const WRITTEN = ['cards/site.png', 'cards/methods/environment.png', 'cards/metho
 describe('renderCards', () => {
   test('writes the card two pages share once', async ({ checkout }) => {
     const { root: folder } = checkout()
-    const written          = await renderCards(FACTS, import.meta.url, folder, PAGES, SECTIONS)
-    const files            = fs.globSync('**/*.png', { cwd: folder }).toSorted()
+    const written = await renderCards(FACTS, import.meta.url, folder, PAGES, SECTIONS)
+    const files = fs.globSync('**/*.png', { cwd: folder }).toSorted()
 
     expect(written).toEqual(WRITTEN)
     expect(files).toEqual(WRITTEN.toSorted())
@@ -54,7 +54,7 @@ describe('renderCards', () => {
 
   test('draws a page of no section as the site’s card alone', async ({ checkout }) => {
     const { root: folder } = checkout()
-    const page             = { isNotFound: false, relativePath: 'identity.md', title: 'Identity' }
+    const page = { isNotFound: false, relativePath: 'identity.md', title: 'Identity' }
 
     expect(await renderCards(FACTS, import.meta.url, folder, [page])).toEqual(['cards/site.png'])
   })
@@ -63,7 +63,7 @@ describe('renderCards', () => {
 describe('Cards', () => {
   test('draws the card of each page added as the build renders it', async ({ checkout }) => {
     const { root: folder } = checkout()
-    const cards            = new Cards(FACTS, import.meta.url)
+    const cards = new Cards(FACTS, import.meta.url)
     cards.add(PAGES[0]!)
     cards.add(PAGES[2]!)
 

@@ -1,14 +1,14 @@
 import { type PropType, defineComponent, onMounted, ref, watch } from 'vue'
 
-import type { RoomImages }    from '../../../../lib/game/images.ts'
+import type { RoomImages } from '../../../../lib/game/images.ts'
 import { padMark, pressName } from '../../../../lib/game/pad.ts'
-import { SCREEN }             from '../../../../lib/game/screen.ts'
-import type { Shown }         from '../../../../lib/methods/search/moments.ts'
-import { CopyScreen }         from '../../../../lib/methods/search/screens.ts'
-import { useCanvasLoop }      from '../../../../lib/widgets/frames.ts'
-import { fixed }              from '../../../../lib/widgets/numbers.ts'
-import { Chip }               from '../../kit/chip.tsx'
-import { SearchMarks }        from './marks.tsx'
+import { SCREEN } from '../../../../lib/game/screen.ts'
+import type { Shown } from '../../../../lib/methods/search/moments.ts'
+import { CopyScreen } from '../../../../lib/methods/search/screens.ts'
+import { useCanvasLoop } from '../../../../lib/widgets/frames.ts'
+import { fixed } from '../../../../lib/widgets/numbers.ts'
+import { Chip } from '../../kit/chip.tsx'
+import { SearchMarks } from './marks.tsx'
 
 /**
  * The classes the screen takes in each state, a dead copy's dimmed most and a
@@ -26,22 +26,26 @@ export const SearchCopy = defineComponent({
   name: 'SearchCopy',
 
   props: {
-    dim    : { required: true, type: Boolean },
-    images : { required: true, type: Object as PropType<RoomImages> },
-    label  : { required: true, type: String },
-    shown  : { required: true, type: Object as PropType<Shown> }
+    dim: { required: true, type: Boolean },
+    images: { required: true, type: Object as PropType<RoomImages> },
+    label: { required: true, type: String },
+    shown: { required: true, type: Object as PropType<Shown> }
   },
 
-  setup: props => {
-    const canvas          = ref<HTMLCanvasElement>()
-    const screen          = new CopyScreen(props.images)
+  setup: (props) => {
+    const canvas = ref<HTMLCanvasElement>()
+    const screen = new CopyScreen(props.images)
     const { paint, wake } = useCanvasLoop(canvas, screen)
 
-    watch(() => props.shown, shown => {
-      screen.show(shown)
-      paint()
-      wake()
-    }, { immediate: true })
+    watch(
+      () => props.shown,
+      (shown) => {
+        screen.show(shown)
+        paint()
+        wake()
+      },
+      { immediate: true }
+    )
     onMounted(() => props.images.whenReady(paint))
 
     return () => {

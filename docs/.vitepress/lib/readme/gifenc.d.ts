@@ -14,11 +14,11 @@ declare module 'gifenc' {
    * left clear.
    */
   interface FrameOptions {
-    delay?            : number
-    dispose?          : number
-    palette?          : readonly Color[]
-    transparent?      : boolean
-    transparentIndex? : number
+    delay?: number
+    dispose?: number
+    palette?: readonly Color[]
+    transparent?: boolean
+    transparentIndex?: number
   }
 
   /**

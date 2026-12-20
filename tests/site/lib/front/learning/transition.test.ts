@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import * as transition from '../../../../../docs/.vitepress/lib/front/learning/transition.ts'
-import { FRAME }       from '../../../../../docs/.vitepress/lib/game/screen.ts'
-import { hexOf }       from '../../../../../docs/.vitepress/lib/identity/identity.ts'
-import { Recorder }    from '../../../common/canvas.ts'
+import { FRAME } from '../../../../../docs/.vitepress/lib/game/screen.ts'
+import { hexOf } from '../../../../../docs/.vitepress/lib/identity/identity.ts'
+import { Recorder } from '../../../common/canvas.ts'
 
 /**
  * The transition's timing, read once for every case.
@@ -21,15 +21,17 @@ const PIXELS = Uint8ClampedArray.from([
 /**
  * Reads the colors of `pixels` back as hexes, one to a pixel.
  */
-const hexesOf = (pixels: Uint8ClampedArray): string[] => Array.from({ length: pixels.length / 4 }, (_, n) => {
-  const [red, green, blue] = pixels.subarray(n * 4, n * 4 + 3)
-  return `#${[red, green, blue].map(byte => byte!.toString(16).padStart(2, '0')).join('')}`
-})
+const hexesOf = (pixels: Uint8ClampedArray): string[] =>
+  Array.from({ length: pixels.length / 4 }, (_, n) => {
+    const [red, green, blue] = pixels.subarray(n * 4, n * 4 + 3)
+    return `#${[red, green, blue].map((byte) => byte!.toString(16).padStart(2, '0')).join('')}`
+  })
 
 describe('phasesOf', () => {
   it('times the flash, the circle, the black, and the fade in the Game Boy’s own frames', () => {
-    expect([PHASES.flash, PHASES.circle, PHASES.black, PHASES.end].map(ms => Math.round(ms / FRAME)))
-      .toStrictEqual([72, 102, 112, 144])
+    expect(
+      [PHASES.flash, PHASES.circle, PHASES.black, PHASES.end].map((ms) => Math.round(ms / FRAME))
+    ).toStrictEqual([72, 102, 112, 144])
   })
 })
 
@@ -64,23 +66,23 @@ describe('spritesAt and tileStepAt', () => {
 describe('circleTilesOf', () => {
   it('blacks every tile in one of the circle’s steps, the halves sweeping from opposite edges', () => {
     const tiles = transition.circleTilesOf()
-    const steps = new Map(tiles.map(tile => [`${tile.column},${tile.row}`, tile.step]))
-    const at    = (column: number, row: number) => steps.get(`${column},${row}`)!
+    const steps = new Map(tiles.map((tile) => [`${tile.column},${tile.row}`, tile.step]))
+    const at = (column: number, row: number) => steps.get(`${column},${row}`)!
 
     expect(tiles).toHaveLength(40 * 19)
-    expect(new Set(tiles.map(tile => tile.step))).toStrictEqual(new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]))
+    expect(new Set(tiles.map((tile) => tile.step))).toStrictEqual(new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]))
     expect([at(0, 0) < at(39, 0), at(39, 18) < at(0, 18)]).toStrictEqual([true, true])
   })
 })
 
 describe('paintCircle', () => {
-  it.each([0, 4, 9])('fills in the ink every tile the circle has blacked by its step %i', step => {
+  it.each([0, 4, 9])('fills in the ink every tile the circle has blacked by its step %i', (step) => {
     const recorder = new Recorder()
 
     transition.paintCircle(recorder, step, { ink: '#294e95', tiles: transition.circleTilesOf() })
 
-    expect(recorder.marks).toHaveLength(transition.circleTilesOf().filter(tile => tile.step <= step).length)
-    const fills = new Set(recorder.marks.map(mark => `${mark.fill} ${mark.width}`))
+    expect(recorder.marks).toHaveLength(transition.circleTilesOf().filter((tile) => tile.step <= step).length)
+    const fills = new Set(recorder.marks.map((mark) => `${mark.fill} ${mark.width}`))
 
     expect(fills).toStrictEqual(new Set(['#294e95 8']))
   })
@@ -88,22 +90,30 @@ describe('paintCircle', () => {
 
 describe('townFrom', () => {
   it('reads the view from the town’s image once and keeps it in every palette the transition shows', () => {
-    const image  = {} as CanvasImageSource
-    const view   = { ...transition.VIEW, height: 1, width: 4 }
+    const image = {} as CanvasImageSource
+    const view = { ...transition.VIEW, height: 1, width: 4 }
     const reader = Object.assign(new Recorder(), { getImageData: () => ({ data: PIXELS }) as ImageData })
 
     const town = transition.townFrom(reader as unknown as transition.Reader, image, view)
 
     expect(reader.images).toStrictEqual([[image, 96, 92, 4, 1, 0, 0, 4, 1]])
     expect(town.ink).toBe(hexOf('deep'))
-    expect([...town.palettes.keys()].toSorted())
-      .toStrictEqual(['0000', '1000', '2100', '3210', '3321', '3332', '3333'])
-    expect(hexesOf(town.palettes.get('3333')!.data))
-      .toStrictEqual(Array.from<string>({ length: 4 }).fill(hexOf('deep')))
+    expect([...town.palettes.keys()].toSorted()).toStrictEqual([
+      '0000',
+      '1000',
+      '2100',
+      '3210',
+      '3321',
+      '3332',
+      '3333'
+    ])
+    expect(hexesOf(town.palettes.get('3333')!.data)).toStrictEqual(
+      Array.from<string>({ length: 4 }).fill(hexOf('deep'))
+    )
   })
 
   it('lays the double circle’s tiles over the view it reads', () => {
-    const view   = { ...transition.VIEW, height: 8, width: 16 }
+    const view = { ...transition.VIEW, height: 8, width: 16 }
     const reader = Object.assign(new Recorder(), { getImageData: () => ({ data: PIXELS }) as ImageData })
 
     const town = transition.townFrom(reader as unknown as transition.Reader, {} as CanvasImageSource, view)

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { runsOf }          from '../../../../docs/.vitepress/lib/drawing/sprites.ts'
-import * as actors         from '../../../../docs/.vitepress/lib/game/actors.ts'
-import { Episode }         from '../../../../docs/.vitepress/lib/game/episode.ts'
-import type { Stance }     from '../../../../docs/.vitepress/lib/game/gait.ts'
-import type { Square }     from '../../../../docs/.vitepress/lib/game/rooms.ts'
+import { runsOf } from '../../../../docs/.vitepress/lib/drawing/sprites.ts'
+import * as actors from '../../../../docs/.vitepress/lib/game/actors.ts'
+import { Episode } from '../../../../docs/.vitepress/lib/game/episode.ts'
+import type { Stance } from '../../../../docs/.vitepress/lib/game/gait.ts'
+import type { Square } from '../../../../docs/.vitepress/lib/game/rooms.ts'
 import { IDENTITY, hexOf } from '../../../../docs/.vitepress/lib/identity/identity.ts'
-import { stand }           from '../../common/episode.ts'
+import { stand } from '../../common/episode.ts'
 
 describe('frameFor', () => {
   it.each([
@@ -38,40 +38,52 @@ describe('frameFor', () => {
 
 describe('actorsOf', () => {
   it('stands Mom in the house on 5, 4 facing left, and nobody in the bedroom', () => {
-    expect([actors.actorsOf(stand([3, 3], 'house')), actors.actorsOf(new Episode())])
-      .toStrictEqual([[{ at: [5, 4], facing: 'left', name: 'mom', stance: 'standing' }], []])
+    expect([actors.actorsOf(stand([3, 3], 'house')), actors.actorsOf(new Episode())]).toStrictEqual([
+      [{ at: [5, 4], facing: 'left', name: 'mom', stance: 'standing' }],
+      []
+    ])
   })
 
   it('stands Oak at his table, the rival beside it, and the Poké Balls on it in the lab', () => {
-    const names = actors.actorsOf(stand([5, 6], 'lab')).map(actor => [actor.name, actor.at])
+    const names = actors.actorsOf(stand([5, 6], 'lab')).map((actor) => [actor.name, actor.at])
 
     expect(names).toStrictEqual([
-      ['oak', [5, 2]], ['rival', [4, 3]], ['ball', [6, 3]], ['ball', [7, 3]], ['ball', [8, 3]]
+      ['oak', [5, 2]],
+      ['rival', [4, 3]],
+      ['ball', [6, 3]],
+      ['ball', [7, 3]],
+      ['ball', [8, 3]]
     ])
   })
 
   it('takes the chosen Poké Ball off the table', () => {
-    const game  = stand([7, 4], 'lab')
+    const game = stand([7, 4], 'lab')
     game.chosen = [7, 3]
 
-    const balls = actors.actorsOf(game).filter(actor => actor.name === 'ball')
+    const balls = actors.actorsOf(game).filter((actor) => actor.name === 'ball')
 
-    expect(balls.map(actor => actor.at)).toStrictEqual([[6, 3], [8, 3]])
+    expect(balls.map((actor) => actor.at)).toStrictEqual([
+      [6, 3],
+      [8, 3]
+    ])
   })
+})
 
+describe('actorsOf while Oak moves', () => {
   it('stands Oak where he leads Blue in place of his table, or where a glide sets him', () => {
-    const game  = stand([5, 9], 'lab')
+    const game = stand([5, 9], 'lab')
     game.leader = { at: [5, 8], facing: 'up', place: 'lab' }
-    const oaks  = (leaderAt?: Square, stance?: Stance) => actors.actorsOf(game, leaderAt, stance)
-      .filter(actor => actor.name === 'oak')
+    const oaks = (leaderAt?: Square, stance?: Stance) =>
+      actors.actorsOf(game, leaderAt, stance).filter((actor) => actor.name === 'oak')
 
     expect(oaks()).toStrictEqual([{ at: [5, 8], facing: 'up', name: 'oak', stance: 'standing' }])
-    expect(oaks([5, 8.5], 'walking'))
-      .toStrictEqual([{ at: [5, 8.5], facing: 'up', name: 'oak', stance: 'walking' }])
+    expect(oaks([5, 8.5], 'walking')).toStrictEqual([
+      { at: [5, 8.5], facing: 'up', name: 'oak', stance: 'walking' }
+    ])
   })
 
   it('leaves Oak out of a room he leads Blue in from another', () => {
-    const game  = stand([12, 12], 'pallet')
+    const game = stand([12, 12], 'pallet')
     game.leader = { at: [5, 10], facing: 'up', place: 'lab' }
 
     expect(actors.actorsOf(game)).toStrictEqual([])
@@ -89,7 +101,7 @@ describe('spriteMark and termMark', () => {
 
   it('draws a sprite’s mark in the fills given', () => {
     const fills = ['#000001', '#000002', '#000003', '#000004']
-    const mark  = actors.spriteMark('player', fills)
+    const mark = actors.spriteMark('player', fills)
 
     expect(mark).toMatch(/^<svg viewBox="0 0 16 16"/u)
     expect(mark.match(/#[\da-f]{6}/gu)).toDrawFrom(fills)
