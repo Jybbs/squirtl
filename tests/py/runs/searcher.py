@@ -29,6 +29,7 @@ from pathlib          import Path
 from pytest           import MonkeyPatch, approx, mark, raises
 from re               import findall
 from signal           import SIGINT, SIGTERM, Signals, getsignal, raise_signal
+from unittest.mock    import Mock
 
 from squirtl.emulator.schemas  import Cartridge
 from squirtl.reward.schemas    import RewardSettings
@@ -150,6 +151,28 @@ def test_a_failed_run_start_closes_both_search_pools(
     assert pools[-1].shutdowns == [True]
     with raises(RuntimeError, match="shutdown"):
         executors[0].submit(int)
+
+
+def test_a_failed_tree_allocation_leaves_no_search_pool(
+    monkeypatch : MonkeyPatch,
+    pools       : list[PoolStandIn],
+    searcher    : Callable[..., Searcher]
+):
+    """
+    A failed tree allocation closes the worker pool before the novelty
+    thread pool has been allocated.
+    """
+    executor = Mock()
+    monkeypatch.setattr("squirtl.search.novelty.ThreadPoolExecutor", executor)
+    monkeypatch.setattr(
+        "squirtl.search.particles.LineageTree",
+        Mock(side_effect=MemoryError)
+    )
+    with raises(MemoryError):
+        searcher()
+
+    assert pools[-1].shutdowns == [True]
+    executor.assert_not_called()
 
 
 def test_a_resume_refuses_another_search_and_leaves_no_directory(
