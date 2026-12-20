@@ -36,6 +36,7 @@ export const WIDGETS: readonly Placement[] = [
   { heading: 'The Bytes It Reads', name: 'MethodsMemory', page: 'methods/reward.md' },
   { heading: 'Results', name: 'ResultsAggregate', page: 'results/index.md' },
   { heading: 'Against Random Presses', name: 'ResultsComparison', page: 'results/comparison.md' },
+  { heading: 'Draws by Rarity', name: 'ResultsDraws', page: 'results/draws.md' },
   { heading: 'Learning Curves', name: 'ResultsCurves', page: 'results/curves.md' },
   { heading: 'The Most Likely Press', name: 'ResultsArgmax', page: 'results/most-likely.md' }
 ]
