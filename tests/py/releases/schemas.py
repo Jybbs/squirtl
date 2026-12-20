@@ -636,6 +636,35 @@ def test_a_retrieval_no_published_release_attaches_is_refused_naming_the_run(
     assert not (tmp_path / "runs").exists()
 
 
+def test_an_empty_search_cannot_supply_a_release_demonstration(
+    committed : list[Run],
+    recorded  : Recorder
+):
+    """
+    A search interrupted before its first episode leaves an empty log.
+    """
+    search = recorded(5, searches=True)
+    search.episodes.write_bytes(b"")
+    with raises(ValueError, match="holds no demonstration"):
+        ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
+
+    assert not ReleaseManifest.folder.exists()
+
+
+def test_an_existing_release_must_hold_its_own_archives(packed: ReleaseManifest):
+    """
+    A link to the expected bytes would leave the release incomplete when
+    moved without its target.
+    """
+    first = packed.files[0]
+    moved = first.rename(first.parent.parent / first.name)
+    first.symlink_to(moved.absolute())
+    with raises(ValueError, match="verified release"):
+        ReleaseManifest.pack(ReleaseSettings(recommended_run=packed.recommended_run))
+
+    assert first.is_symlink()
+
+
 def test_an_incomplete_existing_release_is_left_untouched(packed: ReleaseManifest):
     first = packed.files[0]
     first.write_bytes(b"unfinished")
@@ -694,13 +723,22 @@ def test_a_fetch_refuses_incomplete_existing_runs_without_replacing_them(
     published : GitHub,
     tmp_path  : Path
 ):
+    """
+    A missing file and a link to a copy both leave the local run incomplete.
+    """
     release = GithubRelease.read()
     listing = release.manifest.recommended
     run     = release.fetch(listing, tmp_path)
-    (run.directory / file).unlink()
+    path    = run.directory / file
+    moved   = path.rename(tmp_path / file)
     with raises(FileNotFoundError):
         release.fetch(listing, tmp_path)
-    assert not (run.directory / file).exists()
+    assert not path.exists()
+
+    path.symlink_to(moved)
+    with raises(ValueError, match="links to"):
+        release.fetch(listing, tmp_path)
+    assert path.is_symlink()
 
 
 def test_the_releases_listed_run_on_to_the_next_page_after_a_full_one(github: GitHub):

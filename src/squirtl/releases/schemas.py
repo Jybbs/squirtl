@@ -44,17 +44,25 @@ def checked(directory: Path, name: str) -> Run:
     Checks a run before packing, publishing or reusing its directory. A
     release contains whole episodes and a readable trained network.
     """
+    if directory.is_symlink() or (directory / Run.file).is_symlink():
+        raise ValueError(f"{directory} links to a run or its record")
+
     run = Run.read(directory)
-    if run.name != name or directory.is_symlink():
+    if run.name != name:
         raise ValueError(f"{directory} does not hold the expected run {name}")
 
     run.check_files()
+    if run.episodes.is_symlink() or (not run.searches and run.checkpoint.is_symlink()):
+        raise ValueError(f"{directory} links to its episodes or checkpoint")
+
     run.check_episodes()
     with run.episodes.open("rb") as episodes:
         if episodes.seek(0, 2):
             episodes.seek(-1, 2)
             if episodes.read() != b"\n":
                 raise ValueError(f"{run.episodes} ends in an unfinished episode")
+        elif run.searches:
+            raise ValueError(f"{run.episodes} holds no demonstration")
 
     if not run.searches:
         Weights.from_path(run.checkpoint)
@@ -343,15 +351,14 @@ class ReleaseManifest(ReleaseSettings):
                 encoding = "utf-8"
             )
 
-            if cls.folder.exists():
+            if cls.folder.exists() or cls.folder.is_symlink():
                 if (
                     cls.folder.is_symlink()
-                    or set(cls.folder.iterdir()) != set(
-                        manifest.files
-                    )
+                    or set(cls.folder.iterdir()) != set(manifest.files)
                     or any(
-                        not cmp(path, folder / path.name, shallow=False)
-                           for path in manifest.files
+                        path.is_symlink()
+                        or not cmp(path, folder / path.name, shallow=False)
+                        for path in manifest.files
                     )
                 ):
                     raise ValueError(f"{cls.folder} differs from the verified release")
