@@ -14,7 +14,7 @@ job runs. `Brief` reads each job it waited on as a `Job` and fills in the
 template `.github/scripts/summaries/` holds under the name of the running
 workflow's file, or `base.md.j2` where it holds none, beside a table of the
 tasks the jobs' `.cache/reports` files hold. The task accepts only those
-skips the draft state or path selection calls for.
+skips the draft state, path selection, or Warm branch restriction calls for.
 """
 
 from contextlib  import nullcontext
@@ -41,13 +41,14 @@ class Brief:
     ref        : str
     repository : str
     server     : str
+    skip_warm  : bool
     workflow   : str
 
     @property
     def passed(self) -> bool:
         """
-        Checks that every selected job succeeded and only jobs excluded by
-        the pull request's draft state or its diff were skipped.
+        Checks that every selected job succeeded and only excluded jobs
+        were skipped.
         """
         optional = set()
         if self.file.name == "ci.yml":
@@ -60,6 +61,8 @@ class Brief:
                     optional.update(("python", "suite", "combine"))
                 if paths.outputs.get("site") == "false":
                     optional.add("site")
+        elif self.skip_warm:
+            optional.update(("kit", "prune"))
 
         return all(
             job.succeeded or name in optional and job.result == "skipped"
@@ -133,17 +136,22 @@ class Brief:
         request's branch, and from `GITHUB_SHA` where `COMMIT` is unset
         or empty.
         """
+        file = Path(environ["GITHUB_WORKFLOW_REF"].partition("@")[0])
         return cls(
             commit = environ.get("COMMIT") or environ["GITHUB_SHA"],
             draft  = environ.get("DRAFT") == "true",
-            file   = Path(environ["GITHUB_WORKFLOW_REF"].partition("@")[0]),
+            file   = file,
             needs  = {
                 name: Job(**job) for name, job in loads(environ["NEEDS"]).items()
             },
             ref        = environ.get("GITHUB_HEAD_REF") or environ["GITHUB_REF_NAME"],
             repository = environ["GITHUB_REPOSITORY"],
             server     = environ["GITHUB_SERVER_URL"],
-            workflow   = environ["GITHUB_WORKFLOW"]
+            skip_warm  =
+                file.name == "warm.yml"
+                and environ.get("GITHUB_EVENT_NAME")             == "workflow_dispatch"
+                and environ.get("GITHUB_REF", "refs/heads/main") != "refs/heads/main",
+            workflow = environ["GITHUB_WORKFLOW"]
         )
 
     def write(self) -> int:

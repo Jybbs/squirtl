@@ -65,7 +65,9 @@ type(scope): concise description
 
 GitHub fills the body from `.github/PULL_REQUEST_TEMPLATE.md`, whose comments name what each section holds, and GitHub requests a review from the owner `.github/CODEOWNERS` names. The pull request takes the issue's labels and milestone, and its body closes the issue it was built for.
 
-Every pull request runs the lockfile audits and reports `🎒 Brief`, including drafts. Ready pull requests also run the repository, workflow, and TOML checks. The paths changed against the base select the Python and site suites. Shared inputs, an unreadable diff, and manual runs select both.
+Every pull request runs the lockfile audits and reports `🎒 Brief`, including drafts. Ready pull requests also run the repository, workflow, and TOML checks. The paths changed against the base select the Python and site suites. Shared inputs such as `docs/pages/`, an unreadable diff, and manual runs select both.
+
+On Intel Macs, install [Rust and Cargo](https://www.rust-lang.org/tools/install) before `mise install` to build hk from source. The other platforms use prebuilt binaries.
 
 Run `mise x -- hk install` to check staged files for merge conflicts, large additions, TOML errors, and Python style before each commit. Changes to the site’s TypeScript, its dependencies, or its lint settings also run Oxlint and Oxfmt. Run `mise x -- hk check --all` to check the whole checkout. To apply the TypeScript style locally, run `node_modules/.bin/oxfmt --config docs/.vitepress/config/.oxfmtrc.json 'docs/**/*.{ts,tsx,mts,cts}' 'tests/site/**/*.{ts,tsx,mts,cts}'`.
 

@@ -35,7 +35,7 @@ def suites(paths: list[bytes]) -> tuple[bool, bool]:
     for path in paths:
         if path.startswith(
             (
-                b"src/squirtl/docs/", b"src/squirtl/identity/",
+                b"src/squirtl/docs/", b"src/squirtl/identity/", b"docs/pages/",
                 b"docs/runs/", b"docs/.vitepress/lib/rendered/"
             )
         ):

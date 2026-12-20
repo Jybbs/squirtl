@@ -4,8 +4,8 @@
 
 vitest=(node_modules/.bin/vitest run --config docs/.vitepress/config/vitest.ts)
 
-if base=$(git merge-base HEAD origin/main) && "${vitest[@]}" --changed "$base" "$@"; then
-  exit 0
+if base=$(git merge-base HEAD origin/main); then
+  exec "${vitest[@]}" --changed "$base" "$@"
 fi
 
 echo "Cannot select affected tests. Running the full site suite." >&2

@@ -47,8 +47,17 @@ def complete(report: dict) -> bool:
     ):
         values = [file["summary"][field] for file in files.values()]
         if (
-            not all(type(value) is int and value >= 0 for value in values)
+            type(totals[field]) is not int
+            or not all(type(value) is int and value >= 0 for value in values)
             or sum(values) != totals[field]
+        ):
+            return False
+
+    for file in files.values():
+        summary = file["summary"]
+        if (
+            summary["covered_lines"]       > summary["num_statements"]
+            or summary["covered_branches"] > summary["num_branches"]
         ):
             return False
 

@@ -164,7 +164,9 @@ def gate(
         """
         defaults = {
             "COMMIT"              : "",
+            "GITHUB_EVENT_NAME"   : "push",
             "GITHUB_HEAD_REF"     : "",
+            "GITHUB_REF"          : "refs/heads/main",
             "GITHUB_REF_NAME"     : "main",
             "GITHUB_REPOSITORY"   : "Jybbs/squirtl",
             "GITHUB_SERVER_URL"   : "https://github.com",
@@ -1020,7 +1022,9 @@ def test_the_summary_appends_to_the_step_summary_file(
     "paths, expected",
     [
         ([], (True, True)),
-        ([b"docs/pages/index.md", b"tests/site/test.ts"], (False, True)),
+        ([b"docs/.vitepress/theme/index.ts", b"tests/site/test.ts"], (False, True)),
+        ([b"docs/pages/index.md"], (True, True)),
+        ([b"docs/pages/methods/reward.md"], (True, True)),
         ([b"src/squirtl/agent/replay.py", b"tests/py/agent/replay.py"], (True, False)),
         ([b"package.json", b"bun.lock"], (False, True)),
         ([b"uv.lock"], (True, False)),
@@ -1115,6 +1119,58 @@ def test_the_summary_omits_the_table_where_no_report_exists(
     gate().write()
 
     assert "| Task" not in capsys.readouterr().out
+
+
+def test_warm_skips_only_manual_runs_outside_main(gate: Callable):
+    """
+    Preserves failures, cancellations, and unexpected skips on every ref.
+    """
+    needs   = {"kit": job("skipped"), "prune": job("skipped")}
+    ref     = {"GITHUB_REF": "refs/heads/topic", "GITHUB_REF_NAME": "topic"}
+    manual  = ref | {"GITHUB_EVENT_NAME": "workflow_dispatch"}
+    skipped = gate(needs, "warm", **manual)
+    assert skipped.passed
+    assert "Skipped for `topic`" in skipped.summary
+    assert not gate(needs, "warm", GITHUB_EVENT_NAME="workflow_dispatch").passed
+    assert not gate(needs, "warm", **ref).passed
+    assert not gate(needs, "ci", **manual).passed
+    for name, result in (
+        ("kit", "failure"),
+        ("prune", "cancelled"),
+        ("other", "skipped")
+    ):
+        assert not gate(needs | {name: job(result)}, "warm", **manual).passed
+
+
+@mark.parametrize("field", ["covered_lines", "covered_branches"])
+def test_pages_rejects_impossible_counts_even_when_the_totals_match(
+    field       : str,
+    load_task   : Callable,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Moves one covered line or branch between modules without changing
+    totals.
+    """
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text("[tool.coverage.report]\nfail_under = 95\n")
+    Path("src/squirtl").mkdir(parents=True)
+    summary = {
+        "covered_branches" : 1,
+        "covered_lines"    : 1,
+        "num_branches"     : 1,
+        "num_statements"   : 1
+    }
+    files = {}
+    for name, count in (("a", 2), ("b", 0)):
+        module = Path(f"src/squirtl/{name}.py")
+        module.touch()
+        files[str(module)] = {"summary": summary | {field: count}}
+    totals = dict.fromkeys(summary, 2) | {"percent_covered": 100}
+    assert not load_task(".mise/tasks/gha/reuse.py").complete(
+        {"files": files, "totals": totals, "meta": {"branch_coverage": True}}
+    )
 
 
 @mark.parametrize(

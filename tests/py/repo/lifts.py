@@ -20,7 +20,7 @@ from collections.abc   import Callable, Mapping
 from datetime          import UTC, datetime, timedelta
 from io                import BytesIO, StringIO, TextIOWrapper
 from itertools         import chain
-from json              import dumps
+from json              import dumps, loads
 from os                import defpath, pathsep
 from packaging.version import Version
 from pathlib           import Path
@@ -1457,6 +1457,50 @@ def test_a_lift_flushes_what_it_prints_before_the_write_starts(
     ).lift(held=(), trying=trying, writing=True)
 
     assert last in reached[-1]
+
+
+def test_a_site_override_lifts_in_place_without_a_bun_outdated_row(
+    checkout : Callable,
+    fp       : FakeProcess,
+    tmp_path : Path
+):
+    """
+    Keeps transitive pins out of direct dependencies and respects the age
+    window.
+    """
+    manifest = {
+        "devDependencies" : {"@types/node": "26.6.5"},
+        "overrides"       : {"@xmldom/xmldom": "0.9.10", "glob": "14.0.8"}
+    }
+    checkout({"package.json": dumps(manifest)})
+    fp.register(["bun", "--no-orphans", "outdated", "--config=.mise/bunfig.toml"])
+    for name, version, latest in (
+        ("@xmldom/xmldom", "0.9.12", "0.9.13"),
+        ("glob", "14.0.9", "14.0.10")
+    ):
+        fp.register(
+            ["bun", "--no-orphans", "info", name, "time", "--json"],
+            stdout = dumps(
+                {
+                    "created" : "2020-01-01T00:00:00Z",
+                    latest    : datetime.now(UTC).isoformat(),
+                    version   : "2025-01-01T00:00:00Z"
+                }
+            )
+        )
+        fp.register(
+            ["bun", "--no-orphans", "info", name, "dist-tags", "--json"],
+            stdout = dumps({"latest": latest})
+        )
+    site = SiteLifts.read()
+    assert [(lift.name, lift.newest) for lift in site.lifts] == [
+        ("@xmldom/xmldom", "0.9.12"),
+        ("glob", "14.0.9")
+    ]
+    assert [wait.version for wait in site.waiting] == ["0.9.13", "14.0.10"]
+    site.holding({"glob"}).write(Checkout(root=tmp_path))
+    manifest["overrides"]["@xmldom/xmldom"] = "0.9.12"
+    assert loads(Path("package.json").read_text()) == manifest
 
 
 def test_a_site_package_named_for_the_deployer_takes_the_manifests_route(
@@ -3147,6 +3191,33 @@ def test_the_tools_read_each_entry_naming_a_newer_release_beside_the_floor(
         datetime(2026, 10, 1, tzinfo=UTC)
     )
     assert uv.home == Path(".mise/config.toml")
+
+
+@mark.parametrize("tool", ["hk", "cargo:hk"])
+def test_an_hk_upgrade_moves_both_package_references_and_the_other_platform(
+    checkout : Callable,
+    fp       : FakeProcess,
+    tmp_path : Path,
+    tool     : str
+):
+    """
+    Simulates mise updating the active installation and checks every other
+    pin.
+    """
+    config = "\n".join(
+        f'{key} = {{ version = "{version}" }}'
+        for key, version in (
+            ("hk", "1.58.2" if tool == "hk" else "1.58.1"),
+            ('"cargo:hk"', "1.58.2" if tool == "cargo:hk" else "1.58.1")
+        )
+    )
+    package = "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1"
+    hooks   = f'amends "{package}#/Config.pkl"\nimport "{package}#/Builtins.pkl"\n'
+    checkout({".mise/config.toml": config, "hk.pkl": hooks})
+    fp.register(["mise", "upgrade", "--bump", tool])
+    ToolLifts(lifts=(lift_of(f"{tool} 1.58.1 1.58.2"),)).write(Checkout(root=tmp_path))
+    assert Path("hk.pkl").read_text() == hooks.replace("1.58.1", "1.58.2")
+    assert Path(".mise/config.toml").read_text() == config.replace("1.58.1", "1.58.2")
 
 
 def test_the_tools_upgrade_through_one_mise_command(

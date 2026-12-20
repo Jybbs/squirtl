@@ -22,6 +22,7 @@ from pytest            import CaptureFixture, Config, MonkeyPatch, fixture, mark
 from pytest_subprocess import FakeProcess
 from runpy             import run_path
 from subprocess        import CompletedProcess, run
+from tomllib           import loads
 
 ADVISORIES = "mise run lock:advisories"
 AUDIT      = "uv audit --locked"
@@ -598,6 +599,23 @@ def test_each_advisory_in_one_report_is_judged_on_its_own(
     )
 
 
+@mark.parametrize("tool, version", [("node", "3.15.3"), ("python", "3.15.2")])
+def test_an_advisory_id_alone_cannot_confirm_the_newest_release(
+    audited : Callable,
+    tool    : str,
+    version : str
+):
+    """
+    Rejects the right advisory against the wrong tool or release.
+    """
+    assert audited(
+        advisory(),
+        ignored = "CVE-2026-0001",
+        newest  = "3.15.3",
+        carried = (advisory() | {"tool": tool, "version": version},)
+    )[0] != 0
+
+
 def test_each_unchecked_tool_prints_after_the_advisories(
     audited: Callable[..., tuple[int | str, str]]
 ):
@@ -628,6 +646,25 @@ def test_failed_latest_with_output_cannot_clear_an_advisory(
     """
     fp.register(["mise", "latest", fp.any()], returncode=1, stdout="3.15.2")
     assert audited(advisory(), ignored="CVE-2026-0001")[0] != 0
+
+
+def test_hk_covers_every_locked_platform_on_one_release(pytestconfig: Config):
+    """
+    Requires Cargo for Intel Macs and a published binary everywhere else.
+    """
+    root    = pytestconfig.rootpath
+    tools   = loads((root / ".mise/config.toml").read_text())["tools"]
+    locked  = loads((root / ".mise/mise.lock").read_text())["tools"]
+    version = tools["hk"]["version"]
+    assert tools["cargo:hk"] == {"version": version, "os": ["macos/x64"]}
+    assert set(tools["hk"]["os"]) == {"linux", "macos/arm64", "windows"}
+    assert locked["cargo:hk"][0]["version"] == locked["hk"][0]["version"] == version
+    platforms = {key for key in locked["taplo"][0] if key.startswith("platforms.")}
+    binaries  = {key for key in locked["hk"][0] if key.startswith("platforms.")}
+    assert platforms - binaries == {
+        "platforms.macos-x64", "platforms.macos-x64-baseline"
+    }
+    assert (root / "hk.pkl").read_text().count(f"/v{version}/hk@{version}#/") == 2
 
 
 @mark.parametrize(

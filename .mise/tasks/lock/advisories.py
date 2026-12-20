@@ -107,7 +107,11 @@ class Advisory:
         if (
             newest     == self.version
             # From `/`, as `[tool_config] locked` resolves only a locked version
-            or self.id in Audit.from_mise("--cd", "/", f"{self.tool}@{newest}")
+            or Audit.from_mise("--cd", "/", f"{self.tool}@{newest}").affects(
+                self.id,
+                self.tool,
+                newest
+            )
         ):
             return None
 
@@ -128,13 +132,13 @@ class Audit:
     advisories : list[Advisory]
     unchecked  : list[str]
 
-    def __contains__(self, key: str) -> bool:
+    def affects(self, key: str, tool: str, version: str) -> bool:
         """
-        Tells whether the audit reports the advisory whose id is `key`.
+        Requires the same advisory against the exact release requested.
         """
-        return (
-            not self.unchecked
-            and any(advisory.id == key for advisory in self.advisories)
+        return not self.unchecked and any(
+            (advisory.id, advisory.tool, advisory.version) == (key, tool, version)
+            for advisory in self.advisories
         )
 
     @classmethod

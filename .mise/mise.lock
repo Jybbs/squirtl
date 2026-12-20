@@ -51,6 +51,11 @@ url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.4/bun-windows-x
 checksum = "sha256:0f20ce6674d4f2dbcc8c5d59fdf99f7ba45f8c3b367e0f5781cbfa30a1c78d99"
 url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.4/bun-windows-x64-baseline.zip"
 
+[[tools."cargo:hk"]]
+version = "1.58.1"
+backend = "cargo:hk"
+specifiers = ["1.58.1"]
+
 [[tools.gh]]
 version = "2.106.0"
 backend = "aqua:cli/cli"
@@ -126,10 +131,6 @@ provenance = "github-attestations"
 version = "1.58.1"
 backend = "packslip:github.com/jdx/hk"
 specifiers = ["1.58.1"]
-unsupported_platforms = [
-    "macos-x64",
-    "macos-x64-baseline",
-]
 
 [tools.hk."platforms.linux-arm64"]
 checksum = "sha256:0972e05774ea3651fd521676c1bc6411333fe4404beb4a48067e10b54dfd1b4d"

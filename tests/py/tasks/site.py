@@ -107,6 +107,30 @@ def test_affected_falls_back_visibly_when_main_is_missing(pytestconfig: Config):
     assert "--changed" not in result.stdout
 
 
+def test_affected_preserves_a_failed_selection(
+    clone        : Path,
+    git          : Callable[..., None],
+    pytestconfig : Config
+):
+    """
+    Fails the changed run even though a second, unfiltered run would pass.
+    """
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    script = clone / "vitest"
+    script.write_text(
+        '#!/bin/sh\necho "$@"\nif [ "$4" = --changed ]; then exit 7; fi\n'
+    )
+    script.chmod(0o755)
+    script.replace(clone / "node_modules/.bin/vitest")
+    result = run(
+        [pytestconfig.rootpath / ".mise/tasks/site/affected"],
+        capture_output = True,
+        text           = True
+    )
+    assert result.returncode == 7
+    assert len(result.stdout.splitlines()) == 1
+
+
 def test_install_installs_from_the_lockfile_then_prunes(
     printed: Callable[..., list[str]]
 ):
