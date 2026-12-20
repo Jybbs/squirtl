@@ -5,7 +5,7 @@ Pins replay memory, covering:
   and each released once overwritten
 - A reset observation drawn back element by element, a `Box` bounded at 0
   and 1 held unpacked, and the observation its newest slots end on
-- The generator its draws come from, and its 606 MB at the default capacity
+- The generator its draws come from, and its 607 MB at the default capacity
 - The arrays it gathers for a checkpoint and loads back uncopied, and the
   arrays of another capacity, dtype, or name it refuses
 - The value a batch reads for each draw, and its target under the action
@@ -15,10 +15,10 @@ Pins replay memory, covering:
 from collections.abc  import Callable, Mapping
 from gymnasium.spaces import Box, Dict, MultiBinary
 from itertools        import pairwise
-from numpy            import arange, array, int8, ndarray, uint8, zeros
+from numpy            import arange, array, flatnonzero, int8, ndarray, uint8, zeros
 from numpy.random     import default_rng
 from numpy.testing    import assert_array_equal
-from pytest           import Subtests, fixture, mark, param, raises
+from pytest           import MonkeyPatch, Subtests, fixture, mark, param, raises
 from torch            import Tensor, tensor
 from torch.testing    import assert_close
 
@@ -195,13 +195,14 @@ def test_a_batch_values_each_draw_at_the_action_it_took():
     assert batch.values(frames).tolist() == [2.0, 5.0]
 
 
-def test_replay_at_its_default_capacity_packs_each_binary_entry_into_606_mb(
+def test_replay_at_its_default_capacity_packs_each_binary_entry_into_607_mb(
     space: Dict
 ):
     """
-    Asserts that replay memory takes 606.3 MB at the default capacity, a
+    Asserts that replay memory takes 607.1 MB at the default capacity, a
     slot holding a 72 by 80 frame, the grid in 288 bytes, the flags in one,
-    and 14 bytes for its action, reward, termination, and `held` flag.
+    and 22 bytes for its action, reward, termination, `held` flag and queue
+    slot.
     """
     replay = Replay(AgentSettings().capacity, default_rng(0), space)
 
@@ -212,7 +213,7 @@ def test_replay_at_its_default_capacity_packs_each_binary_entry_into_606_mb(
             *(column.elements for column in replay.columns.values())
         ]
         if isinstance(allocated, ndarray)
-    ) == 606_300_000
+    ) == 607_100_000
 
 
 def test_replay_draws_a_reset_observation_back_element_by_element(tiny: Dict):
@@ -285,11 +286,15 @@ def test_replay_refuses_the_arrays_of_another_capacity(
     rather than loading them into slots they do not fit, a single slot that
     would broadcast across all twelve among them.
     """
-    saved = Replay(capacity, default_rng(0), tiny)
+    saved = Replay(16, default_rng(0), tiny)
     fill(saved, stacked, tiny)
+    arrays = saved.arrays
+    for name, array in arrays.items():
+        if array.ndim:
+            arrays[name] = array[:capacity]
 
     with raises(ValueError, match="where the arrays loaded hold"):
-        Replay(12, default_rng(0), tiny).load(saved.arrays)
+        Replay(12, default_rng(0), tiny).load(arrays)
 
 
 def test_replay_ends_on_the_observation_its_newest_slots_hold(
@@ -465,3 +470,48 @@ def test_a_batch_targets_its_reward_plus_the_discounted_value_of_the_chosen_acti
     ).targets(chooser, 0.5, lambda observations: frames(observations).requires_grad_())
 
     assert (targets.tolist(), targets.requires_grad) == ([target], False)
+
+
+@mark.parametrize("capacity", [1, 4])
+def test_replay_needs_room_for_the_stack_and_one_more_frame(capacity: int, tiny: Dict):
+
+    with raises(ValueError, match="must exceed stack depth 4"):
+        Replay(capacity, default_rng(0), tiny)
+
+
+@mark.parametrize("capacity", [5, 9, 17, 64])
+def test_seeded_draws_match_the_sorted_held_slots_across_wraps_and_restore(
+    capacity    : int,
+    monkeypatch : MonkeyPatch,
+    stacked     : Stacked,
+    tiny        : Dict
+):
+    """
+    Compares each batch with a scan after resets, wraps and restores,
+    allowing only the restore itself to scan the held flags.
+    """
+    reference = default_rng(17)
+    replay    = Replay(capacity, default_rng(17), tiny)
+
+    for steps in (3, 27, 1, 9, 18):
+        observations = stacked(elements(0, steps), tiny)
+        replay.begin(observations[0])
+
+        if not replay.held.any():
+            with raises(ValueError, match="empty replay"):
+                replay.sample("cpu", 1)
+
+        for reached in observations[1:]:
+            replay.store(replay.pushed, reached, 0, False)
+
+            if replay.pushed % 3 == 0:
+                replay.load(replay.arrays)
+
+            expected = reference.choice(flatnonzero(replay.held), 32)
+
+            with monkeypatch.context() as patch:
+                patch.setattr("squirtl.agent.replay.flatnonzero", None)
+                assert_array_equal(
+                    replay.sample("cpu", 32).actions.numpy(),
+                    replay.actions[expected]
+                )
