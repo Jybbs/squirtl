@@ -37,7 +37,7 @@ from zipfile           import ZipFile
 from squirtl.agent.checkpoint import Weights
 from squirtl.agent.schemas    import Algorithm
 from squirtl.docs.results     import ReleaseSettings
-from squirtl.releases.schemas import GithubRelease, ReleaseManifest, RunSelection, Selector
+from squirtl.releases.schemas import GithubRelease, PackedRun, ReleaseManifest, RunSelection, Selector
 from squirtl.runs.schemas     import Run, Start
 
 
@@ -71,6 +71,39 @@ def test_a_directory_selection_reads_each_directory_alone(committed: list[Run]):
         committed[0].name
     ]
     assert selection.one().name == committed[2].name
+
+
+def test_a_failure_on_a_later_archive_publishes_nothing(
+    committed   : list[Run],
+    monkeypatch : MonkeyPatch
+):
+    pack = PackedRun.pack
+
+    def interrupted(folder: Path, run: Run) -> PackedRun:
+
+        if run.name == committed[1].name:
+            raise KeyboardInterrupt
+        return pack(folder, run)
+
+    monkeypatch.setattr(PackedRun, "pack", interrupted)
+    with raises(KeyboardInterrupt):
+        ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
+
+    assert not ReleaseManifest.folder.exists()
+    assert list(ReleaseManifest.folder.parent.iterdir()) == []
+
+
+def test_a_fetch_refuses_a_local_run_with_other_weights(
+    published : GitHub,
+    tmp_path  : Path
+):
+    release = GithubRelease.read()
+    listing = release.manifest.recommended
+    run     = release.fetch(listing, tmp_path)
+    Weights(online={}, step=7).save(run.checkpoint)
+    with raises(ValueError, match="differs from"):
+        release.fetch(listing, tmp_path)
+    assert Weights.from_path(run.checkpoint).step == 7
 
 
 def test_a_fetch_unpacks_the_run_as_it_was_packed(
@@ -603,6 +636,14 @@ def test_a_retrieval_no_published_release_attaches_is_refused_naming_the_run(
     assert not (tmp_path / "runs").exists()
 
 
+def test_an_incomplete_existing_release_is_left_untouched(packed: ReleaseManifest):
+    first = packed.files[0]
+    first.write_bytes(b"unfinished")
+    with raises(ValueError, match="verified release"):
+        ReleaseManifest.pack(ReleaseSettings(recommended_run=packed.recommended_run))
+    assert first.read_bytes() == b"unfinished"
+
+
 def test_another_error_from_github_is_raised_as_it_came(monkeypatch: MonkeyPatch):
     """
     Asserts that an error GitHub answers with other than 404 reaches the
@@ -645,6 +686,21 @@ def test_the_manifest_lists_the_demonstration_apart_with_each_digest(
     assert ReleaseManifest.model_validate_json(
         (ReleaseManifest.folder / ReleaseManifest.file).read_bytes()
     ) == packed
+
+
+@mark.parametrize("file", ["episodes.jsonl", "checkpoint.npz", "run.json"])
+def test_a_fetch_refuses_incomplete_existing_runs_without_replacing_them(
+    file      : str,
+    published : GitHub,
+    tmp_path  : Path
+):
+    release = GithubRelease.read()
+    listing = release.manifest.recommended
+    run     = release.fetch(listing, tmp_path)
+    (run.directory / file).unlink()
+    with raises(FileNotFoundError):
+        release.fetch(listing, tmp_path)
+    assert not (run.directory / file).exists()
 
 
 def test_the_releases_listed_run_on_to_the_next_page_after_a_full_one(github: GitHub):

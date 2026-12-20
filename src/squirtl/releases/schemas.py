@@ -15,8 +15,9 @@ accepts.
 """
 
 from collections.abc import Iterator
+from filecmp         import cmp
 from functools       import cached_property
-from hashlib         import file_digest
+from hashlib         import file_digest, sha256
 from http            import HTTPStatus
 from itertools       import count
 from pathlib         import Path
@@ -36,6 +37,29 @@ from squirtl.agent.schemas    import Algorithm
 from squirtl.docs.results     import ReleaseSettings, Results, addresses
 from squirtl.emulator.schemas import EmulatorSettings, Record
 from squirtl.runs.schemas     import Run, RunListing, Start
+
+
+def checked(directory: Path, name: str) -> Run:
+    """
+    Checks a run before packing, publishing or reusing its directory. A
+    release contains whole episodes and a readable trained network.
+    """
+    run = Run.read(directory)
+    if run.name != name or directory.is_symlink():
+        raise ValueError(f"{directory} does not hold the expected run {name}")
+
+    run.check_files()
+    run.check_episodes()
+    with run.episodes.open("rb") as episodes:
+        if episodes.seek(0, 2):
+            episodes.seek(-1, 2)
+            if episodes.read() != b"\n":
+                raise ValueError(f"{run.episodes} ends in an unfinished episode")
+
+    if not run.searches:
+        Weights.from_path(run.checkpoint)
+
+    return run
 
 
 def requested(url: str) -> Request:
@@ -180,6 +204,40 @@ class PackedRun(RunListing):
         with tar.open("rb") as file:
             return cls.of(run, sha256=file_digest(file, "sha256").hexdigest())
 
+    def unpack(self, folder: Path, tar: Path) -> Run:
+        """
+        Verifies the digest and extracts only the run's regular files into a
+        private directory. Checks each before publication.
+        """
+        with tar.open("rb") as file:
+            if file_digest(file, "sha256").hexdigest() != self.sha256:
+                raise ValueError(f"{tar} differs from its manifest")
+
+        try:
+            with open_tar(tar, "r:zst") as archive:
+                allowed = {f"{self.name}/{name}" for name in (
+                    Run.file, "episodes.jsonl", "checkpoint.npz"
+                )}
+                for entry in archive:
+                    if not entry.isfile() or entry.name not in allowed:
+                        raise ValueError(f"{tar} does not unpack as {self.name}")
+                    allowed.remove(entry.name)
+                    archive.extract(entry, folder, filter="data")
+        except TarError as error:
+            raise ValueError(f"{tar} does not unpack, since {error}") from error
+
+        return self.verified(folder / self.name)
+
+    def verified(self, directory: Path) -> Run:
+        """
+        Checks the directory's identity against the release listing.
+        """
+        run = checked(directory, self.name)
+        if type(self).of(run, sha256=self.sha256) != self:
+            raise ValueError(f"{directory} differs from the listing for {self.name}")
+
+        return run
+
 
 class ReleaseManifest(ReleaseSettings):
     """
@@ -251,7 +309,7 @@ class ReleaseManifest(ReleaseSettings):
                         `Episode`.
         """
         committed = [
-            Run.read(Run.folder / directory.name)
+            checked(Run.folder / directory.name, directory.name)
             for directory in Results.directories()
         ]
         trained = [run for run in committed if not run.searches]
@@ -264,25 +322,41 @@ class ReleaseManifest(ReleaseSettings):
                 if (demonstration := run.settings.curriculum.demonstration)
             }
         )
-        demonstrations = [Run.read(Run.folder / name) for name in followed]
+        demonstrations = [checked(Run.folder / name, name) for name in followed]
 
-        for run in (*trained, *demonstrations):
-            run.check_files()
-            run.check_episodes()
+        cls.folder.parent.mkdir(exist_ok=True, parents=True)
+        with TemporaryDirectory(dir=cls.folder.parent) as staging:
+            folder   = Path(staging)
+            manifest = cls(
+                **dict(settings),
+                demonstrations = tuple(
+                    PackedRun.pack(folder, run) for run in demonstrations
+                ),
+                runs = tuple(PackedRun.pack(folder, run) for run in trained)
+            )
+            for listing in manifest.packed:
+                with TemporaryDirectory(dir=folder) as unpacked:
+                    listing.unpack(Path(unpacked), folder / listing.asset)
 
-        cls.folder.mkdir(exist_ok=True, parents=True)
+            (folder / cls.file).write_text(
+                manifest.model_dump_json(indent=2),
+                encoding = "utf-8"
+            )
 
-        manifest = cls(
-            **dict(settings),
-            demonstrations = tuple(
-                PackedRun.pack(cls.folder, run) for run in demonstrations
-            ),
-            runs = tuple(PackedRun.pack(cls.folder, run) for run in trained)
-        )
-        (cls.folder / cls.file).write_text(
-            manifest.model_dump_json(indent=2),
-            encoding = "utf-8"
-        )
+            if cls.folder.exists():
+                if (
+                    cls.folder.is_symlink()
+                    or set(cls.folder.iterdir()) != set(
+                        manifest.files
+                    )
+                    or any(
+                        not cmp(path, folder / path.name, shallow=False)
+                           for path in manifest.files
+                    )
+                ):
+                    raise ValueError(f"{cls.folder} differs from the verified release")
+            else:
+                folder.rename(cls.folder)
 
         return manifest
 
@@ -328,8 +402,17 @@ class GithubRelease(Record, extra="ignore"):
         Raises:
             ValueError: Where the release attaches no manifest.
         """
-        with urlopen(requested(self.attached(ReleaseManifest.file).url)) as response:
-            return ReleaseManifest.model_validate_json(response.read())
+        asset = self.attached(ReleaseManifest.file)
+        with urlopen(requested(asset.url)) as response:
+            body = response.read()
+
+        if len(body) != asset.size or asset.digest not in {
+            None,
+            f"sha256:{sha256(body).hexdigest()}"
+        }:
+            raise ValueError(f"The manifest of {self.tag} differs from its asset")
+
+        return ReleaseManifest.model_validate_json(body)
 
     def attached(self, name: str) -> GithubAsset:
         """
@@ -359,38 +442,35 @@ class GithubRelease(Record, extra="ignore"):
                         the tar's digest differs from either, or `tarfile`
                         refuses to unpack the tar.
         """
+        if Path(run.name).name != run.name or run.name in {"", ".."}:
+            raise ValueError(f"Invalid run name {run.name}")
+
         directory = folder / run.name
+        if directory.exists() or directory.is_symlink():
+            existing = run.verified(directory)
+            with TemporaryDirectory() as staging:
+                if PackedRun.pack(Path(staging), existing) != run:
+                    raise ValueError(f"{directory} differs from the release {self.tag}")
 
-        if not directory.exists():
-            asset = self.attached(run.asset)
-            folder.mkdir(exist_ok=True, parents=True)
+            return existing
 
-            with TemporaryDirectory(dir=folder, prefix=".") as staging:
-                tar    = Path(staging, asset.name)
-                digest = asset.download(tar)
+        asset = self.attached(run.asset)
+        folder.mkdir(exist_ok=True, parents=True)
 
-                if (
-                    digest              != run.sha256
-                    or asset.digest not in {None, f"sha256:{digest}"}
-                ):
-                    raise ValueError(
-                        f"The tar of {run.name} in the release {self.tag} has the "
-                        f"SHA-256 digest {digest}, where its asset carries "
-                        f"{asset.digest} and the manifest records {run.sha256}"
-                    )
+        with TemporaryDirectory(dir=folder, prefix=".") as staging:
+            tar    = Path(staging, asset.name)
+            digest = asset.download(tar)
 
-                try:
-                    with open_tar(tar, "r:zst") as archive:
-                        archive.extractall(staging, filter="data")
-                except TarError as error:
-                    raise ValueError(
-                        f"The tar of {run.name} in the release {self.tag} does not "
-                        f"unpack, since {error}"
-                    ) from error
+            if digest != run.sha256 or asset.digest not in {None, f"sha256:{digest}"}:
+                raise ValueError(
+                    f"The tar of {run.name} in the release {self.tag} has the "
+                    f"SHA-256 digest {digest}, where its asset carries "
+                    f"{asset.digest} and the manifest records {run.sha256}"
+                )
 
-                Path(staging, run.name).rename(directory)
+            run.unpack(Path(staging), tar).directory.rename(directory)
 
-        return Run.read(directory)
+        return run.verified(directory)
 
     @classmethod
     def listed(cls) -> Iterator[Self]:
@@ -492,7 +572,7 @@ class GithubRelease(Record, extra="ignore"):
                         it, beside each error `fetch` raises.
         """
         if (directory := folder / name).exists():
-            return Run.read(directory)
+            return checked(directory, name)
 
         for release in cls.listed():
             if name + PackedRun.suffix in {asset.name for asset in release.assets}:
