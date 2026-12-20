@@ -1,6 +1,6 @@
-import type { Router } from 'vitepress'
-
-import { nextTick } from 'vue'
+import { useDevicePixelRatio, useEventListener, useResizeObserver } from '@vueuse/core'
+import type { Router }                                           from 'vitepress'
+import { effectScope, nextTick, onScopeDispose, watch }          from 'vue'
 
 /**
  * Reads the pixels an inline `left` or `top` holds, an unset one reading as 0.
@@ -26,7 +26,7 @@ export function followFootnotes(root: Document) {
     }
   }
 
-  root.addEventListener('click', event => {
+  return useEventListener(root, 'click', event => {
     const links  = '.footnote-ref a[href], .footnote-backref'
     const link   = (event.target as Element).closest<HTMLAnchorElement>(links)
     const target = link
@@ -82,23 +82,29 @@ export function snapFootnotes(root: Document) {
  * route `router` reaches, keeping whatever hook the router already runs.
  */
 export function watchFootnotes(router: Pick<Router, 'onAfterRouteChange'>, root: Document) {
+  const scope = effectScope()
   const view  = root.defaultView!
   const after = router.onAfterRouteChange
-  const snap  = () => snapFootnotes(root)
-  const watchRatio = () => {
-    view.matchMedia(`(resolution: ${view.devicePixelRatio || 1}dppx)`).addEventListener('change', () => {
-      snap()
-      watchRatio()
-    }, { once: true })
-  }
+  const snap  = () => { if (scope.active) snapFootnotes(root) }
 
-  followFootnotes(root)
-  new view.ResizeObserver(snap).observe(root.documentElement)
-  root.fonts?.addEventListener('loadingdone', snap)
-  watchRatio()
+  scope.run(() => {
+    followFootnotes(root)
+    useResizeObserver(root.documentElement, snap, { window: view })
+    if (root.fonts) useEventListener(root.fonts, 'loadingdone', snap)
 
-  router.onAfterRouteChange = async to => {
-    await after?.(to)
-    await nextTick(snap)
-  }
+    const { pixelRatio } = useDevicePixelRatio({ window: view })
+    watch(pixelRatio, snap)
+
+    const changed = async (to: string) => {
+      await after?.(to)
+      await nextTick(snap)
+    }
+
+    router.onAfterRouteChange = changed
+    onScopeDispose(() => {
+      if (router.onAfterRouteChange === changed) router.onAfterRouteChange = after
+    })
+  })
+
+  return () => scope.stop()
 }

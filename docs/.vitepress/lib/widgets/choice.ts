@@ -105,3 +105,19 @@ export function useSwitches<Value extends string>(
     value         : [...pressed.value]
   }))
 }
+
+/**
+ * Gives the key toggle buttons with roving focus and one optional pin. Zag's
+ * multiple mode exposes pressed buttons. The parent keeps only the new pin
+ * or clears the old one when a reader presses it again.
+ */
+export function usePin(pressed: () => number | null, press: (index: number) => void): Options<string> {
+  return optionsOf(() => ({
+    multiple      : true,
+    onValueChange : ({ value }: toggleGroup.ValueChangeDetails) => {
+      const index = value.find(item => item !== String(pressed()))
+      press(Number(index ?? pressed()))
+    },
+    value         : pressed() === null ? [] : [String(pressed())]
+  }))
+}
