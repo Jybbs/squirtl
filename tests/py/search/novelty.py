@@ -327,6 +327,29 @@ def test_rollouts_observed_while_updates_run_follow_the_ones_they_continue(
     assert stored(novelty)[:15] == [0, 0, 0, 0, 5, 5, 5, 5, 6, 7, 0, 0, 0, 0, 3]
 
 
+def test_static_pixels_stay_finite_beside_pixels_with_a_running_deviation(
+    novelty: Novelty
+):
+    """
+    Checks exact normalization at a varying pixel and the finite score and
+    update of a stack whose remaining pixels never change.
+    """
+    seen(novelty, 0, 0)
+    novelty.normalizer.mean.fill(0)
+    novelty.normalizer.var.fill(0)
+    novelty.normalizer.var[0, 0] = 4
+    frames             = zeros(1, 4, 72, 80)
+    frames[:, :, 0, 0] = 3
+    inputs             = frames / 2
+
+    assert_close(
+        errors(frames, novelty),
+        (novelty.predictor(inputs) - novelty.target(inputs)).square().mean(1)
+    )
+    assert 0 <= novelty.update(novelty.normalizer) < float("inf")
+    assert 0 <= novelty.score([snapshot()])[0] < float("inf")
+
+
 def test_the_arrays_and_networks_load_back_as_a_search_continues_from_them(
     novelty : Novelty,
     small   : SearchSettings,
