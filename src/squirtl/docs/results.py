@@ -190,7 +190,7 @@ class Trained(RunListing):
 
     scores: tuple[Score, ...]
     """
-    The agent's score at each evaluation, in the order the run played them.
+    The agent's scores under the baseline's protocol, in step order.
     """
 
     stops: tuple[Stop, ...] = ()
@@ -241,7 +241,14 @@ class Trained(RunListing):
                 f"{run.directory} followed the demonstration {demonstration}"
             )
 
-        if not (evaluations := tuple(run.evaluated)):
+        if (baseline := run.baselined) is None:
+            raise ValueError(f"{run.directory} holds no baseline")
+
+        evaluations = sorted(
+            (row for row in run.evaluated_by() if row.protocol == baseline.protocol),
+            key = attrgetter("step")
+        )
+        if not evaluations:
             raise ValueError(f"{run.directory} holds no evaluation")
 
         scores = tuple(map(Score.of, evaluations))
@@ -255,9 +262,6 @@ class Trained(RunListing):
                 f"{run.settings.agent.algorithm.name} whose episodes at the most "
                 "likely action do not match its agent"
             )
-
-        if (baseline := run.baselined) is None:
-            raise ValueError(f"{run.directory} holds no baseline")
 
         return cls.of(
             run,

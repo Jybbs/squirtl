@@ -473,15 +473,15 @@ class Run(Record):
 
         raise IndexError(f"{self.episodes} holds no episode {number or 'at all'}")
 
-    def evaluated_by(self, step: int) -> Iterator[Evaluation]:
+    def evaluated_by(self, step: int | None = None) -> Iterator[Evaluation]:
         """
-        Reads each evaluation `evaluations` holds of the agent at `step` of
-        the run or before it, in the order the run played them.
+        Reads each distinct evaluation for this run in publication order,
+        through `step` where supplied. Older rows carry no protocol.
         """
         seen     = set()
         protocol = self.protocol
         for evaluation in self.evaluated:
-            if evaluation.step is None or evaluation.step > step:
+            if evaluation.step is None or (step is not None and evaluation.step > step):
                 continue
 
             if evaluation.protocol not in (None, protocol):
