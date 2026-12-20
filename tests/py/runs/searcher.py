@@ -36,6 +36,7 @@ from squirtl.runs.schemas      import Run
 from squirtl.runs.searcher     import Searcher
 from squirtl.runs.settings     import RunSettings, Stream
 from squirtl.search.checkpoint import SearchCheckpoint
+from squirtl.search.particles  import Search
 from squirtl.search.schemas    import SearchSettings
 from squirtl.search.workers    import boot
 
@@ -126,8 +127,34 @@ def test_a_checkpoint_lands_at_the_first_iteration_end_past_each_interval(
     assert SearchCheckpoint.from_path(run.checkpoint).frontier.presses == built.step
 
 
+def test_a_failed_run_start_closes_both_search_pools(
+    monkeypatch : MonkeyPatch,
+    pools       : list[PoolStandIn],
+    searcher    : Callable[..., Searcher]
+):
+    executors  = []
+    initialize = Search.__init__
+
+    def capture(search: Search, **kwargs):
+        initialize(search, **kwargs)
+        executors.append(search.novelty.executor)
+
+    def failed(*args, **kwargs):
+        raise OSError("run record")
+
+    monkeypatch.setattr(Search, "__init__", capture)
+    monkeypatch.setattr(Run, "start", failed)
+    with raises(OSError, match="run record"):
+        searcher()
+
+    assert pools[-1].shutdowns == [True]
+    with raises(RuntimeError, match="shutdown"):
+        executors[0].submit(int)
+
+
 def test_a_resume_refuses_another_search_and_leaves_no_directory(
-    searcher: Callable[..., Searcher]
+    pools    : list[PoolStandIn],
+    searcher : Callable[..., Searcher]
 ):
     """
     Asserts that a checkpoint whose networks differ from those the settings
@@ -142,6 +169,28 @@ def test_a_resume_refuses_another_search_and_leaves_no_directory(
         searcher(environment=frames, resumes=stopped)
 
     assert [*stopped.directory.parent.iterdir()] == [stopped.directory]
+    assert pools[-1].shutdowns == [True]
+
+
+def test_a_saved_winner_recovers_one_episode_even_if_two_resumes_start(
+    monkeypatch : MonkeyPatch,
+    searcher    : Callable[..., Searcher]
+):
+    """
+    A checkpoint from before the ordering fix may have only part of a UTF-8
+    sequence where its episode should be.
+    """
+    built    = searcher(steps=100_000)
+    previous = finish(built)
+    previous.episodes.write_bytes(b'{"cut":"\xc3')
+    original = previous.checkpoint.read_bytes()
+    monkeypatch.setattr(Search, "iterate", None)
+    first, second = [searcher(resumes=previous, steps=100_000) for _ in range(2)]
+    for pending in (first, second):
+        assert finish(pending).directory == previous.directory
+
+    assert [row.recording for row in previous.recorded] == [built.search.demonstration]
+    assert original and previous.checkpoint.read_bytes() == original
 
 
 def test_a_search_builds_a_pool_of_spawned_workers_booting_its_environment(
@@ -159,7 +208,16 @@ def test_a_search_builds_a_pool_of_spawned_workers_booting_its_environment(
     assert arguments["max_workers"] == built.run.settings.search.workers
     assert arguments["initializer"] is boot
     assert arguments["mp_context"].get_start_method() == "spawn"
-    assert arguments["initargs"] == (built.specification,)
+    assert arguments["initargs"] == (built.specification, built.run.digest)
+
+
+def test_a_search_checks_the_console_before_resuming(
+    halted   : Run,
+    searcher : Callable[..., Searcher]
+):
+
+    with raises(ValueError, match="digest"):
+        searcher(resumes=halted.model_copy(update={"digest": "0"}))
 
 
 def test_a_search_draws_its_root_from_the_seed_of_its_stream(
@@ -429,6 +487,45 @@ def test_a_termination_signal_stops_the_search_as_an_interrupt_does(
 
     assert built.interrupted
     assert built.step < built.run.settings.steps
+
+
+def test_a_win_syncs_the_episode_before_any_checkpoint_even_on_its_boundary(
+    monkeypatch : MonkeyPatch,
+    searcher    : Callable[..., Searcher]
+):
+    """
+    Interrupt publication just after syncing the episode, then restart from
+    what reached disk without playing another search iteration.
+    """
+    built  = searcher(checkpoint_steps=1, steps=100_000)
+    synced = []
+    sync   = Run.sync
+    save   = SearchCheckpoint.save
+
+    def syncing(current: Run, path: Path):
+        sync(current, path)
+        if path == current.episodes:
+            synced.append(list(current.recorded))
+
+    def interrupt(checkpoint: SearchCheckpoint, path: Path):
+
+        if built.search.reached:
+            assert synced[-1] == [built.run.episode()]
+            raise KeyboardInterrupt
+        save(checkpoint, path)
+
+    monkeypatch.setattr(Run, "sync", syncing)
+    monkeypatch.setattr(SearchCheckpoint, "save", interrupt)
+    with raises(KeyboardInterrupt):
+        finish(built)
+
+    previous = built.run
+    recorded = previous.episodes.read_bytes()
+    monkeypatch.setattr(Search, "iterate", None)
+    resumed = finish(searcher(resumes=previous, steps=100_000))
+    assert resumed.directory == previous.directory
+    assert recorded and resumed.episodes.read_bytes() == recorded
+    assert [row.recording for row in resumed.recorded] == [built.search.demonstration]
 
 
 def test_an_interrupt_ends_the_search_at_its_iterations_end(

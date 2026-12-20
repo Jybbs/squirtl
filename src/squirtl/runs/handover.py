@@ -116,9 +116,9 @@ class SearchHandover(Record):
     any of it leaves no directory behind.
     """
 
-    checkpoint: SearchCheckpoint
+    checkpoint: SearchCheckpoint | None
     """
-    The stopped search's last checkpoint, which the search restores.
+    The last checkpoint, absent only if the demonstration landed before the first one.
     """
 
     iterations: list[str]
@@ -127,10 +127,22 @@ class SearchHandover(Record):
     `iterations` holds it.
     """
 
-    name: str
+    previous: Run
     """
-    The stopped search's name, which the new run records under `resumes`.
+    The stopped search, whose console digest each environment must match.
     """
+
+    recovering: bool
+    """
+    Whether the episode or the checkpoint already records a win.
+    """
+
+    @property
+    def name(self) -> str:
+        """
+        Reads the name the new run records under `resumes`.
+        """
+        return self.previous.name
 
     @classmethod
     def from_run(cls, previous: Run) -> Self:
@@ -138,11 +150,12 @@ class SearchHandover(Record):
         Reads what `previous` recorded up to its last checkpoint.
 
         Raises:
-            FileNotFoundError: Where `previous` holds no checkpoint.
+            FileNotFoundError: Where neither a checkpoint nor a
+                               demonstration reached disk.
             ValueError: Where `previous` is a training run, its checkpoint
-                        is damaged or already holds the goal or the run's
-                        `steps`, or the iterations `previous` recorded end
-                        short of it, as `Run.first` raises.
+                        is damaged, the run finished with its demonstration
+                        or exhausted its steps, or its iterations end short
+                        of it, as `Run.first` raises.
         """
         if not previous.searches:
             raise ValueError(
@@ -150,12 +163,28 @@ class SearchHandover(Record):
                 f"--resume` continues"
             )
 
+        episode = next(previous.recorded, None)
+        if previous.shortens or episode and (
+            not episode.terminated or episode.recording.takeover is not None
+        ):
+            raise ValueError(f"{previous.episodes} holds no search winner")
+
+        if episode and not previous.checkpoint.exists():
+            return cls(
+                checkpoint = None,
+                iterations = [],
+                previous   = previous,
+                recovering = True
+            )
+
         checkpoint = SearchCheckpoint.from_path(previous.checkpoint)
         frontier   = checkpoint.frontier
+        events     = frontier.winner.snapshot.tally.events
+        won        = previous.settings.environment.goal in events
 
         if (
-            previous.settings.environment.goal in frontier.winner.snapshot.tally.events
-            or frontier.presses                >= previous.settings.steps
+            (won and episode)
+            or (not won and frontier.presses >= previous.settings.steps)
         ):
             raise ValueError(
                 f"{previous.checkpoint} already holds the search's end, at press "
@@ -165,7 +194,8 @@ class SearchHandover(Record):
         return cls(
             checkpoint = checkpoint,
             iterations = previous.first(frontier.iterations, previous.iterations),
-            name       = previous.name
+            previous   = previous,
+            recovering = won or episode is not None
         )
 
 
