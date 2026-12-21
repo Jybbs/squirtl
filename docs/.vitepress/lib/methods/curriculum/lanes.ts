@@ -1,10 +1,10 @@
-import { clamp, useElementSize }           from '@vueuse/core'
+import { clamp, useElementSize } from '@vueuse/core'
 import { type Ref, onMounted, ref, watch } from 'vue'
 
-import type { RoomImages }       from '../../game/images.ts'
-import { IDENTITY }              from '../../identity/identity.ts'
-import { still }                 from '../../widgets/still.ts'
-import { type Segment, along }   from '../curriculum.ts'
+import type { RoomImages } from '../../game/images.ts'
+import { IDENTITY } from '../../identity/identity.ts'
+import { still } from '../../widgets/still.ts'
+import { type Segment, along } from '../curriculum.ts'
 import { type Lane, LaneScreen } from './screens.ts'
 
 /**
@@ -12,11 +12,11 @@ import { type Lane, LaneScreen } from './screens.ts'
  * the screen at `lane`, and the words `far` beside it.
  */
 export interface Showing {
-  far     : string
-  images  : RoomImages
-  lane    : Lane
-  segment : Segment
-  start   : number
+  far: string
+  images: RoomImages
+  lane: Lane
+  segment: Segment
+  start: number
 }
 
 /**
@@ -24,12 +24,12 @@ export interface Showing {
  * screen's canvas, the far figure, the screen, and the track holding them.
  */
 export interface Parts {
-  after  : Ref<HTMLElement | undefined>
-  before : Ref<HTMLElement | undefined>
-  canvas : Ref<HTMLCanvasElement | undefined>
-  far    : Ref<HTMLElement | undefined>
-  screen : Ref<HTMLElement | undefined>
-  track  : Ref<HTMLElement | undefined>
+  after: Ref<HTMLElement | undefined>
+  before: Ref<HTMLElement | undefined>
+  canvas: Ref<HTMLCanvasElement | undefined>
+  far: Ref<HTMLElement | undefined>
+  screen: Ref<HTMLElement | undefined>
+  track: Ref<HTMLElement | undefined>
 }
 
 /**
@@ -39,11 +39,11 @@ export interface Parts {
  * screen's left edge, and the side of the screen the far figure stands on.
  */
 export interface Placement {
-  at     : number
-  far    : number
-  reach  : number
-  screen : number
-  side   : Side
+  at: number
+  far: number
+  reach: number
+  screen: number
+  side: Side
 }
 
 /**
@@ -51,10 +51,10 @@ export interface Placement {
  * screen's, its far figure's, and the gap between the screen and the figure.
  */
 export interface Sizes {
-  far    : number
-  screen : number
-  track  : number
-  gap?   : number
+  far: number
+  screen: number
+  track: number
+  gap?: number
 }
 
 /**
@@ -72,16 +72,16 @@ export type Side = 'left' | 'right'
  */
 export function placeOf(sizes: Sizes, start: number, end: number, side: Side): Placement {
   const { far, gap = IDENTITY.lengths.spacing['2'], screen, track } = sizes
-  const at     = along(start) * track
-  const left   = clamp(at - screen / 2, 0, track - screen)
-  const room   = { left: left >= far + gap, right: track - left - screen >= far + gap }
+  const at = along(start) * track
+  const left = clamp(at - screen / 2, 0, track - screen)
+  const room = { left: left >= far + gap, right: track - left - screen >= far + gap }
   const placed = room[side] ? side : room.right ? 'right' : 'left'
   return {
-    at     : at,
-    far    : placed === 'right' ? left + screen + gap : left - gap - far,
-    reach  : Math.max(0, along(end + 1) * track - at),
-    screen : left,
-    side   : placed
+    at: at,
+    far: placed === 'right' ? left + screen + gap : left - gap - far,
+    reach: Math.max(0, along(end + 1) * track - at),
+    screen: left,
+    side: placed
   }
 }
 
@@ -93,10 +93,10 @@ export function placeOf(sizes: Sizes, start: number, end: number, side: Side): P
  */
 export function useLane(showing: Showing): Parts {
   const parts: Parts = { after: ref(), before: ref(), canvas: ref(), far: ref(), screen: ref(), track: ref() }
-  const view         = new LaneScreen(showing.segment, showing.images)
-  const { width }    = useElementSize(parts.track)
-  let side: Side     = 'right'
-  let placed         = false
+  const view = new LaneScreen(showing.segment, showing.images)
+  const { width } = useElementSize(parts.track)
+  let side: Side = 'right'
+  let placed = false
 
   const draw = () => {
     const context = parts.canvas.value?.getContext('2d')
@@ -105,29 +105,36 @@ export function useLane(showing: Showing): Parts {
 
   const place = () => {
     const [after, before, far, screen] = [
-      parts.after.value!, parts.before.value!, parts.far.value!, parts.screen.value!
+      parts.after.value!,
+      parts.before.value!,
+      parts.far.value!,
+      parts.screen.value!
     ]
     const sizes = { far: far.offsetWidth, screen: screen.offsetWidth, track: width.value }
-    const at    = placeOf(sizes, showing.start, showing.segment.end, side)
+    const at = placeOf(sizes, showing.start, showing.segment.end, side)
     const apply = () => {
-      before.style.width     = `${at.at}px`
-      after.style.transform  = `translateX(${at.at}px)`
-      after.style.width      = `${at.reach}px`
+      before.style.width = `${at.at}px`
+      after.style.transform = `translateX(${at.at}px)`
+      after.style.width = `${at.reach}px`
       screen.style.transform = `translateX(${at.screen}px)`
-      far.style.transform    = `translateX(${at.far}px)`
+      far.style.transform = `translateX(${at.far}px)`
     }
     if (placed && at.side === side) apply()
     else still([after, before, far, screen], apply)
     placed = true
-    side   = at.side
+    side = at.side
   }
 
   watch(() => showing.lane.step, draw)
   watch([() => showing.start, () => showing.far], place, { flush: 'post' })
-  watch(width, () => {
-    placed = false
-    place()
-  }, { flush: 'post' })
+  watch(
+    width,
+    () => {
+      placed = false
+      place()
+    },
+    { flush: 'post' }
+  )
   onMounted(() => showing.images.whenReady(draw))
   return parts
 }

@@ -1,23 +1,24 @@
 import { computed, defineComponent, ref } from 'vue'
 
-import type * as rooms       from '../../../lib/game/rooms.ts'
-import { KEY }               from '../../../lib/methods/memory/marks.ts'
+import type * as rooms from '../../../lib/game/rooms.ts'
+import { KEY } from '../../../lib/methods/memory/marks.ts'
 import { useMemoryPlayback } from '../../../lib/methods/memory/playback.ts'
-import { Key }               from '../kit/key.tsx'
-import { Slider }            from '../kit/slider.tsx'
-import { DETAIL }            from '../kit/widget.ts'
-import { MemoryBytes }       from './memory/bytes.tsx'
-import { MemorySays }        from './memory/says.tsx'
-import { MemoryStage }       from './memory/stage.tsx'
+import { Key } from '../kit/key.tsx'
+import { Slider } from '../kit/slider.tsx'
+import { DETAIL } from '../kit/widget.ts'
+import { MemoryBytes } from './memory/bytes.tsx'
+import { MemorySays } from './memory/says.tsx'
+import { MemoryStage } from './memory/stage.tsx'
 
 /**
  * The words the widget sets.
  */
 const WORDS = {
-  hint   : 'Point at a square to read the bytes it would hold and whether the episode has reached it while '
-         + 'the episode plays on. The slider beneath the map, or the arrow keys once it has focus, hold the '
-         + 'episode at a step.',
-  slider : 'The episode’s steps, which hold the bytes at the step it names'
+  hint:
+    'Point at a square to read the bytes it would hold and whether the episode has reached it while ' +
+    'the episode plays on. The slider beneath the map, or the arrow keys once it has focus, hold the ' +
+    'episode at a step.',
+  slider: 'The episode’s steps, which hold the bytes at the step it names'
 }
 
 /**
@@ -33,15 +34,15 @@ const WORDS = {
  * plays on.
  */
 export const MethodsMemory = defineComponent({
-  name  : 'MethodsMemory',
-  setup : () => {
-    const box                  = ref<HTMLElement>()
-    const hovered              = ref<number | null>(null)
-    const pressed              = ref<number | null>(null)
-    const lit                  = computed(() => hovered.value ?? pressed.value)
-    const pointed              = ref<rooms.Square | null>(null)
+  name: 'MethodsMemory',
+  setup: () => {
+    const box = ref<HTMLElement>()
+    const hovered = ref<number | null>(null)
+    const pressed = ref<number | null>(null)
+    const lit = computed(() => hovered.value ?? pressed.value)
+    const pointed = ref<rooms.Square | null>(null)
     const { at, frame, scrub } = useMemoryPlayback(box, WORDS.slider)
-    const square               = computed(() => pointed.value ?? frame.value.square)
+    const square = computed(() => pointed.value ?? frame.value.square)
 
     return () => (
       <div class="@container" ref={box}>
@@ -50,7 +51,9 @@ export const MethodsMemory = defineComponent({
             <MemoryStage
               frame={frame.value}
               lit={lit.value}
-              onPoint={(next: rooms.Square | null) => { pointed.value = next }}
+              onPoint={(next: rooms.Square | null) => {
+                pointed.value = next
+              }}
               pointed={pointed.value}
             />
             <Slider at={at.value} class="memory-under" scrub={scrub} />
@@ -60,8 +63,12 @@ export const MethodsMemory = defineComponent({
             <Key
               entries={KEY}
               lit={lit.value}
-              onHover={(n: number | null) => { hovered.value = n }}
-              onPress={(n: number) => { pressed.value = pressed.value === n ? null : n }}
+              onHover={(n: number | null) => {
+                hovered.value = n
+              }}
+              onPress={(n: number) => {
+                pressed.value = pressed.value === n ? null : n
+              }}
               pressable={true}
               pressed={pressed.value}
             />

@@ -1173,6 +1173,12 @@ class RequirementLifts(Manager):
             )
 
 
+class OverrideLift(Lift):
+    """
+    A transitive dependency pinned in the site's `overrides` table.
+    """
+
+
 class SiteLifts(Manager):
     """
     The packages `package.json` pins for the site and the Wrangler release
@@ -1231,7 +1237,7 @@ class SiteLifts(Manager):
         """
         Reads `field` of the package `name` through `bun info`, as `shape`.
         """
-        return parsed(shape, "bun", "info", name, field, "--json")
+        return parsed(shape, "bun", "--no-orphans", "info", name, field, "--json")
 
     @classmethod
     def read(cls) -> Self:
@@ -1239,8 +1245,8 @@ class SiteLifts(Manager):
         Reads each pin of the site's manifest against the `Latest` cell of
         the row `bun outdated` draws for it, a prerelease pin against the
         version `followed` picks instead, and the Wrangler release each
-        deploy step pins against the `latest` dist-tag, then dates each pin
-        lagging its newest release.
+        deploy step pins against the `latest` dist-tag. Checks overrides
+        separately since Bun omits transitive pins from its table.
         """
         # Matches a row from the package and its `(dev)` mark to the `Latest` cell,
         # and the `*` Bun prints where the release-age window holds back a newer one.
@@ -1250,18 +1256,23 @@ class SiteLifts(Manager):
                 r"(?m)^\| (?P<name>[@\w]\S*)(?: \(\w+\))? +\| \S+ +\| \S+ +\| "
                 r"(?P<latest>\d\S*)(?P<star> \*)? +\|$",
                 check_output(
-                    ["bun", "outdated", "--config=.mise/bunfig.toml"],
+                    ["bun", "--no-orphans", "outdated", "--config=.mise/bunfig.toml"],
                     text = True
                 )
             )
         }
+        site = SiteManifest.read()
         pins = [
-            (SiteManifest.file, name, pin)
-            for name, pin in SiteManifest.read().pins.items()
+            (SiteManifest.file, name, pin, Lift)
+            for name, pin in site.pins.items()
             if name in rows or Version(pin).is_prerelease
         ]
         pins.extend(
-            (path, cls.deployer, block.node.value)
+            (SiteManifest.file, name, pin, OverrideLift)
+            for name, pin in site.overrides.items()
+        )
+        pins.extend(
+            (path, cls.deployer, block.node.value, Lift)
             for path, step in Workflows.read().steps
             if (block := step.at("with", cls.deployer_input))
         )
@@ -1269,25 +1280,34 @@ class SiteLifts(Manager):
         checked = datetime.now(UTC)
         times   = dict(
             concurrently(
-                items = sorted({name for _, name, _ in pins}),
+                items = sorted({name for _, name, _, _ in pins}),
                 work  = lambda name: (name, cls.info("time", name, dict[str, datetime]))
             )
         )
         lifts   = []
         waiting = []
 
-        for home, name, pin in pins:
+        for home, name, pin, kind in pins:
             released = times[name]
 
-            if home != SiteManifest.file or Version(pin).is_prerelease:
-                tags = cls.info("dist-tags", name, dict[str, str])
-
+            if (
+                kind    is OverrideLift
+                or home != SiteManifest.file
+                or Version(pin).is_prerelease
+            ):
+                tags       = cls.info("dist-tags", name, dict[str, str])
+                candidates = (
+                    tags.values() if Version(pin).is_prerelease else (tags["latest"],)
+                )
+                if kind is OverrideLift and not Version(pin).is_prerelease:
+                    candidates = (
+                        tag for tag in released
+                        if (version := version_of(tag))
+                        and not version.is_prerelease
+                        and version <= Version(tags["latest"])
+                    )
                 newest, held = cls.followed(
-                    checked,
-                    name,
-                    pin,
-                    released,
-                    tags.values() if home == SiteManifest.file else (tags["latest"],)
+                    checked, name, pin, released, candidates
                 )
                 waiting.extend(held)
             else:
@@ -1298,7 +1318,7 @@ class SiteLifts(Manager):
 
             if newest != pin:
                 lifts.append(
-                    Lift(
+                    kind(
                         checked  = checked,
                         current  = pin,
                         home     = home,
@@ -1317,9 +1337,26 @@ class SiteLifts(Manager):
         each prerelease pin through `bun add` to the release its dist-tag
         follows, since `--latest` names the `latest` tag alone. Neither
         installs anything under `--lockfile-only`. Writes each newest
-        Wrangler release into the deploy step pinning it.
+        Wrangler release into the deploy step pinning it. Updates overrides
+        in place before the lock sync so they remain transitive.
         """
-        site = [lift for lift in self.lifts if lift.home == SiteManifest.file]
+        site = []
+        for lift in self.lifts:
+            if isinstance(lift, OverrideLift):
+                checkout.respell(
+                    lift.home,
+                    rf'("overrides"\s*:\s*\{{[^}}]*"{escape(lift.name)}"\s*:\s*")'
+                    rf'{escape(lift.current)}(?=")',
+                    lift.newest
+                )
+            elif lift.home == SiteManifest.file:
+                site.append(lift)
+            else:
+                checkout.respell(
+                    lift.home,
+                    checkout.assigned(lift.current, self.deployer_input),
+                    lift.newest
+                )
 
         for command, lifts in (
             (
@@ -1334,6 +1371,7 @@ class SiteLifts(Manager):
             if lifts:
                 checkout.run(
                     "bun",
+                    "--no-orphans",
                     *command,
                     "--exact",
                     "--lockfile-only",
@@ -1344,14 +1382,6 @@ class SiteLifts(Manager):
                         else lift.name
                         for lift in lifts
                     )
-                )
-
-        for lift in self.lifts:
-            if lift.home != SiteManifest.file:
-                checkout.respell(
-                    lift.home,
-                    checkout.assigned(lift.current, self.deployer_input),
-                    lift.newest
                 )
 
 
@@ -1480,7 +1510,8 @@ class ToolLifts(Manager):
         as `min_version`, the newest `uv` into `required-version` as
         well, and the minor of the newest `python`, where it moves, into
         `requires-python`, `target-version`, and each script's inline
-        `requires-python`.
+        `requires-python`. Keeps both hk installations and the hook
+        configuration on the same release.
         """
         if tools := [lift.name for lift in self.lifts if not lift.floor]:
             checkout.run("mise", "upgrade", "--bump", *tools)
@@ -1492,6 +1523,23 @@ class ToolLifts(Manager):
                     checkout.assigned(lift.current, "min_version"),
                     lift.newest
                 )
+
+            if lift.name in ("hk", "cargo:hk"):
+                other = '"cargo:hk"' if lift.name == "hk" else "hk"
+                checkout.respell(
+                    MiseConfig.file,
+                    rf'(?m)^({other}\s*=\s*\{{\s*version\s*=\s*")'
+                    rf'{escape(lift.current)}(?=")',
+                    lift.newest
+                )
+                for directive in ("amends", "import"):
+                    checkout.respell(
+                        Path("hk.pkl"),
+                        rf'(?m)^({directive} "package://github\.com/jdx/hk/'
+                        r"releases/download/v)"
+                        rf"{escape(lift.current)}/hk@{escape(lift.current)}(?=#/)",
+                        f"{lift.newest}/hk@{lift.newest}"
+                    )
 
             if lift.name == "uv":
                 checkout.respell(

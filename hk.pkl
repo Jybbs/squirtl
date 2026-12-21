@@ -1,0 +1,38 @@
+amends "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1#/Builtins.pkl"
+
+local checks = new Mapping<String, Step> {
+    ["check-merge-conflict"] = Builtins.check_merge_conflict
+    ["check-added-large-files"] = Builtins.check_added_large_files
+    ["taplo"] {
+        glob = "**/*.toml"
+        check = "taplo check {{ files }}"
+    }
+    ["mise-lock"] {
+        glob = ".mise/mise.lock"
+        check = "taplo check - < .mise/mise.lock"
+    }
+    ["prose"] {
+        glob = "**/*.py"
+        check = "mise x -- prose check {{ files }}"
+    }
+    ["typescript"] {
+        glob = List(
+            "docs/**/*.{ts,tsx,mts,cts}", "tests/site/**/*.{ts,tsx,mts,cts}",
+            "docs/.vitepress/config/.ox*rc.json", "package.json", "bun.lock",
+            ".mise/bunfig.toml", ".mise/tasks/site/lint"
+        )
+        check = "mise run site:lint"
+    }
+}
+
+hooks {
+    ["pre-commit"] {
+        fix = false
+        stash = "git"
+        steps = checks
+    }
+    ["check"] {
+        steps = checks
+    }
+}

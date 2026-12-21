@@ -6,10 +6,10 @@ import type { Identity } from '../identity/identity.ts'
  * of the way across that region and up it.
  */
 export interface Frame {
-  end   : number
-  floor : number
-  x     : (part: number, whole: number) => number
-  y     : (part: number, whole: number) => number
+  end: number
+  floor: number
+  x: (part: number, whole: number) => number
+  y: (part: number, whole: number) => number
 }
 
 /**
@@ -18,9 +18,9 @@ export interface Frame {
  * from the axis.
  */
 export interface Labeling {
-  baseline : number
-  drop     : number
-  gap      : number
+  baseline: number
+  drop: number
+  gap: number
 }
 
 /**
@@ -28,10 +28,10 @@ export interface Labeling {
  * and the side of the text that point holds.
  */
 export interface PlotLabel {
-  anchor : 'end' | 'middle' | 'start'
-  text   : string
-  x      : number
-  y      : number
+  anchor: 'end' | 'middle' | 'start'
+  text: string
+  x: number
+  y: number
 }
 
 /**
@@ -56,12 +56,12 @@ export const LABELING: Labeling = { baseline: 4, drop: 20, gap: 10 }
  */
 export function frameOf(box: Sides, height: number, width: number): Frame {
   const floor = height - box.bottom
-  const end   = width - box.right
+  const end = width - box.right
   return {
-    end   : end,
-    floor : floor,
-    x     : (part, whole) => round(box.left + (end - box.left) * part / whole),
-    y     : (part, whole) => round(floor - (floor - box.top) * part / whole)
+    end: end,
+    floor: floor,
+    x: (part, whole) => round(box.left + ((end - box.left) * part) / whole),
+    y: (part, whole) => round(floor - ((floor - box.top) * part) / whole)
   }
 }
 

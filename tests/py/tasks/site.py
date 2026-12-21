@@ -1,11 +1,11 @@
 """
-Pins what the `site` tasks decide from the shell and the checkout they run
-in, meaning the output format `site:lint` chooses for the shell it runs in,
-the ref `site:affected` hands Vitest's `--changed`, each further argument
-the tasks forward after their own flags, and the single-file component
-`site:typecheck` refuses before `tsc` starts, that `site:lint` runs its line
-check after Oxlint whatever Oxlint returns, and the steps `site:install`
-runs.
+Pins what the `site` tasks decide from the shell and the checkout they
+run in, meaning the output format `site:lint` chooses for the shell it
+runs in, the ref `site:affected` hands Vitest's `--changed`, each further
+argument the tasks forward after their own flags, and the single-file
+component `site:typecheck` refuses before `tsc` starts, that `site:lint`
+runs its format check after Oxlint whatever Oxlint returns, and the steps
+`site:install` runs.
 
 Each case runs its task from `tmp_path`, where the links under
 `node_modules/.bin/`, and the `bun` and `node` first on the path, lead to
@@ -35,23 +35,33 @@ def stand_ins(
     monkeypatch.chdir(tmp_path)
     (tmp_path / "node_modules/.bin").mkdir(parents=True)
 
-    for program in ("oxlint", "tsc", "vitest"):
+    for program in ("oxfmt", "oxlint", "tsc", "vitest"):
         (tmp_path / "node_modules/.bin" / program).symlink_to(
             Path(__file__).with_name("fixtures") / "echo.sh"
         )
 
 
 def test_affected_asks_vitest_for_the_files_changed_since_main(
-    printed: Callable[..., list[str]]
+    clone   : Path,
+    git     : Callable[..., None],
+    printed : Callable[..., list[str]]
 ):
     """
     Pins that `site:affected` runs Vitest once over the files changed since
     the merge base with `origin/main`, forwarding `--reporter=dot` after
     the configuration.
     """
+    git("commit", "--allow-empty", "--message", "Base")
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    base = run(
+        ["git", "rev-parse", "HEAD"],
+        capture_output = True,
+        check          = True,
+        text           = True
+    ).stdout.strip()
     assert printed("site/affected", "--reporter=dot") == [
-        "run", "--changed", "origin/main",
-        "--config", "docs/.vitepress/config/vitest.ts", "--reporter=dot"
+        "run", "--config", "docs/.vitepress/config/vitest.ts",
+        "--changed", base, "--reporter=dot"
     ]
 
 
@@ -72,12 +82,53 @@ def test_lint_asks_oxlint_for_annotations_under_github_actions(
     Pins the argument list `site:lint` hands Oxlint, asking for annotations
     under GitHub Actions and for its default format elsewhere, and
     forwarding `--quiet` after its own flags and ahead of the folders Oxlint
-    reads, before Node runs the line check from standard input.
+    reads, before Oxfmt checks both trees.
     """
     assert printed("site/lint", "--quiet") == [
-        "--config", "docs/.vitepress/config/.oxlintrc.json", "--format", output,
-        "--quiet", "docs/.vitepress", "tests/site", "--input-type=module"
+        "--config", "docs/.vitepress/config/.oxlintrc.json", "--format",
+        output, "--quiet", "docs/.vitepress",
+        "tests/site", "--check",
+        "--config", "docs/.vitepress/config/.oxfmtrc.json",
+        "docs/**/*.{ts,tsx,mts,cts}", "tests/site/**/*.{ts,tsx,mts,cts}"
     ]
+
+
+def test_affected_falls_back_visibly_when_main_is_missing(pytestconfig: Config):
+    """
+    Runs the suite without a selector if the base cannot be resolved.
+    """
+    result = run(
+        [pytestconfig.rootpath / ".mise/tasks/site/affected"],
+        capture_output = True,
+        check          = True,
+        text           = True
+    )
+    assert "full site suite" in result.stderr
+    assert "--changed" not in result.stdout
+
+
+def test_affected_preserves_a_failed_selection(
+    clone        : Path,
+    git          : Callable[..., None],
+    pytestconfig : Config
+):
+    """
+    Fails the changed run even though a second, unfiltered run would pass.
+    """
+    git("update-ref", "refs/remotes/origin/main", "HEAD")
+    script = clone / "vitest"
+    script.write_text(
+        '#!/bin/sh\necho "$@"\nif [ "$4" = --changed ]; then exit 7; fi\n'
+    )
+    script.chmod(0o755)
+    script.replace(clone / "node_modules/.bin/vitest")
+    result = run(
+        [pytestconfig.rootpath / ".mise/tasks/site/affected"],
+        capture_output = True,
+        text           = True
+    )
+    assert result.returncode == 7
+    assert len(result.stdout.splitlines()) == 1
 
 
 def test_install_installs_from_the_lockfile_then_prunes(
@@ -88,44 +139,39 @@ def test_install_installs_from_the_lockfile_then_prunes(
     package the lockfile no longer names.
     """
     assert printed("site/install") == [
-        "install", "--config=.mise/bunfig.toml", "--frozen-lockfile", "prune"
+        "--no-orphans", "install", "--config=.mise/bunfig.toml",
+        "--frozen-lockfile", "--no-orphans", "prune"
     ]
 
 
-def test_install_stops_on_an_install_left_under_docs(
+def test_install_preserves_a_legacy_install_beside_existing_backups(
+    printed  : Callable[..., list[str]],
+    tmp_path : Path
+):
+    """
+    Pins that repeated migrations never overwrite an earlier install.
+    """
+    legacy = tmp_path / "docs/node_modules"
+    for value in ("old", "older"):
+        legacy.mkdir(parents=True)
+        (legacy / "file").write_text(value)
+        assert printed("site/install")[-1] == "prune"
+        assert not legacy.exists()
+    assert sorted(
+        file.read_text() for file in tmp_path.glob(".cache/legacy.*/node_modules/file")
+    ) == ["old", "older"]
+
+
+def test_lint_exits_1_when_the_format_check_fails_after_oxlint_passes(
     pytestconfig : Config,
     tmp_path     : Path
 ):
     """
-    Asserts that `site:install` exits 1, naming what to do with the folder,
-    before Bun starts where `docs/` still holds the `node_modules` the site
-    installed before its packages moved to the root.
+    Asserts that `site:lint` exits 1 once the format check fails though
+    Oxlint passes, Oxlint having read `docs/.vitepress` and `tests/site`
+    first.
     """
-    (tmp_path / "docs/node_modules").mkdir(parents=True)
-
-    result = run(
-        [pytestconfig.rootpath / ".mise/tasks/site/install"],
-        capture_output = True,
-        text           = True
-    )
-
-    assert (result.returncode, result.stdout, result.stderr) == (
-        1,
-        "",
-        "docs/node_modules predates the install at the repository root, so move it "
-        "out of the checkout\n"
-    )
-
-
-def test_lint_exits_1_when_the_line_check_fails_after_oxlint_passes(
-    pytestconfig : Config,
-    tmp_path     : Path
-):
-    """
-    Asserts that `site:lint` exits 1 once the line check fails though Oxlint
-    passes, Oxlint having read `docs/.vitepress` and `tests/site` first.
-    """
-    node = tmp_path / "stand-ins/node"
+    node = tmp_path / "node_modules/.bin/oxfmt"
 
     node.unlink()
     node.symlink_to("/usr/bin/false")
@@ -139,12 +185,12 @@ def test_lint_exits_1_when_the_line_check_fails_after_oxlint_passes(
     assert (result.returncode, result.stdout.splitlines()[-1]) == (1, "tests/site")
 
 
-def test_lint_runs_the_line_check_after_oxlint_fails_and_exits_1(
+def test_lint_runs_the_format_check_after_oxlint_fails_and_exits_1(
     pytestconfig : Config,
     tmp_path     : Path
 ):
     """
-    Asserts that `site:lint` still starts the line check once Oxlint exits
+    Asserts that `site:lint` still starts the format check once Oxlint exits
     1, and exits 1 itself though the check passes.
     """
     oxlint = tmp_path / "node_modules/.bin/oxlint"
@@ -158,7 +204,7 @@ def test_lint_runs_the_line_check_after_oxlint_fails_and_exits_1(
         text           = True
     )
 
-    assert (result.returncode, result.stdout) == (1, "--input-type=module\n")
+    assert (result.returncode, result.stdout.splitlines()[0]) == (1, "--check")
 
 
 @mark.usefixtures("clone")

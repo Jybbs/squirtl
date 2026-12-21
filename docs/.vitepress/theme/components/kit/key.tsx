@@ -1,19 +1,19 @@
 import { type PropType, defineComponent } from 'vue'
 
 import { type KeyEntry, type KeyFigures, hueOf } from '../../../lib/widgets/chips.ts'
-import { fromMouse }                             from '../../../lib/widgets/scrub.ts'
-import { Chip }                                  from './chip.tsx'
-import { HUES }                                  from './hues.ts'
-import { LABEL, LIST, SWATCH }                   from './widget.ts'
+import { fromMouse } from '../../../lib/widgets/scrub.ts'
+import { Chip } from './chip.tsx'
+import { HUES } from './hues.ts'
+import { LABEL, LIST, SWATCH } from './widget.ts'
 
 /**
  * The classes inking one entry of the strip: its mark, its name, and the ground
  * and ring it takes while it is lit.
  */
 interface StripTint {
-  lit  : string
-  mark : string
-  name : string
+  lit: string
+  mark: string
+  name: string
 }
 
 /**
@@ -32,14 +32,15 @@ const COLUMNS = ['col-start-2 @max-sm:col-start-1', 'col-start-3 @max-sm:col-sta
  * entries and their figures, and the key itself.
  */
 const PARTS = {
-  chip    : 'col-start-1 @max-sm:col-span-2 @max-sm:mt-2',
-  figure  : 'grid justify-items-end font-code text-small leading-snug font-medium whitespace-nowrap text-ink '
-          + 'tabular-nums empty:@max-sm:hidden @max-sm:justify-items-start @max-sm:whitespace-normal',
-  figures : 'key-figures grid items-center gap-x-4 gap-y-2 @max-sm:gap-y-1',
-  head    : 'text-right whitespace-nowrap @max-sm:hidden',
-  told    : 'hidden @max-sm:block',
-  label   : LABEL,
-  root    : 'grid content-start gap-2'
+  chip: 'col-start-1 @max-sm:col-span-2 @max-sm:mt-2',
+  figure:
+    'grid justify-items-end font-code text-small leading-snug font-medium whitespace-nowrap text-ink ' +
+    'tabular-nums empty:@max-sm:hidden @max-sm:justify-items-start @max-sm:whitespace-normal',
+  figures: 'key-figures grid items-center gap-x-4 gap-y-2 @max-sm:gap-y-1',
+  head: 'text-right whitespace-nowrap @max-sm:hidden',
+  told: 'hidden @max-sm:block',
+  label: LABEL,
+  root: 'grid content-start gap-2'
 }
 
 /**
@@ -50,16 +51,17 @@ const PARTS = {
  * and what it records read out to a screen reader alone.
  */
 const STRIP_PARTS = {
-  art    : '*:size-key-mark',
-  dim    : 'opacity-45',
-  entry  : 'inline-flex max-w-full items-center gap-2 rounded-2 border-hairline border-transparent py-1 pr-2 '
-         + 'pl-1 text-left motion-safe:transition-opacity',
-  list   : [LIST, 'flex flex-wrap gap-x-3 gap-y-1'],
-  mark   : 'grid size-key-mark flex-none place-items-center',
-  name   : 'font-code text-label leading-snug font-semibold tracking-caps uppercase',
-  swatch : SWATCH,
-  told   : 'visually-hidden',
-  value  : 'font-code text-small leading-snug font-medium whitespace-nowrap text-ink tabular-nums'
+  art: '*:size-key-mark',
+  dim: 'opacity-45',
+  entry:
+    'inline-flex max-w-full items-center gap-2 rounded-2 border-hairline border-transparent py-1 pr-2 ' +
+    'pl-1 text-left motion-safe:transition-opacity',
+  list: [LIST, 'flex flex-wrap gap-x-3 gap-y-1'],
+  mark: 'grid size-key-mark flex-none place-items-center',
+  name: 'font-code text-label leading-snug font-semibold tracking-caps uppercase',
+  swatch: SWATCH,
+  told: 'visually-hidden',
+  value: 'font-code text-small leading-snug font-medium whitespace-nowrap text-ink tabular-nums'
 }
 
 /**
@@ -82,13 +84,17 @@ function stripParts(entry: KeyEntry, tint: StripTint) {
   const well = [STRIP_PARTS.mark, tint.mark]
 
   return [
-    entry.mark
-      ? <span aria-hidden="true" class={[well, STRIP_PARTS.art]} innerHTML={entry.mark} />
-      : <span aria-hidden="true" class={well}><span class={STRIP_PARTS.swatch} /></span>,
+    entry.mark ? (
+      <span aria-hidden="true" class={[well, STRIP_PARTS.art]} innerHTML={entry.mark} />
+    ) : (
+      <span aria-hidden="true" class={well}>
+        <span class={STRIP_PARTS.swatch} />
+      </span>
+    ),
     <span class={[STRIP_PARTS.name, tint.name]}>{entry.name}</span>,
-    entry.value === undefined || entry.value === null
-      ? null
-      : <span class={STRIP_PARTS.value}>{entry.value}</span>,
+    entry.value === undefined || entry.value === null ? null : (
+      <span class={STRIP_PARTS.value}>{entry.value}</span>
+    ),
     entry.note ? <span class={STRIP_PARTS.told}>, {entry.note}</span> : null
   ]
 }
@@ -101,12 +107,19 @@ function figuredParts(entries: readonly KeyEntry[], heads: KeyFigures) {
   return [
     <span class={[PARTS.chip, PARTS.head]} />,
     ...heads.map((head, column) => <span class={[PARTS.label, PARTS.head, COLUMNS[column]]}>{head}</span>),
-    ...entries.flatMap(each => [
-      <span class={PARTS.chip}><Chip class="w-full" {...chipOf(each)} /></span>,
+    ...entries.flatMap((each) => [
+      <span class={PARTS.chip}>
+        <Chip class="w-full" {...chipOf(each)} />
+      </span>,
       ...(each.figures ?? []).map((figure, column) => (
         <span class={[PARTS.figure, COLUMNS[column]]}>
           {figure
-            ? [<span aria-hidden="true" class={[PARTS.label, PARTS.told]}>{heads[column]}</span>, figure]
+            ? [
+                <span aria-hidden="true" class={[PARTS.label, PARTS.told]}>
+                  {heads[column]}
+                </span>,
+                figure
+              ]
             : null}
         </span>
       ))
@@ -135,53 +148,55 @@ function stripTintOf(entry: KeyEntry): StripTint {
  * `hover` and a press through `press`, the one `pressed` names marked pressed.
  */
 export const Key = defineComponent({
-  emits : ['hover', 'press'],
-  name  : 'Key',
+  emits: ['hover', 'press'],
+  name: 'Key',
 
   props: {
-    entries   : { required: true, type: Array as PropType<readonly KeyEntry[]> },
-    heads     : { default: null, type: Array as unknown as PropType<KeyFigures | null> },
-    label     : { default: null, type: String as PropType<string | null> },
-    lit       : { default: null, type: Number as PropType<number | null> },
-    pressable : { default: false, type: Boolean },
-    pressed   : { default: null, type: Number as PropType<number | null> }
+    entries: { required: true, type: Array as PropType<readonly KeyEntry[]> },
+    heads: { default: null, type: Array as unknown as PropType<KeyFigures | null> },
+    label: { default: null, type: String as PropType<string | null> },
+    lit: { default: null, type: Number as PropType<number | null> },
+    pressable: { default: false, type: Boolean },
+    pressed: { default: null, type: Number as PropType<number | null> }
   },
 
   setup: (props, { emit }) => {
-    const dimmed = (n: number) => props.lit !== null && props.lit !== n ? STRIP_PARTS.dim : null
+    const dimmed = (n: number) => (props.lit !== null && props.lit !== n ? STRIP_PARTS.dim : null)
 
     const entryOf = (entry: KeyEntry, n: number) => {
-      const tint  = stripTintOf(entry)
+      const tint = stripTintOf(entry)
       const style = [STRIP_PARTS.entry, props.lit === n ? tint.lit : null, dimmed(n)]
-      return props.pressable
-        ? (
-            <li key={entry.name}>
-              <button
-                aria-label={entry.label}
-                aria-pressed={props.pressed === n}
-                class={['focus-ring', style]}
-                onClick={() => emit('press', n)}
-                onPointerenter={(event: PointerEvent) => { if (fromMouse(event)) emit('hover', n) }}
-                onPointerleave={() => emit('hover', null)}
-                type="button"
-              >
-                {stripParts(entry, tint)}
-              </button>
-            </li>
-          )
-        : <li class={style} key={entry.name}>{stripParts(entry, tint)}</li>
+      return props.pressable ? (
+        <li key={entry.name}>
+          <button
+            aria-label={entry.label}
+            aria-pressed={props.pressed === n}
+            class={['focus-ring', style]}
+            onClick={() => emit('press', n)}
+            onPointerenter={(event: PointerEvent) => {
+              if (fromMouse(event)) emit('hover', n)
+            }}
+            onPointerleave={() => emit('hover', null)}
+            type="button"
+          >
+            {stripParts(entry, tint)}
+          </button>
+        </li>
+      ) : (
+        <li class={style} key={entry.name}>
+          {stripParts(entry, tint)}
+        </li>
+      )
     }
 
     return () => (
       <div class={PARTS.root}>
         {props.label === null ? null : <span class={PARTS.label}>{props.label}</span>}
-        {props.heads === null
-          ? (
-              <ul class={STRIP_PARTS.list}>
-                {props.entries.map((each, n) => entryOf(each, n))}
-              </ul>
-            )
-          : <div class={PARTS.figures}>{figuredParts(props.entries, props.heads)}</div>}
+        {props.heads === null ? (
+          <ul class={STRIP_PARTS.list}>{props.entries.map((each, n) => entryOf(each, n))}</ul>
+        ) : (
+          <div class={PARTS.figures}>{figuredParts(props.entries, props.heads)}</div>
+        )}
       </div>
     )
   }

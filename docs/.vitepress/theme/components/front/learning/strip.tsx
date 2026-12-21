@@ -1,14 +1,14 @@
 import { type PropType, type VNode, defineComponent, ref } from 'vue'
 
-import type { Moment }    from '../../../../lib/front/learning.ts'
-import * as strip         from '../../../../lib/front/learning/strip.ts'
-import type { Hue }       from '../../../../lib/identity/identity.ts'
-import { counted }        from '../../../../lib/widgets/numbers.ts'
-import type { Scrub }     from '../../../../lib/widgets/scrub.ts'
-import { useDrawnWidth }  from '../../../../lib/widgets/width.ts'
-import * as clock         from '../../kit/clock.tsx'
+import type { Moment } from '../../../../lib/front/learning.ts'
+import * as strip from '../../../../lib/front/learning/strip.ts'
+import type { Hue } from '../../../../lib/identity/identity.ts'
+import { counted } from '../../../../lib/widgets/numbers.ts'
+import type { Scrub } from '../../../../lib/widgets/scrub.ts'
+import { useDrawnWidth } from '../../../../lib/widgets/width.ts'
+import * as clock from '../../kit/clock.tsx'
 import { AROUND, Slider } from '../../kit/slider.tsx'
-import { WalkBands }      from './bands.tsx'
+import { WalkBands } from './bands.tsx'
 
 /**
  * The strip's geometry.
@@ -18,8 +18,9 @@ const STRIP = strip.STRIP
 /**
  * The name a screen reader reads for the strip's drawing.
  */
-const WORDS = 'Each walk’s presses on one clock, a band to a walk in its hue, the coin’s presses hatched and '
-            + 'the table’s solid, with a pin of each walk’s Blue where it reaches the north edge'
+const WORDS =
+  'Each walk’s presses on one clock, a band to a walk in its hue, the coin’s presses hatched and ' +
+  'the table’s solid, with a pin of each walk’s Blue where it reaches the north edge'
 
 /**
  * Draws the clock's line at `now` and its chip at `left`, naming the presses
@@ -41,25 +42,25 @@ function drawStripClock(at: number, left: number, now: number, rows: strip.Rows)
  * `point`.
  */
 export const WalkStrip = defineComponent({
-  emits : ['point'],
-  name  : 'WalkStrip',
+  emits: ['point'],
+  name: 'WalkStrip',
 
   props: {
-    at      : { required: true, type: Number },
-    hues    : { required: true, type: Array as PropType<readonly Hue[]> },
-    id      : { required: true, type: String },
-    moments : { required: true, type: Array as PropType<readonly Moment[]> },
-    picked  : { default: null, type: Number as PropType<number | null> },
-    scrub   : { required: true, type: Object as PropType<Scrub> }
+    at: { required: true, type: Number },
+    hues: { required: true, type: Array as PropType<readonly Hue[]> },
+    id: { required: true, type: String },
+    moments: { required: true, type: Array as PropType<readonly Moment[]> },
+    picked: { default: null, type: Number as PropType<number | null> },
+    scrub: { required: true, type: Object as PropType<Scrub> }
   },
 
   setup: (props, { emit }) => {
     const drawing = ref<SVGSVGElement>()
-    const width   = useDrawnWidth(drawing, STRIP.least)
-    const rows    = strip.stripRows(props.moments.length)
+    const width = useDrawnWidth(drawing, STRIP.least)
+    const rows = strip.stripRows(props.moments.length)
 
     return () => {
-      const wide                 = width.value
+      const wide = width.value
       const { ended, left, now } = strip.stripClockAt(props.at, props.moments, wide)
       return (
         <div

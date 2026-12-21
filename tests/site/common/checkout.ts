@@ -1,6 +1,6 @@
-import fs                from 'node:fs'
-import os                from 'node:os'
-import path              from 'node:path'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { test as base } from 'vitest'
@@ -10,8 +10,8 @@ import { test as base } from 'vitest'
  * module under its `docs/.vitepress/` would carry.
  */
 export interface Checkout {
-  metaUrl : string
-  root    : string
+  metaUrl: string
+  root: string
 }
 
 /**

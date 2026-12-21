@@ -6,8 +6,8 @@ import * as rooms from './rooms.ts'
  * square he stands on and the way he faces.
  */
 export interface Placed {
-  at     : rooms.Square
-  facing : rooms.Direction
+  at: rooms.Square
+  facing: rooms.Direction
 }
 
 /**
@@ -21,8 +21,8 @@ export type Stance = (typeof STANCES)[number]
  * holds its button for at the step's start.
  */
 export interface Step {
-  frames : number
-  hold   : number
+  frames: number
+  hold: number
 }
 
 /**
@@ -78,10 +78,10 @@ const TICKS = 4
 export class Gait {
   facing: rooms.Direction
 
-  #frame  = 0
-  #moving : rooms.Direction | null = null
-  #ticks  = 0
-  #walk   = 0
+  #frame = 0
+  #moving: rooms.Direction | null = null
+  #ticks = 0
+  #walk = 0
 
   constructor(facing: rooms.Direction = 'down') {
     this.facing = facing
@@ -126,7 +126,7 @@ export class Gait {
       this.#ticks = 0
       return
     }
-    this.facing  = this.#moving
+    this.facing = this.#moving
     this.#moving = null
     this.#tick()
   }
@@ -136,11 +136,11 @@ export class Gait {
    * cleared, after a jump or a change of room.
    */
   reset(facing: rooms.Direction): void {
-    this.facing  = facing
-    this.#frame  = 0
+    this.facing = facing
+    this.#frame = 0
     this.#moving = null
-    this.#ticks  = 0
-    this.#walk   = 0
+    this.#ticks = 0
+    this.#walk = 0
   }
 
   /**
@@ -152,12 +152,12 @@ export class Gait {
    * gait between yields reads what that frame shows.
    */
   *frames(
-    n       : number,
-    held    : rooms.Button | null,
-    blocked : boolean,
-    turn    : boolean,
-    step    : Step = STEP
-  ): Generator<{ f: number, read: number }> {
+    n: number,
+    held: rooms.Button | null,
+    blocked: boolean,
+    turn: boolean,
+    step: Step = STEP
+  ): Generator<{ f: number; read: number }> {
     const read = 1 + (n % 2)
     for (let f = 1; f <= step.frames; f++) {
       yield { f, read }
@@ -173,12 +173,12 @@ export class Gait {
    *   The stances, one to each of the step's frames.
    */
   step(
-    n       : number,
-    held    : rooms.Button | null,
-    blocked : boolean,
-    turn    : boolean,
-    stances : Stance[],
-    step    : Step = STEP
+    n: number,
+    held: rooms.Button | null,
+    blocked: boolean,
+    turn: boolean,
+    stances: Stance[],
+    step: Step = STEP
   ): Stance[] {
     for (const { f } of this.frames(n, held, blocked, turn, step)) stances[f - 1] = this.stance
     return stances
@@ -204,9 +204,9 @@ export function stanceAt(stances: readonly Stance[], t: number): Stance {
 export function stancesOf(places: readonly Placed[], step: Step = STEP): Stance[][] {
   const gait = new Gait(places[0]?.facing)
   return places.slice(1).map((to, press) => {
-    const from    = places[press]!
-    const walked  = !rooms.same(from.at, to.at)
-    const turned  = !walked && to.facing !== from.facing
+    const from = places[press]!
+    const walked = !rooms.same(from.at, to.at)
+    const turned = !walked && to.facing !== from.facing
     const stances = Array.from({ length: step.frames }, (): Stance => 'standing')
     return gait.step(press, to.facing, !walked, turned, stances, step)
   })

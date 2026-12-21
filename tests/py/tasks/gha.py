@@ -17,6 +17,7 @@ case starts either program.
 
 from collections.abc   import Callable
 from dataclasses       import fields
+from io                import BytesIO
 from json              import dumps
 from minijinja         import TemplateError
 from pathlib           import Path
@@ -25,6 +26,7 @@ from pytest_subprocess import FakeProcess
 from runpy             import run_path
 from syrupy.assertion  import SnapshotAssertion
 from types             import ModuleType
+from zipfile           import ZipFile
 
 from squirtl.releases.schemas import ReleaseManifest
 
@@ -162,7 +164,9 @@ def gate(
         """
         defaults = {
             "COMMIT"              : "",
+            "GITHUB_EVENT_NAME"   : "push",
             "GITHUB_HEAD_REF"     : "",
+            "GITHUB_REF"          : "refs/heads/main",
             "GITHUB_REF_NAME"     : "main",
             "GITHUB_REPOSITORY"   : "Jybbs/squirtl",
             "GITHUB_SERVER_URL"   : "https://github.com",
@@ -939,6 +943,48 @@ def test_the_draft_summary_names_the_path_beside_the_address(
     assert capsys.readouterr().out.endswith(closing)
 
 
+def test_the_diff_keeps_unusual_names_and_handles_a_missing_base(
+    fp        : FakeProcess,
+    load_task : Callable
+):
+    """
+    Keeps newlines inside paths and selects both suites if Git cannot diff.
+    """
+    paths = load_task(".mise/tasks/gha/paths.py")
+    fp.register(
+        ["git", "diff", "--name-only", "-z", "--no-renames", "base", "HEAD", "--"],
+        stdout = b"docs/a\nb\0tests/site/c\0"
+    )
+    fp.register(["git", "diff", fp.any()], returncode=128)
+    assert paths.changed("base") == [b"docs/a\nb", b"tests/site/c"]
+    assert paths.suites(paths.changed("unknown")) == (True, True)
+
+
+def test_the_gate_accepts_only_the_skips_the_diff_or_draft_requested(gate: Callable):
+    """
+    A cancelled, failed or unexpectedly skipped suite fails the gate. Drafts
+    still need passing lockfile audits.
+    """
+    needs = {
+        "paths"   : job("success", {"python": "false", "site": "true"}),
+        "suite"   : job("skipped"),
+        "combine" : job("skipped"),
+        "site"    : job("success"),
+        "lock"    : job("success")
+    }
+    assert gate(needs).passed
+    for name, result in (
+        ("site", "skipped"),
+        ("suite", "failure"),
+        ("combine", "cancelled"),
+        ("paths", "failure"),
+        ("lock", "skipped")
+    ):
+        assert not gate(needs | {name: job(result)}).passed
+    assert gate({"paths": job("skipped"), "lock": job("success")}, DRAFT="true").passed
+    assert not gate({"lock": job("skipped")}, DRAFT="true").passed
+
+
 def test_the_outputs_print_where_github_output_is_unset(
     capsys : CaptureFixture[str],
     draft  : Callable[..., object],
@@ -970,6 +1016,34 @@ def test_the_summary_appends_to_the_step_summary_file(
 
     assert page.read_text(encoding="utf-8").startswith("earlier\n## 🕹️ ci\n")
     assert capsys.readouterr().out == ""
+
+
+@mark.parametrize(
+    "paths, expected",
+    [
+        ([], (True, True)),
+        ([b"docs/.vitepress/theme/index.ts", b"tests/site/test.ts"], (False, True)),
+        ([b"docs/pages/index.md"], (True, True)),
+        ([b"docs/pages/methods/reward.md"], (True, True)),
+        ([b"src/squirtl/agent/replay.py", b"tests/py/agent/replay.py"], (True, False)),
+        ([b"package.json", b"bun.lock"], (False, True)),
+        ([b"uv.lock"], (True, False)),
+        ([b"pyproject.toml"], (True, True)),
+        ([b"docs/runs/run.json"], (True, True)),
+        ([b".github/workflows/ci.yml"], (True, True)),
+        ([b"unknown"], (True, True)),
+        ([b"tests/site/x", b"tests/py/x"], (True, True))
+    ]
+)
+def test_paths_select_both_suites_on_shared_or_uncertain_inputs(
+    expected  : tuple,
+    load_task : Callable,
+    paths     : list[bytes]
+):
+    """
+    Limits suite skips to changes specific to one ecosystem.
+    """
+    assert load_task(".mise/tasks/gha/paths.py").suites(paths) == expected
 
 
 def test_the_summary_lists_each_task_the_reports_hold(
@@ -1046,3 +1120,133 @@ def test_the_summary_omits_the_table_where_no_report_exists(
 
     assert "| Task" not in capsys.readouterr().out
 
+
+def test_warm_skips_only_manual_runs_outside_main(gate: Callable):
+    """
+    Preserves failures, cancellations, and unexpected skips on every ref.
+    """
+    needs   = {"kit": job("skipped"), "prune": job("skipped")}
+    ref     = {"GITHUB_REF": "refs/heads/topic", "GITHUB_REF_NAME": "topic"}
+    manual  = ref | {"GITHUB_EVENT_NAME": "workflow_dispatch"}
+    skipped = gate(needs, "warm", **manual)
+    assert skipped.passed
+    assert "Skipped for `topic`" in skipped.summary
+    assert not gate(needs, "warm", GITHUB_EVENT_NAME="workflow_dispatch").passed
+    assert not gate(needs, "warm", **ref).passed
+    assert not gate(needs, "ci", **manual).passed
+    for name, result in (
+        ("kit", "failure"),
+        ("prune", "cancelled"),
+        ("other", "skipped")
+    ):
+        assert not gate(needs | {name: job(result)}, "warm", **manual).passed
+
+
+@mark.parametrize("field", ["covered_lines", "covered_branches"])
+def test_pages_rejects_impossible_counts_even_when_the_totals_match(
+    field       : str,
+    load_task   : Callable,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Moves one covered line or branch between modules without changing
+    totals.
+    """
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text("[tool.coverage.report]\nfail_under = 95\n")
+    Path("src/squirtl").mkdir(parents=True)
+    summary = {
+        "covered_branches" : 1,
+        "covered_lines"    : 1,
+        "num_branches"     : 1,
+        "num_statements"   : 1
+    }
+    files = {}
+    for name, count in (("a", 2), ("b", 0)):
+        module = Path(f"src/squirtl/{name}.py")
+        module.touch()
+        files[str(module)] = {"summary": summary | {field: count}}
+    totals = dict.fromkeys(summary, 2) | {"percent_covered": 100}
+    assert not load_task(".mise/tasks/gha/reuse.py").complete(
+        {"files": files, "totals": totals, "meta": {"branch_coverage": True}}
+    )
+
+
+@mark.parametrize(
+    "fault",
+    [
+        None, "missing", "expired", "fork", "failed", "workflow", "tree",
+        "truncated", "invalid", "partial", "inconsistent", "low", "unavailable"
+    ]
+)
+def test_pages_reuses_only_complete_coverage_for_the_same_successful_tree(
+    fault       : str | None,
+    load_task   : Callable,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Rejects unrelated runs and incomplete downloads before the site can read
+    them, leaving Pages to measure coverage on a miss.
+    """
+    task = load_task(".mise/tasks/gha/reuse.py")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    monkeypatch.setattr(task, "check_output", lambda *args, **kwargs: "tree\n")
+    Path("pyproject.toml").write_text("[tool.coverage.report]\nfail_under = 95\n")
+    Path("src/squirtl").mkdir(parents=True)
+    module = Path("src/squirtl/file.py")
+    module.touch()
+    covered = 90 if fault == "low" else 99
+    summary = {
+        "covered_branches" : covered - 90,
+        "covered_lines"    : 90,
+        "num_branches"     : 10,
+        "num_statements"   : 90
+    }
+    report = dumps(
+        {
+            "meta"  : {"branch_coverage": True},
+            "files" : {} if fault == "partial" else {str(module): {"summary": summary}},
+            "totals": {
+                **summary,
+                "percent_covered": 98 if fault == "inconsistent" else covered
+            }
+        }
+    ).encode()
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as bundle:
+        bundle.writestr("coverage.json", b"?" if fault == "invalid" else report)
+    artifact = {
+        "expired"      : fault == "expired",
+        "id"           : 1,
+        "name"         : "python-coverage-tree",
+        "workflow_run" : {"id": 2}
+    }
+    run = {
+        "conclusion" : "failure" if fault == "failed" else "success",
+        "event"      : "pull_request",
+        "path"   : "other.yml" if fault == "workflow" else ".github/workflows/ci.yml",
+        "status" : "completed",
+        "head_commit"     : {"tree_id": "other" if fault == "tree" else "tree"},
+        "head_repository" : {
+            "full_name": "fork/repo" if fault == "fork" else "owner/repo"
+        }
+    }
+    answers = {
+        "actions/artifacts?name=python-coverage-tree": dumps(
+            {"artifacts": [] if fault == "missing" else [artifact]}
+        ),
+        "actions/runs/2"          : dumps(run),
+        "actions/artifacts/1/zip" : b"?" if fault == "truncated" else buffer.getvalue()
+    }
+    if fault == "unavailable":
+        answers.clear()
+    monkeypatch.setattr(task, "api", answers.__getitem__)
+    target = tmp_path / "coverage/coverage.json"
+    assert task.reuse(target) == (fault is None)
+    if fault is None:
+        assert target.read_bytes() == report
+    else:
+        assert not target.exists()

@@ -3,7 +3,7 @@ import path from 'node:path'
 import { describe, expect } from 'vitest'
 
 import * as paths from '../../../../docs/.vitepress/lib/config/paths.ts'
-import { test }   from '../../common/checkout.ts'
+import { test } from '../../common/checkout.ts'
 
 describe('paths', () => {
   test('finds each folder from the root of the checkout holding the caller', ({ checkout }) => {

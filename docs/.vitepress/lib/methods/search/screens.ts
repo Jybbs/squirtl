@@ -1,8 +1,8 @@
-import { Episode }                        from '../../game/episode.ts'
-import type { RoomImages }                from '../../game/images.ts'
+import { Episode } from '../../game/episode.ts'
+import type { RoomImages } from '../../game/images.ts'
 import { GameScreen, type ScreenPainter } from '../../game/screen.ts'
-import { SEARCH, pathOf }                 from '../search.ts'
-import { type Shown, TIMING }             from './moments.ts'
+import { SEARCH, pathOf } from '../search.ts'
+import { type Shown, TIMING } from './moments.ts'
 
 /**
  * The screen one copy of the game shows, its rollout pressed into its own
@@ -12,10 +12,10 @@ import { type Shown, TIMING }             from './moments.ts'
  */
 export class CopyScreen {
   readonly #episode = new Episode()
-  readonly #screen  : GameScreen
-  #from             = 0
-  #node             : number | null = 0
-  #pressed          = 0
+  readonly #screen: GameScreen
+  #from = 0
+  #node: number | null = 0
+  #pressed = 0
 
   constructor(images: RoomImages) {
     this.#screen = new GameScreen(this.#episode, images)
@@ -44,7 +44,7 @@ export class CopyScreen {
   show(shown: Shown): void {
     const { copy, from, pressed, state } = shown
     if (from === this.#node && pressed === 1) {
-      this.#from    = from
+      this.#from = from
       this.#pressed = 0
     }
     if (from === this.#from && pressed === this.#pressed) return
@@ -58,7 +58,7 @@ export class CopyScreen {
     this.#episode.reset()
     const replay = [...pathOf(SEARCH.nodes, from), ...copy.presses.slice(0, pressed)]
     for (const press of replay) this.#episode.press(press)
-    this.#from    = from
+    this.#from = from
     this.#pressed = pressed
     this.#screen.snap(state === 'moved')
   }

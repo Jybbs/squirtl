@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import SETTINGS     from '../../../../docs/.vitepress/lib/rendered/settings.json' with { type: 'json' }
+import SETTINGS from '../../../../docs/.vitepress/lib/rendered/settings.json' with { type: 'json' }
 import * as episode from '../../../../docs/.vitepress/lib/game/episode.ts'
-import * as rooms   from '../../../../docs/.vitepress/lib/game/rooms.ts'
-import { stand }    from '../../common/episode.ts'
+import * as rooms from '../../../../docs/.vitepress/lib/game/rooms.ts'
+import { stand } from '../../common/episode.ts'
 
 /**
  * What each term of the reward pays, as the settings declare it.
@@ -53,8 +53,15 @@ describe('Episode', () => {
   it('wakes Blue on 3, 6 of his bedroom facing down, that square the one reached', () => {
     const game = new episode.Episode()
 
-    expect([game.place, game.at, game.facing, game.steps, game.total, game.done, [...game.reached]])
-      .toStrictEqual(['bedroom', [3, 6], 'down', 0, 0, false, ['bedroom:3,6']])
+    expect([
+      game.place,
+      game.at,
+      game.facing,
+      game.steps,
+      game.total,
+      game.done,
+      [...game.reached]
+    ]).toStrictEqual(['bedroom', [3, 6], 'down', 0, 0, false, ['bedroom:3,6']])
   })
 })
 
@@ -73,12 +80,14 @@ describe('Episode.press', () => {
   })
 
   it('turns Blue in place on a new direction, and steps him on a second press of it', () => {
-    const game  = new episode.Episode()
+    const game = new episode.Episode()
     const turns = [game.press('left'), game.at, game.pressed, game.turned]
     const walks = [game.press('left'), game.at, game.pressed, game.turned]
 
     expect([turns, walks, game.steps]).toStrictEqual([
-      [[], [3, 6], 'left', true], [[NEW], [2, 6], 'left', false], 2
+      [[], [3, 6], 'left', true],
+      [[NEW], [2, 6], 'left', false],
+      2
     ])
   })
 
@@ -122,19 +131,36 @@ describe('Episode behind Oak', () => {
     expect(game.script).toStrictEqual([])
   })
 
-  it('walks Blue behind Oak whatever he presses, into the lab and up to the table, where Oak starts to '
-   + 'speak', () => {
-    const game = stopped()
-    const walk = game.script.length
-    const paid = Array.from({ length: walk }, (_, n) => game.press(rooms.BUTTONS[n % rooms.BUTTONS.length]!))
+  it(
+    'walks Blue behind Oak whatever he presses, into the lab and up to the table, where Oak starts to ' +
+      'speak',
+    () => {
+      const game = stopped()
+      const walk = game.script.length
+      const paid = Array.from({ length: walk }, (_, n) =>
+        game.press(rooms.BUTTONS[n % rooms.BUTTONS.length]!)
+      )
 
-    expect(paid[0]).toStrictEqual([])
-    expect([paid.at(-1), [...game.flags]]).toStrictEqual([[NEW, MILESTONE], ['appeared', 'followed']])
-    expect([game.place, game.at, game.facing, game.leader, game.steps, game.speech, game.scripted])
-      .toStrictEqual(['lab', [5, 3], 'up', null, walk + 1, episode.SPEECH, true])
-    expect(game.shares.milestone).toBeCloseTo(2 * PAY.milestone, 12)
-  })
+      expect(paid[0]).toStrictEqual([])
+      expect([paid.at(-1), [...game.flags]]).toStrictEqual([
+        [NEW, MILESTONE],
+        ['appeared', 'followed']
+      ])
+      expect([
+        game.place,
+        game.at,
+        game.facing,
+        game.leader,
+        game.steps,
+        game.speech,
+        game.scripted
+      ]).toStrictEqual(['lab', [5, 3], 'up', null, walk + 1, episode.SPEECH, true])
+      expect(game.shares.milestone).toBeCloseTo(2 * PAY.milestone, 12)
+    }
+  )
+})
 
+describe('Episode milestones and turns', () => {
   it('pays each milestone once, however often the game reaches it', () => {
     const game = stopped()
     game.flags.add('followed')
@@ -157,26 +183,39 @@ describe('Episode through Oak’s speech', () => {
     const game = seated()
     const paid = Array.from({ length: episode.SPEECH }, (_, n) => game.press((['a', 'b'] as const)[n % 2]!))
 
-    expect([paid.slice(0, -1).flat(), paid.at(-1), [...game.flags]])
-      .toStrictEqual([[], [MILESTONE], ['appeared', 'followed', 'asked']])
+    expect([paid.slice(0, -1).flat(), paid.at(-1), [...game.flags]]).toStrictEqual([
+      [],
+      [MILESTONE],
+      ['appeared', 'followed', 'asked']
+    ])
     expect([game.speech, game.scripted, game.at, game.facing]).toStrictEqual([0, false, [5, 3], 'up'])
     expect(game.shares.milestone).toBeCloseTo(3 * PAY.milestone, 12)
   })
 
-  it.each(rooms.DIRECTIONS)('leaves the speech and Blue where they stand on a press of %s', button => {
-    const game  = seated()
+  it.each(rooms.DIRECTIONS)('leaves the speech and Blue where they stand on a press of %s', (button) => {
+    const game = seated()
     const steps = game.steps
 
-    expect([game.press(button), game.speech, game.at, game.facing, game.turned, game.steps])
-      .toStrictEqual([[], episode.SPEECH, [5, 3], 'up', false, steps + 1])
+    expect([game.press(button), game.speech, game.at, game.facing, game.turned, game.steps]).toStrictEqual([
+      [],
+      episode.SPEECH,
+      [5, 3],
+      'up',
+      false,
+      steps + 1
+    ])
   })
 
   it('lets Blue walk once Oak has asked him to choose', () => {
     const game = seated()
     for (let n = 0; n < episode.SPEECH; n++) game.press('b')
 
-    expect([game.press('down'), game.turned, game.press('down'), game.at])
-      .toStrictEqual([[], true, [], [5, 4]])
+    expect([game.press('down'), game.turned, game.press('down'), game.at]).toStrictEqual([
+      [],
+      true,
+      [],
+      [5, 4]
+    ])
   })
 })
 
@@ -185,8 +224,12 @@ describe('Episode at its end', () => {
     const game = placed('lab', [7, 4], 'up')
 
     expect(game.press('a')).toStrictEqual([{ pay: PAY.goal, term: 'goal' }])
-    expect([game.done, game.terminated, game.chosen, game.flags.has('starter')])
-      .toStrictEqual([true, true, [7, 3], true])
+    expect([game.done, game.terminated, game.chosen, game.flags.has('starter')]).toStrictEqual([
+      true,
+      true,
+      [7, 3],
+      true
+    ])
     expect(game.press('left')).toStrictEqual([])
     expect(game.steps).toBe(1)
   })
@@ -200,8 +243,10 @@ describe('Episode at its end', () => {
   })
 
   it('reads its limit and its payments from the settings by default', () => {
-    expect(episode.EPISODE)
-      .toStrictEqual({ limit: SETTINGS.environment.max_episode_steps, pay: SETTINGS.reward })
+    expect(episode.EPISODE).toStrictEqual({
+      limit: SETTINGS.environment.max_episode_steps,
+      pay: SETTINGS.reward
+    })
   })
 
   it('starts again from the bedroom with every count and flag cleared, Oak’s speech among them', () => {

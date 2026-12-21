@@ -14,8 +14,11 @@ const HTML = '<head><title>404 | SquiRtL</title><meta name="description" content
 
 describe('withNotFound', () => {
   it('titles the page at a missing address as its own and describes it by the byline given', () => {
-    expect(page.withNotFound(MISSING, 'Plays.'))
-      .toStrictEqual({ description: 'Plays.', isNotFound: true, title: 'Page Not Found' })
+    expect(page.withNotFound(MISSING, 'Plays.')).toStrictEqual({
+      description: 'Plays.',
+      isNotFound: true,
+      title: 'Page Not Found'
+    })
   })
 
   it('leaves every other page as it is', () => {
@@ -27,8 +30,9 @@ describe('withNotFound', () => {
 
 describe('titledHtml', () => {
   it('writes the page’s own title in place of 404 inside the title VitePress built', () => {
-    expect(page.titledHtml(HTML, { pageData: MISSING as never, title: '404 | SquiRtL' }))
-      .toBe(HTML.replace('404 | SquiRtL', 'Page Not Found | SquiRtL'))
+    expect(page.titledHtml(HTML, { pageData: MISSING as never, title: '404 | SquiRtL' })).toBe(
+      HTML.replace('404 | SquiRtL', 'Page Not Found | SquiRtL')
+    )
   })
 
   it('leaves every other page’s HTML as it was written', () => {
