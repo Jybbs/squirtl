@@ -71,7 +71,7 @@ On Intel Macs, install [Rust and Cargo](https://www.rust-lang.org/tools/install)
 
 Run `mise x -- hk install` to check staged files for merge conflicts, large additions, TOML syntax and formatting, and Python style before each commit. Changes to the site’s TypeScript, its dependencies, or its lint settings also run Oxlint and Oxfmt. Run `mise x -- hk check --all` to check the whole checkout.
 
-To format a TOML file, run `mise x -- taplo fmt --config .mise/taplo.toml <file.toml>`. The checks validate `.mise/mise.lock` without formatting it. To apply the TypeScript style locally, run `node_modules/.bin/oxfmt --config docs/.vitepress/config/.oxfmtrc.json 'docs/**/*.{ts,tsx,mts,cts}' 'tests/site/**/*.{ts,tsx,mts,cts}'`.
+To format a TOML file, run `mise x -- taplo fmt --config .mise/taplo.toml <file.toml>`. The checks validate the syntax of `.mise/mise.lock` and skip its formatting. To apply the TypeScript style locally, run `node_modules/.bin/oxfmt --config docs/.vitepress/config/.oxfmtrc.json 'docs/**/*.{ts,tsx,mts,cts}' 'tests/site/**/*.{ts,tsx,mts,cts}'`.
 
 | **Check** | **Local Command** | **Fails When** |
 |---|---|---|
