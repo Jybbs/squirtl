@@ -241,11 +241,11 @@ class Trained(RunListing):
                 f"{run.directory} followed the demonstration {demonstration}"
             )
 
-        if (baseline := run.baselined) is None:
+        if not (baselines := run.baselines):
             raise ValueError(f"{run.directory} holds no baseline")
 
         evaluations = sorted(
-            (row for row in run.evaluated_by() if row.protocol == baseline.protocol),
+            (row for row in run.evaluated_by() if row.protocol in baselines),
             key = attrgetter("step")
         )
         if not evaluations:
@@ -265,7 +265,7 @@ class Trained(RunListing):
 
         return cls.of(
             run,
-            baseline = Score.of(baseline),
+            baseline = Score.of(baselines[evaluations[-1].protocol]),
             goal     = run.settings.environment.goal,
             scores   = scores,
             stops    = Stop.of(evaluations[-1].outcomes)

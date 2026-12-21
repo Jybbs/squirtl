@@ -33,7 +33,7 @@ from unittest.mock    import Mock
 
 from squirtl.emulator.schemas  import Cartridge
 from squirtl.reward.schemas    import RewardSettings
-from squirtl.runs.schemas      import Run
+from squirtl.runs.schemas      import Episode, Run
 from squirtl.runs.searcher     import Searcher
 from squirtl.runs.settings     import RunSettings, Stream
 from squirtl.search.checkpoint import SearchCheckpoint
@@ -232,6 +232,38 @@ def test_a_search_builds_a_pool_of_spawned_workers_booting_its_environment(
     assert arguments["initializer"] is boot
     assert arguments["mp_context"].get_start_method() == "spawn"
     assert arguments["initargs"] == (built.specification, built.run.digest)
+
+
+@mark.parametrize("fault", ["truncated", "empty", "length", "duplicate"])
+def test_a_search_checks_an_episode_written_during_recovery(
+    episode  : Episode,
+    fault    : str,
+    halted   : Run,
+    searcher : Callable[..., Searcher]
+):
+    """
+    Asserts that a pending recovery rechecks the winner under the lock and
+    that a later resume refuses the same invalid episode.
+    """
+    winner = episode.model_copy(update={"terminated": True})
+    halted.append(halted.episodes, winner)
+    pending = searcher(resumes=halted)
+    halted.episodes.write_bytes(b"")
+    if fault == "duplicate":
+        halted.append(halted.episodes, winner, winner)
+    elif fault == "empty":
+        empty = winner.recording.model_copy(update={"presses": b""})
+        halted.append(halted.episodes, winner.model_copy(update={"recording": empty}))
+    elif fault == "length":
+        halted.append(halted.episodes, winner.model_copy(update={"length": 20}))
+    else:
+        halted.append(halted.episodes, episode)
+
+    with raises(ValueError, match="search winner"):
+        finish(pending)
+
+    with raises(ValueError, match="search winner"):
+        searcher(resumes=halted)
 
 
 def test_a_search_checks_the_console_before_resuming(

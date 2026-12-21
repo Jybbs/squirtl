@@ -134,15 +134,15 @@ def test_a_run_groups_scores_by_protocol_and_orders_them_by_step(
     folder = recorded(checkout, [0.75], 1)
     run    = Run.read(folder)
     other  = run.model_copy(update={"digest": "1"})
-    first  = next(run.evaluated).model_copy(update={"protocol": run.protocol})
-    later  = first.model_copy(update={"step": 2})
-    stray  = first.model_copy(update={"protocol": other.protocol, "step": 3})
+    first = next(run.evaluated).model_copy(update={"protocol": run.protocol, "step": 2})
+    later = first.model_copy(update={"step": 3})
+    stray = first.model_copy(update={"protocol": other.protocol, "step": 4})
     run.save_baseline(run.baselined.model_copy(update={"protocol": run.protocol}))
     run.append(run.evaluations, later, first, first, stray)
 
     trained = Trained.read(folder)
-    assert [score.step for score in trained.scores] == [1, 2]
-    assert trained.last.step == 2
+    assert [score.step for score in trained.scores] == [1, 2, 3]
+    assert trained.last.step == 3
 
 
 def test_a_run_groups_the_truncated_episodes_of_its_last_evaluation_alone(

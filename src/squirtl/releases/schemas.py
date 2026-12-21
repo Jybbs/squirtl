@@ -55,16 +55,17 @@ def checked(directory: Path, name: str) -> Run:
     if run.episodes.is_symlink() or (not run.searches and run.checkpoint.is_symlink()):
         raise ValueError(f"{directory} links to its episodes or checkpoint")
 
-    run.check_episodes()
     with run.episodes.open("rb") as episodes:
         if episodes.seek(0, 2):
             episodes.seek(-1, 2)
             if episodes.read() != b"\n":
                 raise ValueError(f"{run.episodes} ends in an unfinished episode")
-        elif run.searches:
-            raise ValueError(f"{run.episodes} holds no demonstration")
 
-    if not run.searches:
+    if run.searches:
+        if run.search_winner is None:
+            raise ValueError(f"{run.episodes} holds no demonstration")
+    else:
+        run.check_episodes()
         Weights.from_path(run.checkpoint)
 
     return run

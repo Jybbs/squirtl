@@ -14,6 +14,7 @@ from torch              import tensor
 
 from squirtl.agent.checkpoint      import Weights
 from squirtl.agent.schemas         import AgentSettings
+from squirtl.docs.results          import Trained
 from squirtl.emulator.schemas      import Cartridge, EmulatorSettings
 from squirtl.environment.overworld import Overworld
 from squirtl.environment.schemas   import EnvironmentSettings
@@ -68,6 +69,28 @@ def test_a_benchmark_plays_the_evaluations_its_run_lacks_and_reads_those_it_hold
     )
     assert (second, later.baseline) == (first, first.baseline)
     assert [evaluation.step for evaluation in run.evaluated] == [10, 20]
+
+
+@mark.usefixtures("clone")
+def test_a_first_tagged_evaluation_preserves_the_earlier_pair(
+    cartridge  : Cartridge,
+    evaluators : list[EvaluatorStandIn]
+):
+    """
+    Asserts that an older result keeps its original baseline when the first
+    result with a protocol lands beside it.
+    """
+    run = Run.start("0", RunSettings(), datetime(2026, 10, 4, tzinfo=UTC))
+    run.save_baseline(played([0.25], None))
+    run.append(run.evaluations, played([0.5], 50))
+    original = run.baseline.read_bytes()
+    result   = Benchmark.from_run(cartridge, run, Weights(online={}, step=100))
+
+    assert run.baseline.read_bytes() == original
+    assert run.baselines[None] == Evaluation.model_validate_json(original)
+    assert run.baselined == result.baseline
+    assert [score.step for score in Trained.read(run.directory).scores] == [50, 100]
+    assert [stand_in.asked for stand_in in evaluators] == [[100, None]]
 
 
 @mark.usefixtures("clone")

@@ -18,7 +18,7 @@ from squirtl.agent.checkpoint    import Checkpoint, RolloutCheckpoint
 from squirtl.agent.schemas       import Measures
 from squirtl.emulator.schemas    import Record
 from squirtl.environment.schemas import Pace, Recording
-from squirtl.evaluation.schemas  import Evaluation
+from squirtl.evaluation.schemas  import Evaluation, EvaluationProtocol
 from squirtl.runs.curriculum     import Syllabus
 from squirtl.runs.schemas        import Run
 from squirtl.search.checkpoint   import SearchCheckpoint
@@ -31,10 +31,9 @@ class Handover(Record):
     refused for any of it leaves no directory behind.
     """
 
-    baseline: Evaluation | None
+    baselines: dict[EvaluationProtocol | None, Evaluation]
     """
-    The random baseline's evaluation the stopped run's `baseline` holds, or
-    `None` where it played none.
+    The random baseline for each protocol, including older untagged runs.
     """
 
     checkpoint: Checkpoint
@@ -61,10 +60,23 @@ class Handover(Record):
     @property
     def evaluated(self) -> int:
         """
-        Reads the step of the last evaluation carried over, or 0 where none
-        is.
+        Counts a checkpoint as evaluated only with the matching weights and
+        baseline. Earlier steps still count toward their own intervals.
         """
-        return max((evaluation.step for evaluation in self.evaluations), default=0)
+        protocol = self.previous.protocol
+        if protocol not in self.baselines:
+            return 0
+
+        digest = self.checkpoint.digest
+        return max(
+            (
+                row.step for row in self.evaluations
+                if row.protocol == protocol and (
+                    row.step < self.checkpoint.step or row.model_digest == digest
+                )
+            ),
+            default = 0
+        )
 
     @property
     def name(self) -> str:
@@ -81,8 +93,8 @@ class Handover(Record):
         """
         run.carry(self.episodes, run.episodes)
         with run.locked():
-            if self.baseline is not None:
-                run.save_baseline(self.baseline)
+            for baseline in self.baselines.values():
+                run.save_baseline(baseline)
 
             run.append(run.evaluations, *self.evaluations)
 
@@ -163,12 +175,10 @@ class SearchHandover(Record):
                 f"--resume` continues"
             )
 
-        episode = next(previous.recorded, None)
-        if previous.shortens or episode and (
-            not episode.terminated or episode.recording.takeover is not None
-        ):
+        if previous.shortens:
             raise ValueError(f"{previous.episodes} holds no search winner")
 
+        episode = previous.search_winner
         if episode and not previous.checkpoint.exists():
             return cls(
                 checkpoint = None,

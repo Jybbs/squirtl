@@ -146,7 +146,7 @@ class Searcher(Driver):
             # Either the episode or the winning checkpoint reached disk first.
             # Recheck under the lock in case another resume just repaired it.
             with self.run.locked():
-                if next(self.run.recorded, None) is None:
+                if self.run.search_winner is None:
                     if not self.search.reached:
                         raise ValueError(f"{self.run.episodes} lost its demonstration")
 

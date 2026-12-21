@@ -658,6 +658,36 @@ def test_a_retrieval_no_published_release_attaches_is_refused_naming_the_run(
     assert not (tmp_path / "runs").exists()
 
 
+@mark.parametrize("fault", ["truncated", "empty", "length", "duplicate"])
+def test_a_release_refuses_an_incomplete_or_duplicate_search_episode(
+    committed : list[Run],
+    fault     : str,
+    recorded  : Recorder
+):
+    """
+    Asserts that a search supplies exactly one complete winning recording.
+    """
+    search = recorded(5, searches=True)
+    winner = search.episode()
+    if fault == "duplicate":
+        search.append(search.episodes, winner)
+    else:
+        search.episodes.write_bytes(b"")
+        if fault == "empty":
+            empty  = winner.recording.model_copy(update={"presses": b""})
+            winner = winner.model_copy(update={"recording": empty})
+        elif fault == "length":
+            winner = winner.model_copy(update={"length": 20})
+        else:
+            winner = winner.model_copy(update={"terminated": False})
+
+        search.append(search.episodes, winner)
+
+    with raises(ValueError, match="search winner"):
+        ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
+    assert not ReleaseManifest.folder.exists()
+
+
 def test_an_existing_release_must_hold_its_own_archives(packed: ReleaseManifest):
     """
     Asserts that a link to an archive outside the release stays untouched,

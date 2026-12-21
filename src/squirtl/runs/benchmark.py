@@ -61,10 +61,7 @@ class Benchmark(Record):
                 ),
                 None
             )
-            baseline = run.baselined
-            return agent, (
-                baseline if baseline and baseline.protocol == protocol else None
-            )
+            return agent, run.baselines.get(protocol)
 
         with run.locked():
             agent, baseline = recorded()

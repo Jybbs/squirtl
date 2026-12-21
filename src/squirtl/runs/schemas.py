@@ -167,7 +167,7 @@ class Run(Record):
         """
         if self.baseline.exists():
             first = Evaluation.model_validate_json(self.baseline.read_bytes())
-            if first.protocol is not None and first.protocol != self.protocol:
+            if first.protocol != self.protocol:
                 key = sha256(self.protocol.model_dump_json().encode()).hexdigest()
                 return self.directory / f"baseline-{key}.json"
 
@@ -179,13 +179,23 @@ class Run(Record):
         Reads the random baseline's evaluation `baseline` holds, or `None`
         where the run has played none.
         """
-        path = self.baseline_path
-        if path.exists():
-            baseline = Evaluation.model_validate_json(path.read_bytes())
-            if baseline.step is None and baseline.protocol in (None, self.protocol):
-                return baseline
+        baselines = self.baselines
+        return baselines.get(self.protocol, baselines.get(None))
 
-        return None
+    @property
+    def baselines(self) -> dict[EvaluationProtocol | None, Evaluation]:
+        """
+        Pairs the run's current and older results with their own baselines.
+        A baseline written before protocols belongs only to untagged rows.
+        """
+        held = {}
+        for path in dict.fromkeys((self.baseline, self.baseline_path)):
+            if path.exists():
+                baseline = Evaluation.model_validate_json(path.read_bytes())
+                if baseline.step is None and baseline.protocol in (None, self.protocol):
+                    held[baseline.protocol] = baseline
+
+        return held
 
     @property
     def checkpoint(self) -> Path:
@@ -306,6 +316,29 @@ class Run(Record):
         them, validating each line only once a caller draws its episode.
         """
         return map(Episode.model_validate_json, self.lines(self.episodes))
+
+    @property
+    def search_winner(self) -> Episode | None:
+        """
+        Reads the single complete episode a successful search records, or
+        `None` if no complete line reached disk.
+
+        Raises:
+            ValueError: Where the log holds more than one episode or the
+                        recording cannot play a full path to the goal.
+        """
+        episodes = self.recorded
+        winner   = next(episodes, None)
+        if winner and (
+            not winner.terminated
+            or winner.recording.takeover is not None
+            or not winner.recording.presses
+            or winner.length            != len(winner.recording.presses)
+            or next(episodes, None) is not None
+        ):
+            raise ValueError(f"{self.episodes} holds no single complete search winner")
+
+        return winner
 
     @property
     def stop(self) -> Path:

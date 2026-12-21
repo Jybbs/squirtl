@@ -138,6 +138,45 @@ class TestTrainerRecovery:
             rolling(Algorithm.PQN)
         assert vectors[0].unwrapped.closed
 
+    @mark.parametrize("missing", ["model", "baseline"])
+    def test_resuming_checks_the_model_and_baseline_at_the_checkpoint(
+        self,
+        evaluators : list[EvaluatorStandIn],
+        missing    : str,
+        trainer    : Callable[..., Trainer]
+    ):
+        """
+        Asserts that a different model or a missing baseline leaves the
+        evaluation due before the resumed trainer plays another step.
+        """
+        build = partial(
+            trainer,
+            environment      = EnvironmentSettings(max_episode_steps=100),
+            evaluation_steps = 100,
+            steps            = 200
+        )
+        stopped  = finish(build(), stop_at_eight)
+        original = next(stopped.evaluated)
+        if missing == "model":
+            stopped.evaluations.write_text(
+                original.model_copy(update={"model_digest": "0"}).model_dump_json()
+                + "\n",
+                encoding = "utf-8"
+            )
+        else:
+            stopped.baseline.rename(stopped.directory / "moved.json")
+
+        evaluators.clear()
+        resumed = build(resumes=stopped)
+        resumed.run.stop.touch()
+        run = finish(resumed)
+
+        assert [stand_in.asked for stand_in in evaluators] == [
+            [100] if missing == "model" else [None]
+        ]
+        assert list(run.evaluated).count(original) == 1
+        assert run.baselined.protocol == run.protocol
+
     def test_resuming_keeps_a_late_result_once_and_counts_the_highest_step(
         self,
         trainer: Callable[..., Trainer]
@@ -153,13 +192,32 @@ class TestTrainerRecovery:
             ),
             stop = stop_at_eight
         )
-        for step in (200, 100, 100, 50):
-            stopped.append(stopped.evaluations, played([0.5], step))
+        digest = ReplayCheckpoint.from_path(stopped.checkpoint).digest
+        legacy = played([0.125], None)
+        stopped.save_baseline(legacy)
+        stopped.save_baseline(
+            played([0.25], None).model_copy(update={"protocol": stopped.protocol})
+        )
+        for step in (200, 100, 100):
+            stopped.append(
+                stopped.evaluations,
+                played([0.5], step).model_copy(
+                    update = {"model_digest": digest, "protocol": stopped.protocol}
+                )
+            )
 
+        stopped.append(stopped.evaluations, played([0.5], 50))
         handover = Trainer.handover(stopped)
 
         assert handover.evaluated == 100
         assert [row.step for row in handover.evaluations] == [100, 50]
+        with trainer(
+            environment = stopped.settings.environment,
+            resumes     = stopped,
+            steps       = 300
+        ) as resumed:
+            assert resumed.run.baselines[None] == legacy
+            assert resumed.run.baselined == stopped.baselined
 
 
 def along(

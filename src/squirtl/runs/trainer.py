@@ -295,7 +295,7 @@ class Trainer(Driver):
 
         with previous.locked():
             return Handover(
-                baseline    = previous.baselined,
+                baselines   = previous.baselines,
                 checkpoint  = checkpoint,
                 episodes    = trainer.carried(checkpoint, previous),
                 evaluations = list(previous.evaluated_by(checkpoint.step)),
