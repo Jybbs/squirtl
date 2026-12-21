@@ -5,20 +5,10 @@ local checks = new Mapping<String, Step> {
     ["check-merge-conflict"] = Builtins.check_merge_conflict
     ["check-added-large-files"] = Builtins.check_added_large_files
     ["taplo"] {
-        glob = "**/*.toml"
+        glob = List("**/*.toml", ".mise/mise.lock")
         check = new Command {
-            argv = List("taplo", "check", "--", "{{files}}")
+            argv = List("./.mise/tasks/repo/toml", "{{files}}")
         }
-    }
-    ["taplo-format"] {
-        glob = "**/*.toml"
-        check = new Command {
-            argv = List("taplo", "fmt", "--config", ".mise/taplo.toml", "--check", "--", "{{files}}")
-        }
-    }
-    ["mise-lock"] {
-        glob = ".mise/mise.lock"
-        check = "taplo check - < .mise/mise.lock"
     }
     ["prose"] {
         glob = "**/*.py"
@@ -36,6 +26,9 @@ local checks = new Mapping<String, Step> {
 
 hooks {
     ["pre-commit"] {
+        env {
+            ["SQUIRTL_TOML_STAGED"] = "1"
+        }
         fix = false
         stash = "git"
         steps = checks
