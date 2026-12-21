@@ -77,10 +77,15 @@ def test_a_failure_on_a_later_archive_publishes_nothing(
     committed   : list[Run],
     monkeypatch : MonkeyPatch
 ):
+    """
+    Asserts that an interruption after the first archive leaves no release.
+    """
     pack = PackedRun.pack
 
     def interrupted(folder: Path, run: Run) -> PackedRun:
-
+        """
+        Interrupts the second trained run after the first one has packed.
+        """
         if run.name == committed[1].name:
             raise KeyboardInterrupt
         return pack(folder, run)
@@ -97,6 +102,9 @@ def test_a_fetch_refuses_a_local_run_with_other_weights(
     published : GitHub,
     tmp_path  : Path
 ):
+    """
+    Asserts that a fetch leaves a different local checkpoint untouched.
+    """
     release = GithubRelease.read()
     listing = release.manifest.recommended
     run     = release.fetch(listing, tmp_path)
@@ -611,6 +619,20 @@ def test_a_tar_whose_asset_carries_no_digest_is_checked_against_the_manifest(
     assert bare.fetch(listing, tmp_path / "runs").name == listing.name
 
 
+def test_an_empty_search_cannot_supply_a_release_demonstration(
+    committed : list[Run],
+    recorded  : Recorder
+):
+    """
+    Asserts that a search without an episode cannot supply a demonstration.
+    """
+    recorded(5, searches=True).episodes.write_bytes(b"")
+    with raises(ValueError, match="holds no demonstration"):
+        ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
+
+    assert not ReleaseManifest.folder.exists()
+
+
 def test_an_error_listing_the_releases_is_raised_as_it_came(github: GitHub):
     """
     Asserts that an error GitHub answers the listing of releases with is
@@ -636,36 +658,24 @@ def test_a_retrieval_no_published_release_attaches_is_refused_naming_the_run(
     assert not (tmp_path / "runs").exists()
 
 
-def test_an_empty_search_cannot_supply_a_release_demonstration(
-    committed : list[Run],
-    recorded  : Recorder
-):
-    """
-    A search interrupted before its first episode leaves an empty log.
-    """
-    search = recorded(5, searches=True)
-    search.episodes.write_bytes(b"")
-    with raises(ValueError, match="holds no demonstration"):
-        ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
-
-    assert not ReleaseManifest.folder.exists()
-
-
 def test_an_existing_release_must_hold_its_own_archives(packed: ReleaseManifest):
     """
-    A link to the expected bytes would leave the release incomplete when
-    moved without its target.
+    Asserts that a link to an archive outside the release stays untouched,
+    even when the linked file holds the expected bytes.
     """
     first = packed.files[0]
-    moved = first.rename(first.parent.parent / first.name)
-    first.symlink_to(moved.absolute())
+    moved = first.rename(first.parent.parent / first.name).absolute()
+    first.symlink_to(moved)
     with raises(ValueError, match="verified release"):
         ReleaseManifest.pack(ReleaseSettings(recommended_run=packed.recommended_run))
 
-    assert first.is_symlink()
+    assert first.readlink() == moved
 
 
 def test_an_incomplete_existing_release_is_left_untouched(packed: ReleaseManifest):
+    """
+    Asserts that packing refuses a partial release and keeps its bytes.
+    """
     first = packed.files[0]
     first.write_bytes(b"unfinished")
     with raises(ValueError, match="verified release"):
@@ -724,12 +734,12 @@ def test_a_fetch_refuses_incomplete_existing_runs_without_replacing_them(
     tmp_path  : Path
 ):
     """
-    A missing file and a link to a copy both leave the local run incomplete.
+    Asserts that a fetch neither fills a missing file nor replaces a link to
+    a copy of that file.
     """
     release = GithubRelease.read()
     listing = release.manifest.recommended
-    run     = release.fetch(listing, tmp_path)
-    path    = run.directory / file
+    path    = release.fetch(listing, tmp_path).directory / file
     moved   = path.rename(tmp_path / file)
     with raises(FileNotFoundError):
         release.fetch(listing, tmp_path)
@@ -738,7 +748,7 @@ def test_a_fetch_refuses_incomplete_existing_runs_without_replacing_them(
     path.symlink_to(moved)
     with raises(ValueError, match="links to"):
         release.fetch(listing, tmp_path)
-    assert path.is_symlink()
+    assert path.readlink() == moved
 
 
 def test_the_releases_listed_run_on_to_the_next_page_after_a_full_one(github: GitHub):

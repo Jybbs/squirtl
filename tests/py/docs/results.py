@@ -124,6 +124,27 @@ def test_a_run_following_a_demonstration_at_an_absolute_path_is_refused(
         Trained.read(folder)
 
 
+def test_a_run_groups_scores_by_protocol_and_orders_them_by_step(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Asserts that scores follow step order and exclude both a duplicate and
+    an evaluation from a different console.
+    """
+    folder = recorded(checkout, [0.75], 1)
+    run    = Run.read(folder)
+    other  = run.model_copy(update={"digest": "1"})
+    first  = next(run.evaluated).model_copy(update={"protocol": run.protocol})
+    later  = first.model_copy(update={"step": 2})
+    stray  = first.model_copy(update={"protocol": other.protocol, "step": 3})
+    run.save_baseline(run.baselined.model_copy(update={"protocol": run.protocol}))
+    run.append(run.evaluations, later, first, first, stray)
+
+    trained = Trained.read(folder)
+    assert [score.step for score in trained.scores] == [1, 2]
+    assert trained.last.step == 2
+
+
 def test_a_run_groups_the_truncated_episodes_of_its_last_evaluation_alone(
     checkout: Callable[[Mapping[str, str]], None]
 ):
@@ -141,27 +162,6 @@ def test_a_run_groups_the_truncated_episodes_of_its_last_evaluation_alone(
         [(stop.count, stop.map) for stop in truncated.stops],
         reached.stops
     ) == ([(1, None)], ())
-
-
-def test_a_run_groups_scores_by_protocol_and_orders_them_by_step(
-    checkout: Callable[[Mapping[str, str]], None]
-):
-    """
-    The higher step finished first. A duplicate and a different console's
-    evaluation must leave the scores and final outcome unchanged.
-    """
-    folder = recorded(checkout, [0.75], 1)
-    run    = Run.read(folder)
-    other  = run.model_copy(update={"digest": "1"})
-    first  = next(run.evaluated).model_copy(update={"protocol": run.protocol})
-    later  = first.model_copy(update={"step": 2})
-    stray  = first.model_copy(update={"step": 3, "protocol": other.protocol})
-    run.save_baseline(run.baselined.model_copy(update={"protocol": run.protocol}))
-    run.append(run.evaluations, later, first, first, stray)
-
-    trained = Trained.read(folder)
-    assert [score.step for score in trained.scores] == [1, 2]
-    assert trained.last.step == 2
 
 
 def test_a_run_holding_no_baseline_is_refused(
