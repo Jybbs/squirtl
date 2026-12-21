@@ -43,14 +43,14 @@ source_freshness_hash_contents = true
 locked = true
 
 [tools]
-bun    = "1.4.4"
-gh     = "2.106.0"
-hk     = { version = "1.58.1", os = ["linux", "macos/arm64", "windows"] }
+bun        = "1.4.4"
+gh         = "2.106.0"
+hk         = { version = "1.58.1", os = ["linux", "macos/arm64", "windows"] }
 "cargo:hk" = { version = "1.58.1", os = ["macos/x64"] }
-lychee = "0.24.2"
-node   = "26.13.1"
-pinact = "5.0.2"
-python = "3.15.3"
-taplo  = "0.10.0"
-uv     = "0.13.14"
-zizmor = "1.32.0"
+lychee     = "0.24.2"
+node       = "26.13.1"
+pinact     = "5.0.2"
+python     = "3.15.3"
+taplo      = "0.10.0"
+uv         = "0.13.14"
+zizmor     = "1.32.0"

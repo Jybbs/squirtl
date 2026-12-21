@@ -1,0 +1,12 @@
+[formatting]
+align_entries        = true
+array_auto_collapse  = false
+array_auto_expand    = false
+array_trailing_comma = false
+indent_string        = "    "
+
+[[rule]]
+include = ["src/squirtl/identity/identity.toml"]
+
+[rule.formatting]
+indent_string = ""

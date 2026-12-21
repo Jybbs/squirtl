@@ -69,13 +69,15 @@ Every pull request runs the lockfile audits and reports `🎒 Brief`, including 
 
 On Intel Macs, install [Rust and Cargo](https://www.rust-lang.org/tools/install) before `mise install` to build hk from source. The other platforms use prebuilt binaries.
 
-Run `mise x -- hk install` to check staged files for merge conflicts, large additions, TOML errors, and Python style before each commit. Changes to the site’s TypeScript, its dependencies, or its lint settings also run Oxlint and Oxfmt. Run `mise x -- hk check --all` to check the whole checkout. To apply the TypeScript style locally, run `node_modules/.bin/oxfmt --config docs/.vitepress/config/.oxfmtrc.json 'docs/**/*.{ts,tsx,mts,cts}' 'tests/site/**/*.{ts,tsx,mts,cts}'`.
+Run `mise x -- hk install` to check staged files for merge conflicts, large additions, TOML syntax and formatting, and Python style before each commit. Changes to the site’s TypeScript, its dependencies, or its lint settings also run Oxlint and Oxfmt. Run `mise x -- hk check --all` to check the whole checkout.
+
+To format a TOML file, run `mise x -- taplo fmt --config .mise/taplo.toml <file.toml>`. The checks validate `.mise/mise.lock` without formatting it. To apply the TypeScript style locally, run `node_modules/.bin/oxfmt --config docs/.vitepress/config/.oxfmtrc.json 'docs/**/*.{ts,tsx,mts,cts}' 'tests/site/**/*.{ts,tsx,mts,cts}'`.
 
 | **Check** | **Local Command** | **Fails When** |
 |---|---|---|
 | `🪧 Audit` | `mise vet` | A pin, a label, a workflow, a heading of the pull request template, or the package's layout departs from a rule `squirtl.repo.checks` holds it to, a task's alias names a command `mise usage` lists, including hidden commands, a file `mise write` writes into `docs/` drifts from the declaration it is written from, a footnote's definition drifts from `src/squirtl/docs/references.bib`, or a file the audit reads fails to parse, each one an annotation on the file and line it concerns |
 | `📦 Lockfile` | `mise lockfile` | `uv.lock`, a task script's lockfile, `.mise/mise.lock`, or `bun.lock` drifts from its manifest, a tool the project pins has no entry in `.mise/mise.lock` to install from, `uv audit --locked` fails for the project or a script, `bun audit` fails at the root, or `mise audit` reports an advisory against a pinned tool that `AUDIT_IGNORE` in `.mise/config.toml` does not list, or one it lists that `mise audit` names a fix for or no longer finds in the newest release of the pin's line, or `mise audit` lists a pinned tool as unchecked |
-| `TOML` | `mise run repo:toml` | Taplo finds invalid TOML |
+| `TOML` | `mise run repo:toml` | `taplo` finds invalid TOML or a `.toml` file needs formatting |
 | `🪻 Prose` | `mise lint` | The formatter reports a rewrite it would make or a lint finding, each one an annotation on the pull request |
 | `🏟️ Suite · <n>` | `mise run py:split --group <n> --randomly-seed <seed> --splits <machines>` | A test in the machine's share fails, where `--randomly-seed`, printed in every machine's log, sets one order of the suite, `--splits` cuts that order into one share per machine, and `--group` picks the share |
 | `🏟️ Suite` | `mise run py:combine` | The coverage of `src/squirtl/`, combined from every machine's data, falls below the **95%** that `fail_under` sets in `pyproject.toml` |
