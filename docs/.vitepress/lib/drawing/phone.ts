@@ -5,15 +5,17 @@
  * definition and holding the list, and the arrow each way back draws.
  */
 
-const CELL      = 11
+const CELL = 11
 const CELL_WIDE = 18
 
 /**
  * Writes one drawing from its size and its shapes.
  */
 function svg(width: number, height: number, body: string, name = ''): string {
-  return `<svg class="${name}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" `
-       + `aria-hidden="true">${body}</svg>`
+  return (
+    `<svg class="${name}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" ` +
+    `aria-hidden="true">${body}</svg>`
+  )
 }
 
 /**
@@ -23,16 +25,20 @@ function lens(x: number, y: number, ring: number, glass: number, shine = 0): str
   const highlight = shine
     ? `<circle class="footnote-shine" cx="${x - glass * 0.35}" cy="${y - glass * 0.35}" r="${shine}"/>`
     : ''
-  return `<circle class="footnote-ring" cx="${x}" cy="${y}" r="${ring}"/>`
-       + `<circle class="footnote-lens" cx="${x}" cy="${y}" r="${glass}"/>${highlight}`
+  return (
+    `<circle class="footnote-ring" cx="${x}" cy="${y}" r="${ring}"/>` +
+    `<circle class="footnote-lens" cx="${x}" cy="${y}" r="${glass}"/>${highlight}`
+  )
 }
 
 /**
  * Writes the lightning-bolt antenna, its left edge at `x`.
  */
 function bolt(x: number): string {
-  return `<path class="footnote-bolt" d="M${x + 2} 6 ${x + 3} 3.5 ${x + 1} 3.5 ${x + 6} 0 `
-       + `${x + 5} 2.5 ${x + 7} 2.5 ${x + 4} 6Z"/>`
+  return (
+    `<path class="footnote-bolt" d="M${x + 2} 6 ${x + 3} 3.5 ${x + 1} 3.5 ${x + 6} 0 ` +
+    `${x + 5} 2.5 ${x + 7} 2.5 ${x + 4} 6Z"/>`
+  )
 }
 
 /**
@@ -72,8 +78,8 @@ const CORNER = svg(
 export const BACK_ARROW = svg(
   16,
   16,
-    '<path d="M6.500 2.500 2 7l4.500 4.500M2.800 7H10a4 4 0 0 1 4 4v2.500" fill="none" stroke="currentColor" '
-  + 'stroke-linecap="square" stroke-width="2.200"/>'
+  '<path d="M6.500 2.500 2 7l4.500 4.500M2.800 7H10a4 4 0 0 1 4 4v2.500" fill="none" stroke="currentColor" ' +
+    'stroke-linecap="square" stroke-width="2.200"/>'
 )
 
 /**
@@ -84,9 +90,10 @@ const BOLT = '<path class="footnote-bolt" d="M20 46 27 26 14 26 48 0 39 19 54 19
 /**
  * The camera on the phone's corner, its two lenses side by side.
  */
-const CAMERA = `<rect class="footnote-shell" width="68" height="34" rx="17"/>${lens(17, 17, 13, 10, 3)}`
-             + '<circle class="footnote-ring" cx="49" cy="17" r="10"/>'
-             + '<circle class="footnote-camera-two" cx="49" cy="17" r="6.500"/>'
+const CAMERA =
+  `<rect class="footnote-shell" width="68" height="34" rx="17"/>${lens(17, 17, 13, 10, 3)}` +
+  '<circle class="footnote-ring" cx="49" cy="17" r="10"/>' +
+  '<circle class="footnote-camera-two" cx="49" cy="17" r="6.500"/>'
 
 /**
  * The spike beneath the list.
@@ -107,11 +114,12 @@ export const PHONE_ART = [
  * Writes the larger phone opening a definition, holding its number.
  */
 export function opener(number: number): string {
-  const body = '<rect class="footnote-shell" x="4" y="10" width="30" height="36" rx="6"/>'
-             + '<path class="footnote-bolt" d="M18 12 20 6 15 6 26 0 23.500 4.500 28 4.500 22 12Z"/>'
-             + '<path class="footnote-shell" d="M13 45H25L19 54Z"/>'
-             + '<rect class="footnote-pane" x="7.500" y="13.500" width="23" height="29" rx="3"/>'
-             + `<circle class="footnote-shell" cx="9" cy="13" r="8.500"/>${lens(9, 13, 6.5, 4.8, 1.4)}`
+  const body =
+    '<rect class="footnote-shell" x="4" y="10" width="30" height="36" rx="6"/>' +
+    '<path class="footnote-bolt" d="M18 12 20 6 15 6 26 0 23.500 4.500 28 4.500 22 12Z"/>' +
+    '<path class="footnote-shell" d="M13 45H25L19 54Z"/>' +
+    '<rect class="footnote-pane" x="7.500" y="13.500" width="23" height="29" rx="3"/>' +
+    `<circle class="footnote-shell" cx="9" cy="13" r="8.500"/>${lens(9, 13, 6.5, 4.8, 1.4)}`
   const phone = svg(36, 54, body)
   return `<span class="footnote-opener">${phone}${numeral(number)}</span>`
 }
@@ -135,10 +143,10 @@ export function lone(number: number): string {
  * two, and the bolt and the spike on its center axis.
  */
 function slab(numbers: readonly number[]): string {
-  const widths = numbers.map(number => (number > 9 ? CELL_WIDE : CELL))
-  const width  = 4 + widths.reduce((sum, wide) => sum + wide, 0) + widths.length - 1
-  let   left   = 5
-  const panes  = widths.map(wide => {
+  const widths = numbers.map((number) => (number > 9 ? CELL_WIDE : CELL))
+  const width = 4 + widths.reduce((sum, wide) => sum + wide, 0) + widths.length - 1
+  let left = 5
+  const panes = widths.map((wide) => {
     const pane = `<rect class="footnote-pane" x="${left}" y="7" width="${wide}" height="13" rx="1"/>`
     left += wide + 1
     return pane
@@ -147,8 +155,8 @@ function slab(numbers: readonly number[]): string {
   return svg(
     width + 3,
     25,
-      `<rect class="footnote-shell" x="3" y="5" width="${width}" height="17" rx="3"/>`
-    + `${panes.join('')}${bolt(axis)}${spike(axis)}`,
+    `<rect class="footnote-shell" x="3" y="5" width="${width}" height="17" rx="3"/>` +
+      `${panes.join('')}${bolt(axis)}${spike(axis)}`,
     'footnote-art-phone'
   )
 }
@@ -159,14 +167,18 @@ function slab(numbers: readonly number[]): string {
  * pointer event and no drawing joins any link's name.
  */
 export function cell(number: number, numbers: readonly number[], position: number): string {
-  const first   = position === 0
-  const last    = position === numbers.length - 1
+  const first = position === 0
+  const last = position === numbers.length - 1
   const classes = [
     'footnote-tile footnote-cell',
     first ? 'footnote-first' : '',
     last ? 'footnote-last' : '',
     number > 9 ? 'footnote-wide' : ''
-  ].filter(Boolean).join(' ')
-  return `<span class="${classes}">${first ? slab(numbers) : ''}${screen(number)}`
-       + `${first ? CORNER : ''}</span>`
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    `<span class="${classes}">${first ? slab(numbers) : ''}${screen(number)}` +
+    `${first ? CORNER : ''}</span>`
+  )
 }

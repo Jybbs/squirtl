@@ -1,11 +1,11 @@
-import DefaultTheme                                from 'vitepress/theme-without-fonts'
+import DefaultTheme from 'vitepress/theme-without-fonts'
 import { defineComponent, h, provide, shallowRef } from 'vue'
 
-import { stageKey }    from '../lib/front/hero.ts'
-import { HeroName }    from './components/front/hero.tsx'
-import { HeroMark }    from './components/front/mark.tsx'
-import { Splash }      from './components/front/splash.tsx'
-import { NotFound }    from './components/missing/not-found.tsx'
+import { stageKey } from '../lib/front/hero.ts'
+import { HeroName } from './components/front/hero.tsx'
+import { HeroMark } from './components/front/mark.tsx'
+import { Splash } from './components/front/splash.tsx'
+import { NotFound } from './components/missing/not-found.tsx'
 import { SectionMark } from './components/section/ribbon.tsx'
 
 /**
@@ -15,16 +15,17 @@ import { SectionMark } from './components/section/ribbon.tsx'
  * name on, and the page a reader meets at a missing address.
  */
 export const Layout = defineComponent({
-  name  : 'Layout',
-  setup : () => {
+  name: 'Layout',
+  setup: () => {
     provide(stageKey, { copy: shallowRef<HTMLElement | null>(null) })
 
-    return () => h(DefaultTheme.Layout, null, {
-      'doc-before'       : () => h(SectionMark),
-      'home-hero-before' : () => h(Splash),
-      'home-hero-image'  : () => h(HeroMark),
-      'home-hero-info'   : () => h(HeroName),
-      'not-found'        : () => h(NotFound)
-    })
+    return () =>
+      h(DefaultTheme.Layout, null, {
+        'doc-before': () => h(SectionMark),
+        'home-hero-before': () => h(Splash),
+        'home-hero-image': () => h(HeroMark),
+        'home-hero-info': () => h(HeroName),
+        'not-found': () => h(NotFound)
+      })
   }
 })

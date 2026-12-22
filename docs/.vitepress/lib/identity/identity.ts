@@ -54,7 +54,7 @@ const swatches: Readonly<Record<Token, { hex: string }>> = {
  * The hex of each of the Game Boy's four shades a sprite takes, from the
  * lightest to the darkest, as the identity maps them.
  */
-export const spriteShades: readonly string[] = IDENTITY.logo.shades.map(token => hexOf(token as Token))
+export const spriteShades: readonly string[] = IDENTITY.logo.shades.map((token) => hexOf(token as Token))
 
 /**
  * Reads the hex the identity gives the color `token` names, whichever of its
@@ -106,8 +106,9 @@ export function sectionHue(folder: Folder): Hue {
  * for black to 1 for white.
  */
 function luminance(hex: string): number {
-  const [red, green, blue] = rgbOf(hex).map(byte => byte / 255)
-    .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  const [red, green, blue] = rgbOf(hex)
+    .map((byte) => byte / 255)
+    .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
   return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!
 }
 

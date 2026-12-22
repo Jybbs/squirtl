@@ -1,7 +1,7 @@
 import { codeWidth, setCaps, setLine } from '../cards/cards.ts'
-import type { Walks }                  from '../front/learning/walks.ts'
-import { IDENTITY, type Scheme }       from '../identity/identity.ts'
-import { count }                       from '../widgets/numbers.ts'
+import type { Walks } from '../front/learning/walks.ts'
+import { IDENTITY, type Scheme } from '../identity/identity.ts'
+import { count } from '../widgets/numbers.ts'
 
 /**
  * How the column beside the town sets each walk's count, its width, the left
@@ -10,15 +10,15 @@ import { count }                       from '../widgets/numbers.ts'
  * baseline of the episodes, the presses made so far, and the word after them.
  */
 export interface Tally {
-  figure : { size: number, y: number }
-  inset  : number
-  label  : { size: number, y: number }
-  left   : number
-  pitch  : number
-  rule   : { height: number, width: number }
-  top    : number
-  width  : number
-  word   : { gap: number, size: number }
+  figure: { size: number; y: number }
+  inset: number
+  label: { size: number; y: number }
+  left: number
+  pitch: number
+  rule: { height: number; width: number }
+  top: number
+  width: number
+  word: { gap: number; size: number }
 }
 
 /**
@@ -28,37 +28,41 @@ export interface Tally {
  */
 export function tallyOf(at: number, height: number, scheme: Scheme, tally: Tally, walks: Walks): string {
   const { ink, quiet } = IDENTITY.tones[scheme]
-  const room           = codeWidth(count(walks.longest), tally.figure.size)
-  const counts         = walks.moments.map((moment, n) => {
+  const room = codeWidth(count(walks.longest), tally.figure.size)
+  const counts = walks.moments.map((moment, n) => {
     const done = Math.min(at, moment.presses)
-    const hue  = walks.hues[n]!
-    const x    = tally.left + tally.inset
-    const y    = tally.top + n * tally.pitch
+    const hue = walks.hues[n]!
+    const x = tally.left + tally.inset
+    const y = tally.top + n * tally.pitch
     const word = x + tally.word.gap + room
-    return `<rect x="${tally.left}" y="${y}" width="${tally.rule.width}" height="${tally.rule.height}" `
-         + `fill="${IDENTITY.marks[hue][scheme]}"/>`
-         + setCaps(`${count(moment.episodes)} episodes`, {
-           fill : IDENTITY.hues[hue][scheme].text,
-           size : tally.label.size,
-           x    : x,
-           y    : y + tally.label.y
-         })
-         + setLine(count(done), {
-           face : 'code',
-           fill : ink,
-           size : tally.figure.size,
-           x    : x,
-           y    : y + tally.figure.y
-         })
-         + setLine(done === 1 ? 'press' : 'presses', {
-           face : 'code',
-           fill : quiet,
-           size : tally.word.size,
-           x    : word,
-           y    : y + tally.figure.y
-         })
+    return (
+      `<rect x="${tally.left}" y="${y}" width="${tally.rule.width}" height="${tally.rule.height}" ` +
+      `fill="${IDENTITY.marks[hue][scheme]}"/>` +
+      setCaps(`${count(moment.episodes)} episodes`, {
+        fill: IDENTITY.hues[hue][scheme].text,
+        size: tally.label.size,
+        x: x,
+        y: y + tally.label.y
+      }) +
+      setLine(count(done), {
+        face: 'code',
+        fill: ink,
+        size: tally.figure.size,
+        x: x,
+        y: y + tally.figure.y
+      }) +
+      setLine(done === 1 ? 'press' : 'presses', {
+        face: 'code',
+        fill: quiet,
+        size: tally.word.size,
+        x: word,
+        y: y + tally.figure.y
+      })
+    )
   })
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${tally.width}" height="${height}">`
-       + `<rect width="${tally.width}" height="${height}" fill="${IDENTITY.github[scheme]}"/>`
-       + `${counts.join('')}</svg>`
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${tally.width}" height="${height}">` +
+    `<rect width="${tally.width}" height="${height}" fill="${IDENTITY.github[scheme]}"/>` +
+    `${counts.join('')}</svg>`
+  )
 }

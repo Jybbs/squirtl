@@ -1,11 +1,11 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
-import type { DefaultTheme, MarkdownRenderer }        from 'vitepress'
+import type { DefaultTheme, MarkdownRenderer } from 'vitepress'
 
-import type { Edition }                   from '../cards/cards.ts'
-import type { ProjectFacts }              from './manifest.ts'
+import type { Edition } from '../cards/cards.ts'
+import type { ProjectFacts } from './manifest.ts'
 import { SECTIONS, SINGLES, type Section, type Single, placed, slugOf } from './sections.ts'
 
 /**
@@ -20,8 +20,8 @@ type Project = Pick<ProjectFacts, 'description' | 'host' | 'keywords' | 'reposit
  * a card in a page reads, and the facts about the project a page sets out.
  */
 export interface SiteTheme extends DefaultTheme.Config {
-  edition : Edition
-  project : Project
+  edition: Edition
+  project: Project
 }
 
 /**
@@ -31,7 +31,7 @@ export interface SiteTheme extends DefaultTheme.Config {
  */
 function headingOf(file: string, md: MarkdownRenderer): string {
   const tokens = md.parse(fs.readFileSync(file, 'utf8'), {})
-  const at     = tokens.findIndex(token => token.type === 'heading_open' && token.tag === 'h1')
+  const at = tokens.findIndex((token) => token.type === 'heading_open' && token.tag === 'h1')
   if (at === -1) throw new Error(`${file} holds no level-1 heading`)
   return tokens[at + 1]!.content
 }
@@ -41,11 +41,11 @@ function headingOf(file: string, md: MarkdownRenderer): string {
  * default theme to set as an entry's label, and returns it beside the heading's
  * plain text, which the entries sort by.
  */
-function labelOf(md: MarkdownRenderer, heading: string): { html: string, text: string } {
+function labelOf(md: MarkdownRenderer, heading: string): { html: string; text: string } {
   const tokens = md.parseInline(heading, {})[0]!.children!
   return {
-    html : md.renderer.renderInline(tokens, md.options, {}),
-    text : tokens.map(token => token.content).join('')
+    html: md.renderer.renderInline(tokens, md.options, {}),
+    text: tokens.map((token) => token.content).join('')
   }
 }
 
@@ -54,19 +54,19 @@ function labelOf(md: MarkdownRenderer, heading: string): { html: string, text: s
  * them each of `singles`, linking its page.
  */
 export function buildNav(
-  sections : readonly Section[] = SECTIONS,
-  singles  : readonly Single[] = SINGLES
+  sections: readonly Section[] = SECTIONS,
+  singles: readonly Single[] = SINGLES
 ): DefaultTheme.NavItemWithLink[] {
   return [
-    ...placed(sections).map(section => ({
-      activeMatch : `^/${section.folder}/`,
-      link        : `/${section.folder}/`,
-      text        : section.name
+    ...placed(sections).map((section) => ({
+      activeMatch: `^/${section.folder}/`,
+      link: `/${section.folder}/`,
+      text: section.name
     })),
-    ...singles.map(single => ({
-      activeMatch : `^/${slugOf(single)}$`,
-      link        : `/${slugOf(single)}`,
-      text        : single.name
+    ...singles.map((single) => ({
+      activeMatch: `^/${slugOf(single)}$`,
+      link: `/${slugOf(single)}`,
+      text: single.name
     }))
   ]
 }
@@ -78,23 +78,26 @@ export function buildNav(
  * heading's text.
  */
 export async function buildSidebar(
-  pages    : string,
-  sections : readonly Section[] = SECTIONS
+  pages: string,
+  sections: readonly Section[] = SECTIONS
 ): Promise<DefaultTheme.SidebarMulti> {
   const md = await createMarkdownRenderer(pages)
   try {
-    return Object.fromEntries(placed(sections).map(section => {
-      const folder  = path.join(pages, section.folder)
-      const entries = fs.globSync('*.md', { cwd: folder, exclude: ['index.md'] })
-        .map(file => ({
-          label : labelOf(md, headingOf(path.join(folder, file), md)),
-          page  : path.basename(file, '.md')
-        }))
-        .toSorted((left, right) => left.label.text.localeCompare(right.label.text))
-        .map(({ label, page }) => ({ link: `/${section.folder}/${page}`, text: label.html }))
+    return Object.fromEntries(
+      placed(sections).map((section) => {
+        const folder = path.join(pages, section.folder)
+        const entries = fs
+          .globSync('*.md', { cwd: folder, exclude: ['index.md'] })
+          .map((file) => ({
+            label: labelOf(md, headingOf(path.join(folder, file), md)),
+            page: path.basename(file, '.md')
+          }))
+          .toSorted((left, right) => left.label.text.localeCompare(right.label.text))
+          .map(({ label, page }) => ({ link: `/${section.folder}/${page}`, text: label.html }))
 
-      return [`/${section.folder}/`, [{ items: entries, link: `/${section.folder}/`, text: section.name }]]
-    }))
+        return [`/${section.folder}/`, [{ items: entries, link: `/${section.folder}/`, text: section.name }]]
+      })
+    )
   } finally {
     // Releases the renderer, since VitePress hands the first one built to every
     // later caller, and the site's own would otherwise render without its rules.

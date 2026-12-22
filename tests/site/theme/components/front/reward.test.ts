@@ -1,25 +1,25 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, enableAutoUnmount, mount }         from '@vue/test-utils'
+import { type VueWrapper, enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { nextTick }                                          from 'vue'
+import { nextTick } from 'vue'
 
-import { TEMPO }              from '../../../../../docs/.vitepress/lib/front/reward.ts'
-import { Player }             from '../../../../../docs/.vitepress/lib/game/player.ts'
-import { IDENTITY }           from '../../../../../docs/.vitepress/lib/identity/identity.ts'
-import { Chip }               from '../../../../../docs/.vitepress/theme/components/kit/chip.tsx'
-import * as browser           from '../../../common/browser.ts'
+import { TEMPO } from '../../../../../docs/.vitepress/lib/front/reward.ts'
+import { Player } from '../../../../../docs/.vitepress/lib/game/player.ts'
+import { IDENTITY } from '../../../../../docs/.vitepress/lib/identity/identity.ts'
+import { Chip } from '../../../../../docs/.vitepress/theme/components/kit/chip.tsx'
+import * as browser from '../../../common/browser.ts'
 import { Recorder, drawInto } from '../../../common/canvas.ts'
-import * as input             from '../../../common/input.ts'
+import * as input from '../../../common/input.ts'
 
 /**
  * A mounted widget beside the canvas recorder its screen draws into, the sight
  * a case shows it through, and the call that sizes its climb's box.
  */
 interface Mounted {
-  recorder : Recorder
-  resize   : (width: number, height: number) => void
-  sight    : browser.Sight
-  wrapper  : VueWrapper
+  recorder: Recorder
+  resize: (width: number, height: number) => void
+  sight: browser.Sight
+  wrapper: VueWrapper
 }
 
 const { StoryReward } = await import('../../../../../docs/.vitepress/theme/components/front/reward.tsx')
@@ -39,14 +39,14 @@ enableAutoUnmount(afterEach)
  * through.
  */
 async function mounted(
-  drawn   : boolean             = true,
-  decoded : () => Promise<void> = () => Promise.resolve()
+  drawn: boolean = true,
+  decoded: () => Promise<void> = () => Promise.resolve()
 ): Promise<Mounted> {
   const recorder = new Recorder()
   drawInto(drawn ? recorder : null)
   vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(decoded)
-  const resize  = browser.stubSize()
-  const sight   = browser.stubSight()
+  const resize = browser.stubSize()
+  const sight = browser.stubSight()
   const wrapper = mount(StoryReward, { attachTo: document.body })
   await nextTick()
   return { recorder, resize, sight, wrapper }
@@ -57,7 +57,7 @@ async function mounted(
  * names, such as the 7 of `left-7`.
  */
 function insetOf(classes: readonly string[], utility: string): number {
-  const step = classes.find(each => each.startsWith(`${utility}-`))!.slice(utility.length + 1)
+  const step = classes.find((each) => each.startsWith(`${utility}-`))!.slice(utility.length + 1)
   return IDENTITY.lengths.spacing[step as keyof typeof IDENTITY.lengths.spacing]
 }
 
@@ -65,10 +65,11 @@ function insetOf(classes: readonly string[], utility: string): number {
  * Reads the name, the note, and the value of every chip the widget sets, the
  * last press's first, then each term's.
  */
-const chips = (wrapper: VueWrapper) => wrapper.findAllComponents(Chip).map(chip => {
-  const { name, note, value } = chip.props()
-  return [name, note, value]
-})
+const chips = (wrapper: VueWrapper) =>
+  wrapper.findAllComponents(Chip).map((chip) => {
+    const { name, note, value } = chip.props()
+    return [name, note, value]
+  })
 
 beforeEach(() => {
   browser.preference.value = 'reduce'
@@ -95,13 +96,13 @@ describe('StoryReward under reduced motion', () => {
 
   test('draws the climb once measured, dimming each jump the step shown has not reached', async () => {
     const { resize, wrapper } = await mounted()
-    const before              = wrapper.findAll(DRAWING).length
-    const thumb               = wrapper.get('[role="slider"]')
+    const before = wrapper.findAll(DRAWING).length
+    const thumb = wrapper.get('[role="slider"]')
 
     resize(401, 298)
     await nextTick()
     const dimmed = () => wrapper.findAll('g.opacity-45').length
-    const ended  = dimmed()
+    const ended = dimmed()
     await input.pressKeys(thumb, 'Home')
 
     expect([before, ended, dimmed()]).toStrictEqual([0, 0, 4])
@@ -115,22 +116,24 @@ describe('StoryReward’s layout', () => {
 
     resize(401, 298)
     await nextTick()
-    const course  = wrapper.get('path.stroke-ahead').attributes('d')!
-    const left    = Number(/^M([\d.]+)/u.exec(course)![1])
-    const right   = 401 - Number(/H([\d.]+)V[\d.]+$/u.exec(course)![1])
+    const course = wrapper.get('path.stroke-ahead').attributes('d')!
+    const left = Number(/^M([\d.]+)/u.exec(course)![1])
+    const right = 401 - Number(/H([\d.]+)V[\d.]+$/u.exec(course)![1])
     const control = wrapper.get('.cursor-ew-resize').classes()
     const figures = wrapper.get('.reward-chips.pointer-events-none').classes()
 
-    expect([insetOf(control, 'left'), insetOf(control, 'right'), insetOf(figures, '@lg:left')])
-      .toStrictEqual([left, right, left])
+    expect([insetOf(control, 'left'), insetOf(control, 'right'), insetOf(figures, '@lg:left')]).toStrictEqual(
+      [left, right, left]
+    )
   })
 
   test('stretches the climb to the screen and drops its foot room only from the widget’s lg', async () => {
     const { wrapper } = await mounted()
-    const box         = wrapper.get('.h-reward-climb')
-    const pair        = wrapper.get('.reward-pair').classes()
-    const keyed       = [...box.classes(), ...box.element.parentElement!.classList, ...pair]
-      .filter(each => each.startsWith('@'))
+    const box = wrapper.get('.h-reward-climb')
+    const pair = wrapper.get('.reward-pair').classes()
+    const keyed = [...box.classes(), ...box.element.parentElement!.classList, ...pair].filter((each) =>
+      each.startsWith('@')
+    )
 
     expect(keyed).toStrictEqual(['@lg:h-auto', '@max-lg:mb-6', '@lg:mb-6'])
   })
@@ -140,8 +143,12 @@ describe('StoryReward’s chips and key', () => {
   test('sets the key of the players’ hues and of what one press of each term pays', async () => {
     const { wrapper } = await mounted()
 
-    expect(wrapper.findAll('ul > li').map(entry => entry.text())).toStrictEqual([
-      'The agent', 'Random presses', 'New positions+0.00025', 'Milestones+0.10000', 'The starter+0.35000',
+    expect(wrapper.findAll('ul > li').map((entry) => entry.text())).toStrictEqual([
+      'The agent',
+      'Random presses',
+      'New positions+0.00025',
+      'Milestones+0.10000',
+      'The starter+0.35000',
       'Already reached0.00000'
     ])
     expect(wrapper.text()).toBePublishedProse()
@@ -149,18 +156,18 @@ describe('StoryReward’s chips and key', () => {
 
   test('sets every chip in a list the sheet holds at least as wide as its widest chip', async () => {
     const { wrapper } = await mounted()
-    const lists       = wrapper.findAllComponents(Chip).map(chip => chip.element.parentElement!.classList)
+    const lists = wrapper.findAllComponents(Chip).map((chip) => chip.element.parentElement!.classList)
 
     expect(lists).toHaveLength(4)
-    expect(lists.filter(list => !list.contains('reward-chips'))).toStrictEqual([])
+    expect(lists.filter((list) => !list.contains('reward-chips'))).toStrictEqual([])
   })
 })
 
 describe('StoryReward drawing its screen', () => {
   test('draws the screen as it mounts and again once the rooms’ images decode', async () => {
-    const decoding     = Promise.withResolvers<void>()
+    const decoding = Promise.withResolvers<void>()
     const { recorder } = await mounted(true, () => decoding.promise)
-    const first        = recorder.images.length
+    const first = recorder.images.length
 
     decoding.resolve()
     await vi.runAllTimersAsync()
@@ -218,7 +225,7 @@ describe('StoryReward playing', () => {
 
   test('ends every timer once it unmounts', async () => {
     const { sight, wrapper } = await mounted()
-    const next               = vi.spyOn(Player.prototype, 'next')
+    const next = vi.spyOn(Player.prototype, 'next')
 
     sight.show(true)
     wrapper.unmount()
@@ -241,7 +248,7 @@ describe('StoryReward held by a reader', () => {
     [174, ['A milestone', null, '+0.10000']]
   ])('seeks step %i under a press along the climb, holding the episode there', async (step, paid) => {
     const { sight, wrapper } = await mounted()
-    const control            = input.controlOf(wrapper, 181)
+    const control = input.controlOf(wrapper, 181)
     sight.show(true)
 
     await control.trigger('pointerenter', { pointerType: 'mouse' })
@@ -254,7 +261,7 @@ describe('StoryReward held by a reader', () => {
 
   test('holds the episode still while a mouse moves across the climb', async () => {
     const { sight, wrapper } = await mounted()
-    const control            = input.controlOf(wrapper, 181)
+    const control = input.controlOf(wrapper, 181)
     sight.show(true)
     await nextTick()
 
@@ -274,7 +281,7 @@ describe('StoryReward stepped by the keys', () => {
 
   test('steps with the keys while the slider has focus, holding the episode until it loses it', async () => {
     const { sight, wrapper } = await mounted()
-    const thumb              = wrapper.get('[role="slider"]')
+    const thumb = wrapper.get('[role="slider"]')
     sight.show(true)
 
     await input.pressKeys(thumb, 'End', 'ArrowLeft')
@@ -285,7 +292,9 @@ describe('StoryReward stepped by the keys', () => {
     vi.advanceTimersByTime(200)
     await nextTick()
 
-    expect([held, input.sliderState(wrapper)[0]])
-      .toStrictEqual([['180', 'Step 180 of 181, the return 0.31500'], '181'])
+    expect([held, input.sliderState(wrapper)[0]]).toStrictEqual([
+      ['180', 'Step 180 of 181, the return 0.31500'],
+      '181'
+    ])
   })
 })

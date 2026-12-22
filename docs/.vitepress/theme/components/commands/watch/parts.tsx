@@ -1,6 +1,6 @@
-import * as watching     from '../../../../lib/commands/watch.ts'
-import { padMark }       from '../../../../lib/game/pad.ts'
-import { Chip }          from '../../kit/chip.tsx'
+import * as watching from '../../../../lib/commands/watch.ts'
+import { padMark } from '../../../../lib/game/pad.ts'
+import { Chip } from '../../kit/chip.tsx'
 import { DETAIL, LABEL } from '../../kit/widget.ts'
 
 /**
@@ -8,20 +8,23 @@ import { DETAIL, LABEL } from '../../kit/widget.ts'
  * it matches, beside the word its value reads.
  */
 const CHECKS = {
-  pass : {
-    mark  : '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" '
-          + 'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    value : 'matches'
+  pass: {
+    mark:
+      '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" ' +
+      'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    value: 'matches'
   },
-  run : {
-    mark  : '<svg viewBox="0 0 16 16"><path d="M3 8h2M7 8h2M11 8h2" fill="none" stroke="currentColor" '
-          + 'stroke-width="2.6" stroke-linecap="round"/></svg>',
-    value : 'comparing'
+  run: {
+    mark:
+      '<svg viewBox="0 0 16 16"><path d="M3 8h2M7 8h2M11 8h2" fill="none" stroke="currentColor" ' +
+      'stroke-width="2.6" stroke-linecap="round"/></svg>',
+    value: 'comparing'
   },
-  wait : {
-    mark  : '<svg viewBox="0 0 16 16"><path d="M8 3a5 5 0 1 1 0 10a5 5 0 1 1 0-10z" fill="none" '
-          + 'stroke="currentColor" stroke-width="1.6"/></svg>',
-    value : 'waiting'
+  wait: {
+    mark:
+      '<svg viewBox="0 0 16 16"><path d="M8 3a5 5 0 1 1 0 10a5 5 0 1 1 0-10z" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.6"/></svg>',
+    value: 'waiting'
   }
 } as const
 
@@ -29,10 +32,10 @@ const CHECKS = {
  * The words the checks set.
  */
 const WORDS = {
-  after  : 'Once the last press plays',
-  before : 'Before a press plays',
-  intro  : 'After the intro',
-  record : 'In run.json'
+  after: 'Once the last press plays',
+  before: 'Before a press plays',
+  intro: 'After the intro',
+  record: 'In run.json'
 }
 
 /**
@@ -51,7 +54,7 @@ const drawCheck = (name: string, check: watching.Check) => (
  * Draws one side of the digest's comparison under `label`, its digits faint
  * until the intro writes them and set in ink once they match.
  */
-function drawDigest(label: string, digits: { matched: boolean, revealed: number }) {
+function drawDigest(label: string, digits: { matched: boolean; revealed: number }) {
   return (
     <p class="m-0 grid min-w-0 gap-1">
       <span class={LABEL}>{label}</span>
@@ -60,8 +63,10 @@ function drawDigest(label: string, digits: { matched: boolean, revealed: number 
           <span class="whitespace-nowrap">
             {[...line].map((digit, column) => {
               const shown = row * line.length + column < digits.revealed
-              const look  = shown
-                ? digits.matched ? 'font-bold text-ink' : 'text-quiet'
+              const look = shown
+                ? digits.matched
+                  ? 'font-bold text-ink'
+                  : 'text-quiet'
                 : 'text-quiet opacity-15'
               return <span class={look}>{digit}</span>
             })}

@@ -1,14 +1,14 @@
-import type { KeyEntry }                                     from '../widgets/chips.ts'
-import { EDGES }                                             from './lanes.ts'
-import { SILHOUETTES, glyphOf }                              from './marks.ts'
+import type { KeyEntry } from '../widgets/chips.ts'
+import { EDGES } from './lanes.ts'
+import { SILHOUETTES, glyphOf } from './marks.ts'
 import { AGENTS, type Estimate, type Group, hueOf, percent } from './results.ts'
 
 /**
  * One row of the legend, what its marks decode beside them.
  */
 export interface LegendRow {
-  entries : readonly KeyEntry[]
-  head    : string
+  entries: readonly KeyEntry[]
+  head: string
 }
 
 /**
@@ -18,9 +18,9 @@ export interface LegendRow {
 export const CURVES: readonly KeyEntry[] = [
   { mark: glyphOf({ agent: 'ppo', curriculum: false }), name: 'Solid, from the bedroom', role: 'agent' },
   {
-    mark : glyphOf({ agent: 'ppo', curriculum: true }),
-    name : 'Hollow and dashed, with the curriculum',
-    role : 'agent'
+    mark: glyphOf({ agent: 'ppo', curriculum: true }),
+    name: 'Hollow and dashed, with the curriculum',
+    role: 'agent'
   },
   { name: 'Random presses', role: 'random' }
 ]
@@ -32,7 +32,7 @@ export const CURVES: readonly KeyEntry[] = [
  */
 const SHADES = [
   'None',
-  ...EDGES.slice(1).map(edge => `Up to ${Math.round(edge * 100)}%`),
+  ...EDGES.slice(1).map((edge) => `Up to ${Math.round(edge * 100)}%`),
   `Above ${Math.round(EDGES.at(-1)! * 100)}%`
 ]
 
@@ -47,12 +47,14 @@ const marked = (body: string) => `<svg viewBox="0 0 18 18">${body}</svg>`
  */
 function swatchOf(shade: number, hatch: string | null = null): string {
   const cell = '<rect x="2" y="4" width="14" height="10"'
-  return marked(hatch === null
-    ? `${cell} class="results-cell-${shade}"/>`
-    : `<defs><pattern id="${hatch}" width="4" height="4" patternUnits="userSpaceOnUse" `
-      + 'patternTransform="rotate(45)">'
-      + `<rect class="fill-ground" width="1.5" height="4"/></pattern></defs>`
-      + `${cell} class="results-cell-${shade}"/>${cell} fill="url(#${hatch})"/>`)
+  return marked(
+    hatch === null
+      ? `${cell} class="results-cell-${shade}"/>`
+      : `<defs><pattern id="${hatch}" width="4" height="4" patternUnits="userSpaceOnUse" ` +
+          'patternTransform="rotate(45)">' +
+          `<rect class="fill-ground" width="1.5" height="4"/></pattern></defs>` +
+          `${cell} class="results-cell-${shade}"/>${cell} fill="url(#${hatch})"/>`
+  )
 }
 
 /**
@@ -66,17 +68,21 @@ const TRACK = '<rect class="fill-rule" x="1" y="6" width="16" height="6" rx="1"/
  */
 const FINALS: readonly KeyEntry[] = [
   {
-    mark : marked('<path class="stroke-quiet" d="M3,9H14" stroke-width="1.5"/>'
-         + '<rect class="fill-random" x="1.5" y="3.5" width="3" height="11" rx="1"/>'
-         + `<path class="results-solid" d="${SILHOUETTES.ppo}" transform="translate(14 9) scale(0.5)"/>`),
-    name : 'A seed, from its random share',
-    role : 'agent'
+    mark: marked(
+      '<path class="stroke-quiet" d="M3,9H14" stroke-width="1.5"/>' +
+        '<rect class="fill-random" x="1.5" y="3.5" width="3" height="11" rx="1"/>' +
+        `<path class="results-solid" d="${SILHOUETTES.ppo}" transform="translate(14 9) scale(0.5)"/>`
+    ),
+    name: 'A seed, from its random share',
+    role: 'agent'
   },
   {
-    mark : marked('<rect class="results-pale" x="1" y="3" width="16" height="12" rx="2"/>'
-         + '<path class="results-mean" d="M9,3V15"/>'),
-    name : 'Interquartile mean, 95% interval',
-    role : 'agent'
+    mark: marked(
+      '<rect class="results-pale" x="1" y="3" width="16" height="12" rx="2"/>' +
+        '<path class="results-mean" d="M9,3V15"/>'
+    ),
+    name: 'Interquartile mean, 95% interval',
+    role: 'agent'
   }
 ]
 
@@ -86,10 +92,12 @@ const FINALS: readonly KeyEntry[] = [
  */
 const VERDICT: readonly KeyEntry[] = [
   {
-    mark : marked(`${TRACK}<path class="results-whisker" d="M3,9H15M3,5V13M15,5V13"/>`
-         + '<circle class="fill-current" cx="10" cy="9" r="3"/>'),
-    name : 'Odds of the higher return, 95% interval',
-    role : 'agent'
+    mark: marked(
+      `${TRACK}<path class="results-whisker" d="M3,9H15M3,5V13M15,5V13"/>` +
+        '<circle class="fill-current" cx="10" cy="9" r="3"/>'
+    ),
+    name: 'Odds of the higher return, 95% interval',
+    role: 'agent'
   },
   { mark: marked(`${TRACK}<path class="results-even" d="M9,3V15"/>`), name: 'Even odds', role: 'none' }
 ]
@@ -102,35 +110,39 @@ const VERDICT: readonly KeyEntry[] = [
  * hatching drawn through the pattern `hatch`.
  */
 export function legendOf(
-  groups : readonly Pick<Group, 'agent'>[],
-  random : Estimate,
-  hatch  : string
+  groups: readonly Pick<Group, 'agent'>[],
+  random: Estimate,
+  hatch: string
 ): LegendRow[] {
-  const agents = [...new Set(groups.map(group => group.agent))]
-  const band   = '<rect class="fill-random opacity-15" x="1" y="1" width="16" height="16"/>'
-               + '<path class="stroke-random" d="M9,1V17" stroke-width="2"/>'
+  const agents = [...new Set(groups.map((group) => group.agent))]
+  const band =
+    '<rect class="fill-random opacity-15" x="1" y="1" width="16" height="16"/>' +
+    '<path class="stroke-random" d="M9,1V17" stroke-width="2"/>'
 
   return [
     {
-      entries : agents.map(agent => ({ hue: hueOf(agent), mark: swatchOf(3), name: AGENTS[agent].short })),
-      head    : 'Agent'
+      entries: agents.map((agent) => ({ hue: hueOf(agent), mark: swatchOf(3), name: AGENTS[agent].short })),
+      head: 'Agent'
     },
     {
-      entries : [
+      entries: [
         { mark: swatchOf(3), name: 'From the bedroom', role: 'agent' },
         { mark: swatchOf(3, hatch), name: 'With the curriculum', role: 'agent' }
       ],
-      head : 'Start'
+      head: 'Start'
     },
     {
-      entries : SHADES.map((name, shade) =>
-        ({ mark: swatchOf(shade), name, role: shade === 0 ? 'none' : 'agent' })),
-      head    : 'Share reaching the goal'
+      entries: SHADES.map((name, shade) => ({
+        mark: swatchOf(shade),
+        name,
+        role: shade === 0 ? 'none' : 'agent'
+      })),
+      head: 'Share reaching the goal'
     },
     { entries: FINALS, head: 'Last evaluation' },
     {
-      entries : [{ mark: marked(band), name: 'Across every seed', role: 'random', value: percent(random) }],
-      head    : 'Random presses'
+      entries: [{ mark: marked(band), name: 'Across every seed', role: 'random', value: percent(random) }],
+      head: 'Random presses'
     },
     { entries: VERDICT, head: 'Verdict' }
   ]

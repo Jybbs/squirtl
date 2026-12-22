@@ -1,5 +1,5 @@
 import { disableAutoUnmount } from '@vue/test-utils'
-import { afterAll, vi }       from 'vitest'
+import { afterAll, vi } from 'vitest'
 
 /**
  * Leaves the worker as a test file found it once the file ends, for the next

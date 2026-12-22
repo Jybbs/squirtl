@@ -1,8 +1,8 @@
-import { marks }      from '../../../../lib/front/reward.ts'
-import * as climb     from '../../../../lib/front/reward/climb.ts'
+import { marks } from '../../../../lib/front/reward.ts'
+import * as climb from '../../../../lib/front/reward/climb.ts'
 import { drawReveal } from '../../kit/clock.tsx'
-import { ROLES }      from '../../kit/hues.ts'
-import * as plots     from '../../kit/plots.tsx'
+import { ROLES } from '../../kit/hues.ts'
+import * as plots from '../../kit/plots.tsx'
 
 /**
  * Draws the jump `jump` on the climb, the game's mark on a tile edged in its
@@ -11,7 +11,7 @@ import * as plots     from '../../kit/plots.tsx'
  */
 function drawJump(jump: climb.JumpMark, at: number) {
   const { dot, strokes, tile } = climb.CLIMB
-  const role                   = ROLES[jump.term]
+  const role = ROLES[jump.term]
 
   return (
     <g
@@ -53,13 +53,13 @@ function drawJump(jump: climb.JumpMark, at: number) {
  */
 export function drawClimb(drawn: climb.ClimbPlot, at: number, clip: string) {
   const { halo, head, reach } = climb.CLIMB
-  const [x, y]                = drawn.heads[at]!
+  const [x, y] = drawn.heads[at]!
 
   return (
     <svg {...plots.SVG} viewBox={`0 0 ${drawn.width} ${drawn.height}`}>
       {drawReveal(drawn.height, clip, x + reach)}
       {plots.drawAxis(drawn.axis)}
-      {[...drawn.values, ...drawn.steps].map(label => plots.drawLabel(label))}
+      {[...drawn.values, ...drawn.steps].map((label) => plots.drawLabel(label))}
       {plots.drawLabel(drawn.title, plots.TITLE)}
       <path class="fill-none stroke-rule" d={drawn.rug} {...plots.CURVE} />
       <path class="fill-none stroke-ahead" d={drawn.course} {...plots.CURVE} />
@@ -67,7 +67,7 @@ export function drawClimb(drawn: climb.ClimbPlot, at: number, clip: string) {
         <path class={['fill-none', ROLES.novelty.stroke]} d={drawn.rug} {...plots.CURVE} />
         <path class={['fill-none', ROLES.agent.stroke]} d={drawn.course} {...plots.CURVE} />
       </g>
-      {drawn.jumps.map(jump => drawJump(jump, at))}
+      {drawn.jumps.map((jump) => drawJump(jump, at))}
       <circle class={[ROLES.agent.fill, 'opacity-16']} cx={x} cy={y} r={halo} />
       <circle class={ROLES.agent.fill} cx={x} cy={y} r={head} />
     </svg>

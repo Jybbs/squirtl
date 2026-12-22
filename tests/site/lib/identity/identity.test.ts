@@ -24,7 +24,8 @@ describe('roleHue', () => {
 
 describe('spriteShades', () => {
   it('reads the Game Boy’s shades, lightest first, as the identity’s ground, pale, deep, and night', () => {
-    expect(identity.spriteShades)
-      .toStrictEqual((['ground', 'pale', 'deep', 'night'] as const).map(token => identity.hexOf(token)))
+    expect(identity.spriteShades).toStrictEqual(
+      (['ground', 'pale', 'deep', 'night'] as const).map((token) => identity.hexOf(token))
+    )
   })
 })

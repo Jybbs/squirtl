@@ -1,6 +1,6 @@
-import { Episode, type Paid }            from './episode.ts'
+import { Episode, type Paid } from './episode.ts'
 import { type Random, pickFrom, seeded } from './random.ts'
-import * as rooms                        from './rooms.ts'
+import * as rooms from './rooms.ts'
 
 /**
  * How a player presses, the seed its draws start from.
@@ -15,9 +15,9 @@ export interface Playing {
  * starts.
  */
 export const GOALS: Readonly<Record<Exclude<rooms.Place, 'lab'>, rooms.Square>> = {
-  bedroom : rooms.RULES.bedroom.warps[0].at,
-  house   : rooms.RULES.house.exits[0].at,
-  pallet  : rooms.OAK_LEADS[0]
+  bedroom: rooms.RULES.bedroom.warps[0].at,
+  house: rooms.RULES.house.exits[0].at,
+  pallet: rooms.OAK_LEADS[0]
 }
 
 /**
@@ -47,18 +47,18 @@ export const pickAt = rooms.neighbor(rooms.RULES.lab.balls[1], 'down')
  * and `paid` hold the last press and what it paid.
  */
 export class Player {
-  button  : rooms.Button | null = null
-  held    : rooms.Button | null = null
-  paid    : Paid[]              = []
-  queued  : rooms.Button | null = null
-  random! : Random
+  button: rooms.Button | null = null
+  held: rooms.Button | null = null
+  paid: Paid[] = []
+  queued: rooms.Button | null = null
+  random!: Random
 
-  readonly episode : Episode = new Episode()
-  readonly seed    : number
+  readonly episode: Episode = new Episode()
+  readonly seed: number
 
   constructor(playing: Partial<Playing> = {}) {
     const { seed } = { ...PLAYING, ...playing }
-    this.seed      = seed
+    this.seed = seed
     this.reset()
   }
 
@@ -76,7 +76,7 @@ export class Player {
    */
   choose(): rooms.Button {
     const chosen = this.queued ?? this.held
-    this.queued  = null
+    this.queued = null
     return chosen && !this.episode.scripted ? chosen : autoPress(this.episode, this.random)
   }
 
@@ -92,7 +92,7 @@ export class Player {
    */
   next(): Paid[] {
     this.button = this.choose()
-    this.paid   = this.episode.press(this.button)
+    this.paid = this.episode.press(this.button)
     return this.paid
   }
 
@@ -109,8 +109,8 @@ export class Player {
   reset(): void {
     this.episode.reset()
     this.button = null
-    this.held   = null
-    this.paid   = []
+    this.held = null
+    this.paid = []
     this.queued = null
     this.random = seeded(this.seed)
   }

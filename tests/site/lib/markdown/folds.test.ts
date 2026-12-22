@@ -1,7 +1,7 @@
 import { createMarkdownRenderer } from 'vitepress'
-import { describe, expect, it }   from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { foldCursors }   from '../../../../docs/.vitepress/lib/markdown/folds.ts'
+import { foldCursors } from '../../../../docs/.vitepress/lib/markdown/folds.ts'
 import { freshRenderer } from '../../common/markdown.ts'
 
 freshRenderer()
@@ -19,13 +19,13 @@ const NESTED = [
 
 describe('foldCursors', () => {
   it('draws hidden cursors, a trailing rule, and a body rail wrapper for each fold', async () => {
-    const md   = await createMarkdownRenderer(process.cwd(), { config: foldCursors })
+    const md = await createMarkdownRenderer(process.cwd(), { config: foldCursors })
     const html = await md.renderAsync('<details>\n<summary>The colors</summary>\n\nBody.\n\n</details>\n')
 
     expect(html).toMatch(/^<details>\n<summary><span class="fold-cursor" aria-hidden="true">/u)
     expect(html).toContain(
-      '</span><span class="fold-label">The colors</span>'
-      + '<span class="fold-rule" aria-hidden="true"></span></summary><div class="fold-body">'
+      '</span><span class="fold-label">The colors</span>' +
+        '<span class="fold-rule" aria-hidden="true"></span></summary><div class="fold-body">'
     )
     expect(html.match(/<svg class="fold-(shut|open)"/gu)).toEqual([
       '<svg class="fold-shut"',
@@ -48,7 +48,7 @@ describe('foldCursors', () => {
     ['a block with no summary', '<details>\nA\n</details>\n', 0, 0],
     ['a summary shown in a code fence', '```html\n<summary>A</summary>\n```\n', 0, 0]
   ])('draws a cursor and body wrapper for %s', async (_, source, cursors, bodies) => {
-    const md   = await createMarkdownRenderer(process.cwd(), { config: foldCursors })
+    const md = await createMarkdownRenderer(process.cwd(), { config: foldCursors })
     const html = await md.renderAsync(source)
 
     expect(html.split('fold-cursor')).toHaveLength(cursors + 1)
@@ -56,8 +56,8 @@ describe('foldCursors', () => {
     expect(html.split('</div></details>')).toHaveLength(bodies + 1)
   })
 
-  it('draws the ▶ and the ▼ pixel for pixel from the game\'s font', async () => {
-    const md   = await createMarkdownRenderer(process.cwd(), { config: foldCursors })
+  it("draws the ▶ and the ▼ pixel for pixel from the game's font", async () => {
+    const md = await createMarkdownRenderer(process.cwd(), { config: foldCursors })
     const html = await md.renderAsync('<details>\n<summary>A</summary>\n</details>\n')
 
     const rows = html.replaceAll(/<rect x="(\d+)" y="(\d+)" width="(\d+)" height="1"\/>/gu, '[$1 $2 $3]')
