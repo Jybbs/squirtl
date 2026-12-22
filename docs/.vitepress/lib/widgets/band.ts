@@ -1,4 +1,4 @@
-import { clamp }                   from '@vueuse/core'
+import { clamp } from '@vueuse/core'
 import { type Ref, computed, ref } from 'vue'
 
 import type { Scrub } from './scrub.ts'
@@ -9,8 +9,8 @@ import type { Scrub } from './scrub.ts'
  * position under the pointer, and the thumb that press moves focus to.
  */
 export interface Band {
-  control : Scrub['control']
-  thumb   : Ref<HTMLElement | undefined>
+  control: Scrub['control']
+  thumb: Ref<HTMLElement | undefined>
 }
 
 /**
@@ -21,16 +21,18 @@ export interface Band {
  * a drag with a button held picking again as it moves.
  */
 export function useBand(scrub: Scrub, pick: (event: PointerEvent) => void): Band {
-  const thumb   = ref<HTMLElement>()
+  const thumb = ref<HTMLElement>()
   const control = computed(() => ({
     ...scrub.control.value,
     onPointerdown: (event: PointerEvent) => {
-      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+      ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
       thumb.value!.focus({ focusVisible: false, preventScroll: true })
       event.preventDefault()
       pick(event)
     },
-    onPointermove: (event: PointerEvent) => { if (event.buttons) pick(event) }
+    onPointermove: (event: PointerEvent) => {
+      if (event.buttons) pick(event)
+    }
   }))
 
   return { control, thumb }
@@ -42,13 +44,13 @@ export function useBand(scrub: Scrub, pick: (event: PointerEvent) => void): Band
  * dragged past an edge.
  */
 export function cellAt(
-  event   : PointerEvent,
-  columns : number,
-  rows    : number
+  event: PointerEvent,
+  columns: number,
+  rows: number
 ): readonly [column: number, row: number] {
   const { height, left, top, width } = (event.currentTarget as HTMLElement).getBoundingClientRect()
   return [
-    clamp(Math.floor((event.clientX - left) / width * columns), 0, columns - 1),
-    clamp(Math.floor((event.clientY - top) / height * rows), 0, rows - 1)
+    clamp(Math.floor(((event.clientX - left) / width) * columns), 0, columns - 1),
+    clamp(Math.floor(((event.clientY - top) / height) * rows), 0, rows - 1)
   ]
 }

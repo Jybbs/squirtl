@@ -7,8 +7,8 @@ import type { Mark } from '../marks/logo.ts'
  * viewport's top left and the frame of the mark it is viewed through.
  */
 export interface Drawn {
-  box  : Pick<DOMRectReadOnly, 'left' | 'top' | 'width'>
-  view : Pick<Mark['view'], 'width' | 'x' | 'y'>
+  box: Pick<DOMRectReadOnly, 'left' | 'top' | 'width'>
+  view: Pick<Mark['view'], 'width' | 'x' | 'y'>
 }
 
 /**
@@ -28,16 +28,16 @@ export interface Drawn {
  * - `walk`, the R or the L flying to the mark beside the name
  */
 export interface FlightPlan {
-  ahead  : Timing
-  ball   : Timing
-  done   : number
-  fill   : (step: number) => Timing
-  glyph  : (index: number) => Timing
-  ink    : (index: number) => Timing
-  rise   : (index: number) => Timing
-  shrink : Timing
-  vanish : Timing
-  walk   : (index: number) => Timing
+  ahead: Timing
+  ball: Timing
+  done: number
+  fill: (step: number) => Timing
+  glyph: (index: number) => Timing
+  ink: (index: number) => Timing
+  rise: (index: number) => Timing
+  shrink: Timing
+  vanish: Timing
+  walk: (index: number) => Timing
 }
 
 /**
@@ -46,9 +46,9 @@ export interface FlightPlan {
  * unit of the display face spans, a thousandth of the name's font size.
  */
 export interface Origin {
-  baseline : number
-  left     : number
-  unit     : number
+  baseline: number
+  left: number
+  unit: number
 }
 
 /**
@@ -58,7 +58,7 @@ export interface Origin {
  * beneath the name that rise in once it is set.
  */
 export interface Stage {
-  copy : ShallowRef<HTMLElement | null>
+  copy: ShallowRef<HTMLElement | null>
 }
 
 /**
@@ -66,8 +66,8 @@ export interface Stage {
  * in milliseconds.
  */
 interface Timing {
-  delay    : number
-  duration : number
+  delay: number
+  duration: number
 }
 
 /**
@@ -76,9 +76,9 @@ interface Timing {
  * dropping on an ease in.
  */
 export const CURVES = {
-  drop   : 'ease-in',
-  fly    : 'cubic-bezier(0.65, 0, 0.35, 1)',
-  settle : 'cubic-bezier(0.22, 1, 0.36, 1)'
+  drop: 'ease-in',
+  fly: 'cubic-bezier(0.65, 0, 0.35, 1)',
+  settle: 'cubic-bezier(0.22, 1, 0.36, 1)'
 } as const
 
 /**
@@ -111,17 +111,17 @@ const EM = 1000
  * - `walk`, the R's and the L's flight
  */
 export const PACE = {
-  ahead  : { duration: 300, from: 0.4 },
-  ball   : { bounce: 38, drop: 240, duration: 820, lead: 380 },
-  fill   : { duration: 260, every: 46, wait: 520 },
-  flight : { duration: 1350, start: 420 },
-  glyph  : { duration: 420, every: 60, share: 0.6 },
-  ink    : { duration: 1200, every: 70 },
-  rise   : { duration: 760, every: 110, lift: 14, wait: 700 },
-  settle : { fill: 520, flight: 450 },
-  shrink : { hold: 0.45, radius: 34 },
-  vanish : { duration: 360, wait: 120 },
-  walk   : { duration: 1450, every: 110, wait: 120 }
+  ahead: { duration: 300, from: 0.4 },
+  ball: { bounce: 38, drop: 240, duration: 820, lead: 380 },
+  fill: { duration: 260, every: 46, wait: 520 },
+  flight: { duration: 1350, start: 420 },
+  glyph: { duration: 420, every: 60, share: 0.6 },
+  ink: { duration: 1200, every: 70 },
+  rise: { duration: 760, every: 110, lift: 14, wait: 700 },
+  settle: { fill: 520, flight: 450 },
+  shrink: { hold: 0.45, radius: 34 },
+  vanish: { duration: 360, wait: 120 },
+  walk: { duration: 1450, every: 110, wait: 120 }
 }
 
 /**
@@ -138,19 +138,19 @@ export function flightPlanOf(trail: number, pace: typeof PACE = PACE): FlightPla
   const { ahead, ball, fill, flight, glyph, ink, rise, settle, vanish, walk } = pace
   const fillAt = (step: number) => flight.start + fill.wait + step * fill.every
   const filled = fillAt(trail)
-  const typed  = flight.start + flight.duration * glyph.share
+  const typed = flight.start + flight.duration * glyph.share
 
   return {
-    ahead  : { delay: filled, duration: ahead.duration },
-    ball   : { delay: filled - ball.lead, duration: ball.duration },
-    done   : Math.max(flight.start + flight.duration + settle.flight, filled + settle.fill),
-    fill   : step => ({ delay: fillAt(step), duration: fill.duration }),
-    glyph  : index => ({ delay: typed + index * glyph.every, duration: glyph.duration }),
-    ink    : index => ({ delay: flight.start + index * ink.every, duration: ink.duration }),
-    rise   : index => ({ delay: flight.start + rise.wait + index * rise.every, duration: rise.duration }),
-    shrink : { delay: flight.start, duration: flight.duration },
-    vanish : { delay: typed + vanish.wait, duration: vanish.duration },
-    walk   : index => ({ delay: flight.start + walk.wait + index * walk.every, duration: walk.duration })
+    ahead: { delay: filled, duration: ahead.duration },
+    ball: { delay: filled - ball.lead, duration: ball.duration },
+    done: Math.max(flight.start + flight.duration + settle.flight, filled + settle.fill),
+    fill: (step) => ({ delay: fillAt(step), duration: fill.duration }),
+    glyph: (index) => ({ delay: typed + index * glyph.every, duration: glyph.duration }),
+    ink: (index) => ({ delay: flight.start + index * ink.every, duration: ink.duration }),
+    rise: (index) => ({ delay: flight.start + rise.wait + index * rise.every, duration: rise.duration }),
+    shrink: { delay: flight.start, duration: flight.duration },
+    vanish: { delay: typed + vanish.wait, duration: vanish.duration },
+    walk: (index) => ({ delay: flight.start + walk.wait + index * walk.every, duration: walk.duration })
   }
 }
 
@@ -162,9 +162,9 @@ export function flightPlanOf(trail: number, pace: typeof PACE = PACE): FlightPla
  */
 export function flightTo(from: Drawn, to: Drawn, left: number, onto: number): string {
   const scale = from.view.width / from.box.width
-  const ratio = to.box.width / to.view.width * scale
-  const x     = (to.box.left - from.box.left) * scale + from.view.x + (onto - to.view.x - left) * ratio
-  const y     = (to.box.top - from.box.top) * scale + from.view.y - to.view.y * ratio
+  const ratio = (to.box.width / to.view.width) * scale
+  const x = (to.box.left - from.box.left) * scale + from.view.x + (onto - to.view.x - left) * ratio
+  const y = (to.box.top - from.box.top) * scale + from.view.y - to.view.y * ratio
 
   return `translate(${x}px, ${y}px) scale(${ratio})`
 }
@@ -185,8 +185,8 @@ export function originOf(start: Pick<DOMRectReadOnly, 'left' | 'top'>, size: num
 export function toType(from: Drawn, baseline: number, origin: Origin): string {
   const scale = from.view.width / from.box.width
   const ratio = origin.unit * scale
-  const x     = (origin.left - from.box.left) * scale + from.view.x
-  const y     = (origin.baseline - from.box.top) * scale + from.view.y - baseline * ratio
+  const x = (origin.left - from.box.left) * scale + from.view.x
+  const y = (origin.baseline - from.box.top) * scale + from.view.y - baseline * ratio
 
   return `translate(${x}px, ${y}px) scale(${ratio})`
 }

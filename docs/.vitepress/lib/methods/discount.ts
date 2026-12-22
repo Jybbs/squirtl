@@ -1,20 +1,20 @@
 import { clamp } from '@vueuse/core'
 
-import SETTINGS                  from '../rendered/settings.json' with { type: 'json' }
+import SETTINGS from '../rendered/settings.json' with { type: 'json' }
 import { type PlotLabel, round } from '../drawing/plot.ts'
-import { Episode, type Term }    from '../game/episode.ts'
-import { autoPress }             from '../game/player.ts'
-import { seeded }                from '../game/random.ts'
-import { IDENTITY }              from '../identity/identity.ts'
-import { count, fixed }          from '../widgets/numbers.ts'
+import { Episode, type Term } from '../game/episode.ts'
+import { autoPress } from '../game/player.ts'
+import { seeded } from '../game/random.ts'
+import { IDENTITY } from '../identity/identity.ts'
+import { count, fixed } from '../widgets/numbers.ts'
 
 /**
  * One payment of an episode that jumps its return, a milestone's or the
  * starter's, by the steps from the episode's start until it arrives.
  */
 interface Arrival {
-  ahead : number
-  term  : Exclude<Term, 'novelty'>
+  ahead: number
+  term: Exclude<Term, 'novelty'>
 }
 
 /**
@@ -23,12 +23,12 @@ interface Arrival {
  * on, `Infinity` where it never did.
  */
 export interface Weighed {
-  arrivals : readonly Arrival[]
-  name     : string
-  player   : 'agent' | 'random'
-  starter  : number
-  steps    : number
-  told     : string
+  arrivals: readonly Arrival[]
+  name: string
+  player: 'agent' | 'random'
+  starter: number
+  steps: number
+  told: string
 }
 
 /**
@@ -38,8 +38,8 @@ export interface Weighed {
  * curve at the steps their payments average on the log scale.
  */
 interface TileGroup {
-  leader : string
-  tiles  : readonly { arrival: Arrival, x: number }[]
+  leader: string
+  tiles: readonly { arrival: Arrival; x: number }[]
 }
 
 /**
@@ -49,15 +49,15 @@ interface TileGroup {
  * dot on the curve.
  */
 export interface WeightPlot {
-  curve  : string
-  dots   : readonly { player: Weighed['player'], term: Arrival['term'], x: number, y: number }[]
-  floor  : number
-  grid   : string
-  half   : { label: PlotLabel, x: number, y: number }
-  labels : readonly PlotLabel[]
-  lanes  : readonly { groups: readonly TileGroup[], player: Weighed['player'] }[]
-  stops  : readonly number[]
-  width  : number
+  curve: string
+  dots: readonly { player: Weighed['player']; term: Arrival['term']; x: number; y: number }[]
+  floor: number
+  grid: string
+  half: { label: PlotLabel; x: number; y: number }
+  labels: readonly PlotLabel[]
+  lanes: readonly { groups: readonly TileGroup[]; player: Weighed['player'] }[]
+  stops: readonly number[]
+  width: number
 }
 
 /**
@@ -65,7 +65,7 @@ export interface WeightPlot {
  * catches as it passes, the setting between 0.99 and 0.999.
  */
 export const DISCOUNT = SETTINGS.agent.discount
-export const NAMED    = [0.99, DISCOUNT, 0.999] as const
+export const NAMED = [0.99, DISCOUNT, 0.999] as const
 
 /**
  * The chart's height, the room it leaves on each side, the longest episode on
@@ -74,15 +74,15 @@ export const NAMED    = [0.99, DISCOUNT, 0.999] as const
  * in the lane and its pitch, and the lane's top.
  */
 export const WEIGHING = {
-  ahead  : [1, 10, 100, 1000, 10000],
-  halves : [50, 3000],
-  height : 356,
-  lane   : 6,
-  limit  : SETTINGS.environment.max_episode_steps,
-  pitch  : 26,
-  stops  : 160,
-  tile   : 22,
-  box    : { bottom: 52, left: 44, right: 20, top: 56 }
+  ahead: [1, 10, 100, 1000, 10000],
+  halves: [50, 3000],
+  height: 356,
+  lane: 6,
+  limit: SETTINGS.environment.max_episode_steps,
+  pitch: 26,
+  stops: 160,
+  tile: 22,
+  box: { bottom: 52, left: 44, right: 20, top: 56 }
 } as const
 
 /**
@@ -106,22 +106,21 @@ export const spelled = (discount: number): string =>
  * Reads the position of the half point a slider stands at for `discount`.
  */
 export const stopOf = (discount: number): number =>
-  Math.round(Math.log10(halfLife(discount)) / SPAN * WEIGHING.stops)
+  Math.round((Math.log10(halfLife(discount)) / SPAN) * WEIGHING.stops)
 
 /**
  * Reads what the starter counts under `discount` once it arrives `ahead` steps
  * from the start.
  */
-export const weightOf = (discount: number, ahead: number): number =>
-  SETTINGS.reward.goal * discount ** ahead
+export const weightOf = (discount: number, ahead: number): number => SETTINGS.reward.goal * discount ** ahead
 
 /**
  * Reads the discount the half point at `stop` sets, its half life kept within
  * the range the chart reads and caught by each named discount as it passes.
  */
 export function discountAt(stop: number): number {
-  const half  = clamp(10 ** (stop / WEIGHING.stops * SPAN), WEIGHING.halves[0], WEIGHING.halves[1])
-  const named = NAMED.find(each => Math.abs(Math.log10(halfLife(each)) - Math.log10(half)) < 0.035)
+  const half = clamp(10 ** ((stop / WEIGHING.stops) * SPAN), WEIGHING.halves[0], WEIGHING.halves[1])
+  const named = NAMED.find((each) => Math.abs(Math.log10(halfLife(each)) - Math.log10(half)) < 0.035)
   return named ?? 0.5 ** (1 / half)
 }
 
@@ -131,8 +130,8 @@ export function discountAt(stop: number): number {
  * every payment that jumps its return.
  */
 export function weighed(name: string, player: Weighed['player'], wander: number, seed: number): Weighed {
-  const episode  = new Episode()
-  const random   = seeded(seed)
+  const episode = new Episode()
+  const random = seeded(seed)
   const arrivals = [] as Arrival[]
 
   while (!episode.done) {
@@ -140,10 +139,9 @@ export function weighed(name: string, player: Weighed['player'], wander: number,
       if (term !== 'novelty') arrivals.push({ ahead: episode.steps, term })
     }
   }
-  const starter = arrivals.find(each => each.term === 'goal')?.ahead ?? Infinity
-  const reach   = starter === Infinity
-    ? 'never reaching the starter'
-    : `to the starter in ${count(starter)} steps`
+  const starter = arrivals.find((each) => each.term === 'goal')?.ahead ?? Infinity
+  const reach =
+    starter === Infinity ? 'never reaching the starter' : `to the starter in ${count(starter)} steps`
   return { arrivals, name, player, starter, steps: episode.steps, told: `${name} ${reach}` }
 }
 
@@ -162,48 +160,45 @@ export const EPISODES: readonly Weighed[] = [
 export function plotOf(discount: number, width: number, episodes: readonly Weighed[] = EPISODES): WeightPlot {
   const { box, height } = WEIGHING
   const floor = height - box.bottom
-  const end   = width - box.right
-  const x     = (ahead: number) => round(box.left + (end - box.left) * Math.log10(Math.max(1, ahead)) / SPAN)
-  const y     = (weight: number) => round(box.top + (floor - box.top) * (1 - weight))
-  const half  = halfLife(discount)
-  const right = x(half) < width - 200
+  const end = width - box.right
+  const x = (ahead: number) => round(box.left + ((end - box.left) * Math.log10(Math.max(1, ahead))) / SPAN)
+  const y = (weight: number) => round(box.top + (floor - box.top) * (1 - weight))
+  const half = halfLife(discount)
 
   return {
-    curve : Array.from({ length: WEIGHING.stops + 1 }, (_, n) => {
-      const ahead = 10 ** (SPAN * n / WEIGHING.stops)
+    curve: Array.from({ length: WEIGHING.stops + 1 }, (_, n) => {
+      const ahead = 10 ** ((SPAN * n) / WEIGHING.stops)
       return `${n === 0 ? 'M' : 'L'}${x(ahead)},${y(discount ** ahead)}`
     }).join(''),
-    dots : episodes.flatMap(({ arrivals, player }) => arrivals.map(({ ahead, term }) =>
-      ({ player, term, x: x(ahead), y: y(discount ** ahead) }))),
-    floor : floor,
-    grid  : [0, 0.5, 1].map(weight => `M${box.left},${y(weight)}H${end}`).join(''),
-    half  : {
-      x     : x(half),
-      y     : y(0.5),
-      label : {
-        anchor : right ? 'start' : 'end',
-        text   : `Half its weight at ${count(Math.round(half))} steps`,
-        x      : x(half) + (right ? 14 : -14),
-        y      : y(0.5) - 12
-      }
-    },
-    labels : [
-      ...[0, 0.5, 1].map(weight =>
-        ({ anchor: 'end', text: fixed(weight, 1), x: box.left - 8, y: y(weight) + 4 }) as const),
-      ...WEIGHING.ahead.map((ahead, n) => ({
-        anchor : n === 0 ? 'start' : n === WEIGHING.ahead.length - 1 ? 'end' : 'middle',
-        text   : count(ahead),
-        x      : x(ahead),
-        y      : floor + 20
-      }) as const)
+    dots: episodes.flatMap(({ arrivals, player }) =>
+      arrivals.map(({ ahead, term }) => ({ player, term, x: x(ahead), y: y(discount ** ahead) }))
+    ),
+    floor: floor,
+    grid: [0, 0.5, 1].map((weight) => `M${box.left},${y(weight)}H${end}`).join(''),
+    half: halfPoint(half, x(half), y(0.5), width),
+    labels: [
+      ...[0, 0.5, 1].map(
+        (weight) => ({ anchor: 'end', text: fixed(weight, 1), x: box.left - 8, y: y(weight) + 4 }) as const
+      ),
+      ...WEIGHING.ahead.map(
+        (ahead, n) =>
+          ({
+            anchor: n === 0 ? 'start' : n === WEIGHING.ahead.length - 1 ? 'end' : 'middle',
+            text: count(ahead),
+            x: x(ahead),
+            y: floor + 20
+          }) as const
+      )
     ],
-    lanes : lanesOf(episodes, x, width).map(({ groups, player }) => ({
-      player : player,
-      groups : groups.map(({ ahead, tiles, x: middle }) =>
-        ({ leader: leaderOf(tiles, middle, x(ahead), y(discount ** ahead) - 6), tiles }))
+    lanes: lanesOf(episodes, x, width).map(({ groups, player }) => ({
+      player: player,
+      groups: groups.map(({ ahead, tiles, x: middle }) => ({
+        leader: leaderOf(tiles, middle, x(ahead), y(discount ** ahead) - 6),
+        tiles
+      }))
     })),
-    stops : NAMED.map(each => x(halfLife(each))),
-    width : width
+    stops: NAMED.map((each) => x(halfLife(each))),
+    width: width
   }
 }
 
@@ -214,10 +209,11 @@ export function plotOf(discount: number, width: number, episodes: readonly Weigh
  */
 function leaderOf(tiles: TileGroup['tiles'], middle: number, x: number, y: number): string {
   const below = WEIGHING.lane + WEIGHING.tile
-  const comb  = below + 5
-  const teeth = tiles.length > 1
-    ? `M${tiles[0]!.x},${comb}H${tiles.at(-1)!.x}${tiles.map(each => `M${each.x},${below}V${comb}`).join('')}`
-    : ''
+  const comb = below + 5
+  const teeth =
+    tiles.length > 1
+      ? `M${tiles[0]!.x},${comb}H${tiles.at(-1)!.x}${tiles.map((each) => `M${each.x},${below}V${comb}`).join('')}`
+      : ''
   return `${teeth}M${middle},${tiles.length > 1 ? comb : below}L${x},${round(y)}`
 }
 
@@ -229,7 +225,7 @@ function leaderOf(tiles: TileGroup['tiles'], middle: number, x: number, y: numbe
  */
 function lanesOf(episodes: readonly Weighed[], x: (ahead: number) => number, width: number) {
   const { box, pitch, tile } = WEIGHING
-  const rows = episodes.map(episode => {
+  const rows = episodes.map((episode) => {
     const span = episode.arrivals.length * pitch - (pitch - tile)
     const mean = episode.arrivals.reduce((sum, each) => sum + x(each.ahead), 0) / episode.arrivals.length
     return { episode, left: mean - span / 2, span }
@@ -241,25 +237,25 @@ function lanesOf(episodes: readonly Weighed[], x: (ahead: number) => number, wid
   let limit = width - box.right
   for (const row of rows.toReversed()) {
     row.left = Math.min(row.left, limit - row.span)
-    limit    = row.left - pitch
+    limit = row.left - pitch
   }
 
   return rows.map(({ episode, left }) => {
-    const start  = Math.max(left, box.left)
-    const groups = [] as { tiles: { arrival: Arrival, x: number }[] }[]
+    const start = Math.max(left, box.left)
+    const groups = [] as { tiles: { arrival: Arrival; x: number }[] }[]
 
     episode.arrivals.forEach((arrival, n) => {
       const placed = { arrival, x: round(start + n * pitch + tile / 2) }
-      const last   = groups.at(-1)
+      const last = groups.at(-1)
       if (last && x(arrival.ahead) - x(last.tiles[0]!.arrival.ahead) < 8) last.tiles.push(placed)
       else groups.push({ tiles: [placed] })
     })
     return {
-      player : episode.player,
-      groups : groups.map(({ tiles }) => ({
-        ahead : 10 ** (tiles.reduce((sum, each) => sum + Math.log10(each.arrival.ahead), 0) / tiles.length),
-        tiles : tiles,
-        x     : round(tiles.reduce((sum, each) => sum + each.x, 0) / tiles.length)
+      player: episode.player,
+      groups: groups.map(({ tiles }) => ({
+        ahead: 10 ** (tiles.reduce((sum, each) => sum + Math.log10(each.arrival.ahead), 0) / tiles.length),
+        tiles: tiles,
+        x: round(tiles.reduce((sum, each) => sum + each.x, 0) / tiles.length)
       }))
     }
   })
@@ -269,5 +265,22 @@ function lanesOf(episodes: readonly Weighed[], x: (ahead: number) => number, wid
  * The width a drawing of the chart takes at least, and the identity's strokes
  * it draws in.
  */
-export const LEAST   = 280
+export const LEAST = 280
 export const STROKES = IDENTITY.lengths.strokes
+
+/**
+ * Positions the half-life label on the side with room for its text.
+ */
+function halfPoint(half: number, x: number, y: number, width: number): WeightPlot['half'] {
+  const right = x < width - 200
+  return {
+    x,
+    y,
+    label: {
+      anchor: right ? 'start' : 'end',
+      text: `Half its weight at ${count(Math.round(half))} steps`,
+      x: x + (right ? 14 : -14),
+      y: y - 12
+    }
+  }
+}

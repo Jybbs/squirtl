@@ -1,10 +1,11 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE alias       = "skim"
+#MISE alias       = ["skim", "check"]
 #MISE depends     = [
 #MISE   "gha:lint",
 #MISE   "lock:check",
 #MISE   "py:affected",
 #MISE   "py:lint",
+#MISE   "repo:toml",
 #MISE   "site:affected",
 #MISE   "site:lint",
 #MISE   "site:typecheck"

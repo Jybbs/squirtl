@@ -1,9 +1,9 @@
 import { Teleport, defineComponent, onMounted, ref } from 'vue'
 
-import * as flight     from '../../../lib/front/hero/flight.ts'
-import { IDENTITY }    from '../../../lib/identity/identity.ts'
+import * as flight from '../../../lib/front/hero/flight.ts'
+import { IDENTITY } from '../../../lib/identity/identity.ts'
 import { logoLetters } from '../../../lib/marks/logo.ts'
-import { drawMark }    from './mark/logo.tsx'
+import { drawMark } from './mark/logo.tsx'
 
 /**
  * The mark in the front page's hero, the R and the L with Blue walking in place
@@ -13,12 +13,12 @@ import { drawMark }    from './mark/logo.tsx'
  * its end.
  */
 export const HeroMark = defineComponent({
-  name  : 'HeroMark',
-  setup : () => {
-    const art      = ref<HTMLElement>()
-    const host     = ref<HTMLElement>()
-    const overlay  = ref<HTMLElement>()
-    const flying   = flight.useFlight(art, overlay, host)
+  name: 'HeroMark',
+  setup: () => {
+    const art = ref<HTMLElement>()
+    const host = ref<HTMLElement>()
+    const overlay = ref<HTMLElement>()
+    const flying = flight.useFlight(art, overlay, host)
     const standing = flight.useStanding(art)
 
     onMounted(() => {

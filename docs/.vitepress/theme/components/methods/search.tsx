@@ -1,21 +1,22 @@
 import { computed, defineComponent, ref } from 'vue'
 
-import { RoomImages }        from '../../../lib/game/images.ts'
-import { KEY }               from '../../../lib/methods/search/key.ts'
+import { RoomImages } from '../../../lib/game/images.ts'
+import { KEY } from '../../../lib/methods/search/key.ts'
 import { useSearchPlayback } from '../../../lib/methods/search/playback.ts'
-import { Key }               from '../kit/key.tsx'
-import { Slider }            from '../kit/slider.tsx'
-import { LIST }              from '../kit/widget.ts'
-import { drawFigures }       from './search/figures.tsx'
-import { SearchGroup }       from './search/group.tsx'
+import { Key } from '../kit/key.tsx'
+import { Slider } from '../kit/slider.tsx'
+import { LIST } from '../kit/widget.ts'
+import { drawFigures } from './search/figures.tsx'
+import { SearchGroup } from './search/group.tsx'
 
 /**
  * The words the widget sets.
  */
 const WORDS = {
-  groups : 'The two groups of copies of the game, each copy’s screen and the button it holds',
-  slider : 'The search’s iterations, which hold the copies at the end of the iteration it names, and the '
-         + 'demonstration after the last'
+  groups: 'The two groups of copies of the game, each copy’s screen and the button it holds',
+  slider:
+    'The search’s iterations, which hold the copies at the end of the iteration it names, and the ' +
+    'demonstration after the last'
 }
 
 /**
@@ -29,13 +30,13 @@ const WORDS = {
  * demonstration. Lighting an entry of the key dims every copy without its mark.
  */
 export const MethodsSearch = defineComponent({
-  name  : 'MethodsSearch',
-  setup : () => {
-    const box                            = ref<HTMLElement>()
-    const hovered                        = ref<number | null>(null)
-    const pressed                        = ref<number | null>(null)
-    const lit                            = computed(() => hovered.value ?? pressed.value)
-    const images                         = new RoomImages()
+  name: 'MethodsSearch',
+  setup: () => {
+    const box = ref<HTMLElement>()
+    const hovered = ref<number | null>(null)
+    const pressed = ref<number | null>(null)
+    const lit = computed(() => hovered.value ?? pressed.value)
+    const images = new RoomImages()
     const { at, copies, figures, scrub } = useSearchPlayback(box, WORDS.slider)
 
     return () => (
@@ -50,8 +51,12 @@ export const MethodsSearch = defineComponent({
         <Key
           entries={KEY}
           lit={lit.value}
-          onHover={(n: number | null) => { hovered.value = n }}
-          onPress={(n: number) => { pressed.value = pressed.value === n ? null : n }}
+          onHover={(n: number | null) => {
+            hovered.value = n
+          }}
+          onPress={(n: number) => {
+            pressed.value = pressed.value === n ? null : n
+          }}
           pressable={true}
           pressed={pressed.value}
         />

@@ -5,8 +5,9 @@ confined run.
 """
 
 from collections.abc import Callable
+from json            import loads
 from pathlib         import Path
-from pytest          import MonkeyPatch, mark, param
+from pytest          import Config, MonkeyPatch, mark, param
 from subprocess      import run
 
 
@@ -50,3 +51,39 @@ def test_confined_mise_ignores_the_config_a_shell_variable_names(
         check          = True,
         text           = True
     ).stdout.strip() == "unset"
+
+
+def test_worktrees_keep_default_package_caches_and_separate_environments(
+    clone             : Path,
+    confine_mise      : Callable,
+    git               : Callable,
+    install_stand_ins : Callable,
+    pytestconfig      : Config
+):
+    """
+    Checks the live mise templates in a clone and a linked worktree.
+    """
+    config = Path(".mise/config.toml")
+    config.parent.mkdir()
+    config.write_text(
+        (pytestconfig.rootpath / config).read_text().partition("\n[tools]\n")[0]
+    )
+    git("add", str(config))
+    git("commit", "--message", "Configure downloads")
+    linked = clone / "linked"
+    git("worktree", "add", "--detach", str(linked))
+    confine_mise(clone, install_stand_ins("stand-in.sh", "uv"))
+    for root in (clone, linked):
+        result = run(
+            ["mise", "env", "--json"],
+            capture_output = True,
+            cwd            = root,
+            text           = True
+        )
+        assert result.returncode == 0, result.stderr
+        env = loads(result.stdout)
+        assert not {
+            "BUN_INSTALL_CACHE_DIR", "UV_CACHE_DIR",
+            "UV_LINK_MODE", "UV_PROJECT_ENVIRONMENT"
+        }.intersection(env)
+        assert Path(env["PROSE_CACHE_DIR"]) == root / ".cache/prose"

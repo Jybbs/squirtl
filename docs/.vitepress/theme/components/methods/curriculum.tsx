@@ -1,19 +1,20 @@
 import { defineComponent, ref } from 'vue'
 
-import { RoomImages }            from '../../../lib/game/images.ts'
-import * as curriculum           from '../../../lib/methods/curriculum.ts'
+import { RoomImages } from '../../../lib/game/images.ts'
+import * as curriculum from '../../../lib/methods/curriculum.ts'
 import { useCurriculumPlayback } from '../../../lib/methods/curriculum/playback.ts'
-import { Slider }                from '../kit/slider.tsx'
-import { DETAIL, LABEL, LIST }   from '../kit/widget.ts'
-import { CurriculumLane }        from './curriculum/lane.tsx'
+import { Slider } from '../kit/slider.tsx'
+import { DETAIL, LABEL, LIST } from '../kit/widget.ts'
+import { CurriculumLane } from './curriculum/lane.tsx'
 
 /**
  * The words the widget sets.
  */
 const WORDS = {
-  lanes  : 'A lane for each segment, its episode’s screen standing at its start on the way from the bedroom',
-  slider : 'The batches of the run, each segment’s screen standing at its start in its lane, held at the '
-         + 'batch it names'
+  lanes: 'A lane for each segment, its episode’s screen standing at its start on the way from the bedroom',
+  slider:
+    'The batches of the run, each segment’s screen standing at its start in its lane, held at the ' +
+    'batch it names'
 }
 
 /**
@@ -27,10 +28,10 @@ const WORDS = {
  * run at a batch.
  */
 export const MethodsCurriculum = defineComponent({
-  name  : 'MethodsCurriculum',
-  setup : () => {
-    const box                 = ref<HTMLElement>()
-    const images              = new RoomImages()
+  name: 'MethodsCurriculum',
+  setup: () => {
+    const box = ref<HTMLElement>()
+    const images = new RoomImages()
     const { at, lanes, scrub } = useCurriculumPlayback(box, WORDS.slider)
 
     return () => (
@@ -51,10 +52,12 @@ export const MethodsCurriculum = defineComponent({
             aria-hidden="true"
             class="col-start-2 flex h-7 border-t-hairline border-quiet @max-sm:h-curriculum-places"
           >
-            {curriculum.STRETCHES.map(stretch => (
+            {curriculum.STRETCHES.map((stretch) => (
               <span
                 class="curriculum-band relative min-w-0 flex-none"
-                style={{ flexBasis: `${100 * (stretch.last - stretch.first + 1) / (curriculum.LAST + 1)}%` }}
+                style={{
+                  flexBasis: `${(100 * (stretch.last - stretch.first + 1)) / (curriculum.LAST + 1)}%`
+                }}
               >
                 <span class={[LABEL, 'curriculum-place absolute font-semibold whitespace-nowrap text-ink']}>
                   {stretch.name}

@@ -1,9 +1,9 @@
-import type { Edition }                                from '../cards/cards.ts'
-import { drawSectionCard }                             from '../cards/section-card.ts'
-import { drawSiteCard }                                from '../cards/site-card.ts'
+import type { Edition } from '../cards/cards.ts'
+import { drawSectionCard } from '../cards/section-card.ts'
+import { drawSiteCard } from '../cards/site-card.ts'
 import { type Placed, type Section, SECTIONS, placed } from '../config/sections.ts'
-import { badgeMarkup }                                 from '../drawing/badges.ts'
-import { drawBlock }                                   from '../marks/drawings.ts'
+import { badgeMarkup } from '../drawing/badges.ts'
+import { drawBlock } from '../marks/drawings.ts'
 
 /**
  * One way back from a missing address, the page its card leads to beside the
@@ -11,19 +11,19 @@ import { drawBlock }                                   from '../marks/drawings.t
  * the front page's card has none of.
  */
 export interface Stop {
-  label    : string
-  link     : string
-  note     : string
-  section? : Placed
+  label: string
+  link: string
+  note: string
+  section?: Placed
 }
 
 /**
  * The way back to the front page, where the reading starts.
  */
 const FRONT: Stop = {
-  label : 'The front page',
-  link  : '/',
-  note  : 'The story the site tells, from Blue’s bedroom to Oak’s lab.'
+  label: 'The front page',
+  link: '/',
+  note: 'The story the site tells, from Blue’s bedroom to Oak’s lab.'
 }
 
 /**
@@ -58,11 +58,11 @@ export function markOf(stop: Stop): string {
 export function stopsOf(sections: readonly Section[] = SECTIONS): Stop[] {
   return [
     FRONT,
-    ...placed(sections).map(section => ({
-      label   : section.name,
-      link    : `/${section.folder}/`,
-      note    : section.about.join(' '),
-      section : section
+    ...placed(sections).map((section) => ({
+      label: section.name,
+      link: `/${section.folder}/`,
+      note: section.about.join(' '),
+      section: section
     }))
   ]
 }

@@ -11,17 +11,17 @@ export type Cell = readonly [column: number, row: number]
  * column it starts on.
  */
 export interface Laid {
-  letters : readonly Letter[]
-  width   : number
+  letters: readonly Letter[]
+  width: number
 }
 
 /**
  * One character of laid-out text.
  */
 interface Letter {
-  cells : readonly Cell[]
-  char  : string
-  x     : number
+  cells: readonly Cell[]
+  char: string
+  x: number
 }
 
 /**
@@ -30,10 +30,10 @@ interface Letter {
  * its character's place in the text.
  */
 export interface Setting {
-  cell : number
-  fill : string | ((column: number, row: number, letter: number) => string)
-  x    : number
-  y    : number
+  cell: number
+  fill: string | ((column: number, row: number, letter: number) => string)
+  x: number
+  y: number
 }
 
 /**
@@ -47,7 +47,7 @@ const RADIUS = 0.6
  * declares none.
  */
 const glyphOf = (char: string) =>
-  (IDENTITY.glyphs as Record<string, { advance: number, cells: string }>)[char] ?? IDENTITY.glyphs['?']
+  (IDENTITY.glyphs as Record<string, { advance: number; cells: string }>)[char] ?? IDENTITY.glyphs['?']
 
 /**
  * Reads the cells a character spans, the space after it included.
@@ -70,13 +70,17 @@ export function cellsOf(char: string): Cell[] {
  */
 export function dotText(text: string, setting: Setting): string {
   const { cell, fill, x, y } = setting
-  return layout(text).letters
-    .flatMap((letter, n) => letter.cells.map(([column, row]) => {
-      const left  = letter.x + column
-      const paint = typeof fill === 'function' ? fill(left, row, n) : fill
-      return `<circle cx="${(x + (left + 0.5) * cell).toFixed(1)}" `
-           + `cy="${(y - (row + 0.5) * cell).toFixed(1)}" r="${(cell * RADIUS).toFixed(1)}" fill="${paint}"/>`
-    }))
+  return layout(text)
+    .letters.flatMap((letter, n) =>
+      letter.cells.map(([column, row]) => {
+        const left = letter.x + column
+        const paint = typeof fill === 'function' ? fill(left, row, n) : fill
+        return (
+          `<circle cx="${(x + (left + 0.5) * cell).toFixed(1)}" ` +
+          `cy="${(y - (row + 0.5) * cell).toFixed(1)}" r="${(cell * RADIUS).toFixed(1)}" fill="${paint}"/>`
+        )
+      })
+    )
     .join('')
 }
 
@@ -86,7 +90,7 @@ export function dotText(text: string, setting: Setting): string {
  */
 export function layout(text: string): Laid {
   const letters: Letter[] = []
-  let x                   = 0
+  let x = 0
   for (const char of text) {
     letters.push({ cells: cellsOf(char), char, x })
     x += advanceOf(char)
