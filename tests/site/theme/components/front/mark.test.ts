@@ -1,19 +1,19 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, flushPromises, mount }           from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { defineComponent, h, nextTick, shallowRef }          from 'vue'
+import { defineComponent, h, nextTick, shallowRef } from 'vue'
 
 import { flightPlanOf, stageKey } from '../../../../../docs/.vitepress/lib/front/hero.ts'
-import { IDENTITY }               from '../../../../../docs/.vitepress/lib/identity/identity.ts'
-import { markOf }                 from '../../../../../docs/.vitepress/lib/marks/logo.ts'
-import { preference, stubSight }  from '../../../common/browser.ts'
+import { IDENTITY } from '../../../../../docs/.vitepress/lib/identity/identity.ts'
+import { markOf } from '../../../../../docs/.vitepress/lib/marks/logo.ts'
+import { preference, stubSight } from '../../../common/browser.ts'
 
 const { HeroMark } = await import('../../../../../docs/.vitepress/theme/components/front/mark.tsx')
 
 /**
  * How long the whole flight runs, in milliseconds.
  */
-const DONE = flightPlanOf(markOf(IDENTITY.name).dots.filter(dot => dot.kind === 'trail').length).done
+const DONE = flightPlanOf(markOf(IDENTITY.name).dots.filter((dot) => dot.kind === 'trail').length).done
 
 /**
  * Mounts the mark inside the hero's container beside a copy holding the typeset
@@ -22,18 +22,20 @@ const DONE = flightPlanOf(markOf(IDENTITY.name).dots.filter(dot => dot.kind === 
  * started.
  */
 async function staged(copied = true) {
-  const cancel   = vi.fn<() => void>()
-  const played   = vi.spyOn(Element.prototype, 'animate').mockImplementation(() => ({ cancel }) as never)
-  const sight    = stubSight()
-  const copy     = document.createElement('div')
-  copy.innerHTML = '<span data-start></span><span data-glyph>S</span>'
-                 + '<span data-rise>One</span><span data-rise>Two</span>'
+  const cancel = vi.fn<() => void>()
+  const played = vi.spyOn(Element.prototype, 'animate').mockImplementation(() => ({ cancel }) as never)
+  const sight = stubSight()
+  const copy = document.createElement('div')
+  copy.innerHTML =
+    '<span data-start></span><span data-glyph>S</span>' +
+    '<span data-rise>One</span><span data-rise>Two</span>'
   const Hero = defineComponent({
-    setup: () => () => h('div', { class: 'VPHero' }, [
-      h('div', { class: 'container' }, [h(HeroMark), h('div', { class: 'actions' })])
-    ])
+    setup: () => () =>
+      h('div', { class: 'VPHero' }, [
+        h('div', { class: 'container' }, [h(HeroMark), h('div', { class: 'actions' })])
+      ])
   })
-  const stage   = { copy: shallowRef(copied ? copy : undefined) }
+  const stage = { copy: shallowRef(copied ? copy : undefined) }
   const provide = { [stageKey as symbol]: stage }
   const wrapper = mount(Hero, { attachTo: document.body, global: { provide } })
   await nextTick()
@@ -47,13 +49,20 @@ beforeEach(() => {
 
 enableAutoUnmount(afterEach)
 
+afterEach(() => {
+  Reflect.deleteProperty(document, 'fonts')
+})
+
 describe('HeroMark', () => {
   test('draws the R and the L with Blue walking in each, under a label naming them', async () => {
     const { wrapper } = await staged()
-    const mark        = wrapper.find('[role="img"]')
+    const mark = wrapper.find('[role="img"]')
 
     expect(mark.attributes('aria-label')).toBe('The R and the L of the SquiRtL logo')
-    expect(mark.findAll('[data-walk]').map(group => group.attributes('data-walk'))).toStrictEqual(['R', 'L'])
+    expect(mark.findAll('[data-walk]').map((group) => group.attributes('data-walk'))).toStrictEqual([
+      'R',
+      'L'
+    ])
     expect(mark.find('svg').attributes('data-standing')).toBeUndefined()
   })
 
@@ -63,8 +72,8 @@ describe('HeroMark', () => {
     sight.show(true)
     await flushPromises()
     const overlay = wrapper.find('[aria-hidden="true"].absolute')
-    const hidden  = wrapper.find('[role="img"]').classes('opacity-0')
-    const flying  = [overlay.classes('flex'), hidden, played.mock.calls.length > 0]
+    const hidden = wrapper.find('[role="img"]').classes('opacity-0')
+    const flying = [overlay.classes('flex'), hidden, played.mock.calls.length > 0]
     vi.advanceTimersByTime(DONE)
     await nextTick()
 
@@ -80,9 +89,9 @@ describe('HeroMark in flight', () => {
 
     sight.show(true)
     await flushPromises()
-    const risen = played.mock.contexts.filter(each => (each as Element).matches('[data-rise], .actions'))
+    const risen = played.mock.contexts.filter((each) => (each as Element).matches('[data-rise], .actions'))
 
-    expect(risen.map(element => (element as Element).textContent)).toStrictEqual(['One', 'Two', ''])
+    expect(risen.map((element) => (element as Element).textContent)).toStrictEqual(['One', 'Two', ''])
   })
 
   test('lands at once where the mark leaves the view mid-flight', async () => {
@@ -115,7 +124,7 @@ describe('HeroMark at rest', () => {
   })
 
   test('stays still and flies nothing where the reader asks for reduced motion', async () => {
-    preference.value        = 'reduce'
+    preference.value = 'reduce'
     const { played, sight } = await staged()
 
     sight.show(true)

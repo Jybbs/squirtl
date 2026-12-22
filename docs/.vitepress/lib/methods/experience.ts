@@ -1,22 +1,22 @@
 import { clamp } from '@vueuse/core'
 
-import { round }       from '../drawing/plot.ts'
-import { Player }      from '../game/player.ts'
-import { seeded }      from '../game/random.ts'
+import { round } from '../drawing/plot.ts'
+import { Player } from '../game/player.ts'
+import { seeded } from '../game/random.ts'
 import type * as rooms from '../game/rooms.ts'
-import { SQUARE }      from '../game/screen.ts'
-import { IDENTITY }    from '../identity/identity.ts'
-import SETTINGS        from '../rendered/settings.json' with { type: 'json' }
+import { SQUARE } from '../game/screen.ts'
+import { IDENTITY } from '../identity/identity.ts'
+import SETTINGS from '../rendered/settings.json' with { type: 'json' }
 
 /**
  * One step of a walk a window shows, the room, Blue's square and facing, and
  * the ball he chose.
  */
 export interface Shown {
-  at     : rooms.Square
-  chosen : rooms.Square | null
-  facing : rooms.Direction
-  place  : rooms.Place
+  at: rooms.Square
+  chosen: rooms.Square | null
+  facing: rooms.Direction
+  place: rooms.Place
 }
 
 /**
@@ -37,8 +37,8 @@ export const LINE = { height: 150, lane: 136, left: 24, right: 616, top: 18, wid
  * three squares by three round Blue.
  */
 export const UPDATES = 30
-export const EVERY   = 4
-export const WINDOW  = 3 * SQUARE
+export const EVERY = 4
+export const WINDOW = 3 * SQUARE
 
 /**
  * The identity's motion, the milliseconds of one step every motion lasts a
@@ -56,22 +56,24 @@ export const BEAT = (MEMORY.batch + 10) * STEP
  * The steps ago each of the line's ticks marks, from the oldest replay memory
  * holds to the newest.
  */
-export const TICKS: readonly number[] = [1, 0.75, 0.5, 0.25, 0].map(share => share * MEMORY.capacity)
+export const TICKS: readonly number[] = [1, 0.75, 0.5, 0.25, 0].map((share) => share * MEMORY.capacity)
 
 /**
  * Reads where a step `age` steps ago lands along the line.
  */
-export const xOf = (age: number): number => LINE.right - age / MEMORY.capacity * (LINE.right - LINE.left)
+export const xOf = (age: number): number => LINE.right - (age / MEMORY.capacity) * (LINE.right - LINE.left)
 
 /**
  * Draws the arc from the update to the step `age` steps ago, rising higher the
  * older the step.
  */
 export function arcOf(age: number): string {
-  const x    = xOf(age)
-  const lift = 12 + age / MEMORY.capacity * 90
-  return `M${LINE.right} ${LINE.top} `
-       + `Q${round((x + LINE.right) / 2)} ${round(LINE.lane - lift)} ${round(x)} ${LINE.lane}`
+  const x = xOf(age)
+  const lift = 12 + (age / MEMORY.capacity) * 90
+  return (
+    `M${LINE.right} ${LINE.top} ` +
+    `Q${round((x + LINE.right) / 2)} ${round(LINE.lane - lift)} ${round(x)} ${LINE.lane}`
+  )
 }
 
 /**
@@ -80,19 +82,20 @@ export function arcOf(age: number): string {
  */
 export function agesOf(k: number): number[] {
   const random = seeded(k * 31 + 11)
-  return Array.from({ length: MEMORY.batch }, () => Math.floor(random() * MEMORY.capacity))
-    .toSorted((a, b) => a - b)
+  return Array.from({ length: MEMORY.batch }, () => Math.floor(random() * MEMORY.capacity)).toSorted(
+    (a, b) => a - b
+  )
 }
 
 /**
  * Reads the median of `ages`, sorted, the newest read, and the oldest.
  */
-export function figuresOf(ages: readonly number[]): { median: number, newest: number, oldest: number } {
+export function figuresOf(ages: readonly number[]): { median: number; newest: number; oldest: number } {
   const middle = (ages.length - 1) / 2
   return {
-    median : Math.round((ages[Math.floor(middle)]! + ages[Math.ceil(middle)]!) / 2),
-    newest : ages[0]!,
-    oldest : ages.at(-1)!
+    median: Math.round((ages[Math.floor(middle)]! + ages[Math.ceil(middle)]!) / 2),
+    newest: ages[0]!,
+    oldest: ages.at(-1)!
   }
 }
 
@@ -102,7 +105,7 @@ export function figuresOf(ages: readonly number[]): { median: number, newest: nu
  */
 export function walkOf(seed: number): Shown[] {
   const player = new Player({ seed })
-  const snap   = (): Shown => {
+  const snap = (): Shown => {
     const { at, chosen, facing, place } = player.episode
     return { at, chosen, facing, place }
   }
@@ -113,9 +116,8 @@ export function walkOf(seed: number): Shown[] {
  * The walks the windows show, one from each of the first seeds, standing in
  * for the environments the steps came from.
  */
-export const WALKS: readonly Shown[][] = Array.from(
-  { length: SETTINGS.agent.environments },
-  (_, i) => walkOf(i + 1)
+export const WALKS: readonly Shown[][] = Array.from({ length: SETTINGS.agent.environments }, (_, i) =>
+  walkOf(i + 1)
 )
 
 /**
@@ -131,7 +133,7 @@ export function shownOf(age: number, i: number): Shown {
  * the line, as shares of the strip's width and height, the windows alternating
  * between two rows.
  */
-export function windowAt(age: number, n: number): { left: number, top: number } {
+export function windowAt(age: number, n: number): { left: number; top: number } {
   const x = clamp(xOf(age) - WINDOW / 2, 0, LINE.width - WINDOW)
   return { left: x / LINE.width, top: (n % 2) / 2 }
 }

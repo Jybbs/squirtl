@@ -2,5 +2,15 @@
 #MISE alias       = "press"
 #MISE depends     = ["site:install"]
 #MISE description = "Build the site into `docs/.vitepress/dist`, failing on a link between pages that leads nowhere"
+#MISE wait_for    = ["py:combine", "py:coverage"]
+#MISE outputs     = ["docs/.vitepress/dist"]
+#MISE sources     = [
+#MISE   ".cache/coverage/coverage.json",
+#MISE   "bun.lock",
+#MISE   "docs/**",
+#MISE   "!docs/.vitepress/dist/**",
+#MISE   "package.json",
+#MISE   "pyproject.toml"
+#MISE ]
 
 node_modules/.bin/vitepress build docs "$@"

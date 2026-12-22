@@ -1,16 +1,16 @@
 import { type Ref, onMounted } from 'vue'
 
-import { Episode }            from '../../game/episode.ts'
-import { RoomImages }         from '../../game/images.ts'
+import { Episode } from '../../game/episode.ts'
+import { RoomImages } from '../../game/images.ts'
 import { GameScreen, SCREEN } from '../../game/screen.ts'
-import * as step              from '../step.ts'
+import * as step from '../step.ts'
 
 /**
  * The pixels from one cell's corner to the next, and the sheet's width and
  * height.
  */
-export const PITCH  = step.SHEET.cell + step.SHEET.gap
-export const WIDTH  = step.FRAMES * PITCH
+export const PITCH = step.SHEET.cell + step.SHEET.gap
+export const WIDTH = step.FRAMES * PITCH
 export const HEIGHT = step.STEPS.length * PITCH
 
 /**
@@ -20,21 +20,23 @@ export const HEIGHT = step.STEPS.length * PITCH
  */
 function paintSheet(canvas: HTMLCanvasElement, images: RoomImages): void {
   const episode = new Episode()
-  const screen  = new GameScreen(episode, images)
-  const source  = Object.assign(document.createElement('canvas'), SCREEN).getContext('2d')
+  const screen = new GameScreen(episode, images)
+  const source = Object.assign(document.createElement('canvas'), SCREEN).getContext('2d')
   const context = canvas.getContext('2d')
   const { cell, crop, gap } = step.SHEET
   if (!source || !context) return
-  episode.at                    = step.START.at
+  episode.at = step.START.at
   context.imageSmoothingEnabled = false
-  step.STEPS.forEach((each, s) => each.frames.forEach((frame, f) => {
-    screen.view.at.splice(0, 2, ...step.viewAt(each, f + 1))
-    episode.facing = frame.facing
-    screen.stance  = frame.stance
-    screen.draw(source)
-    const [x, y] = [f * PITCH + gap / 2, s * PITCH + gap / 2]
-    context.drawImage(source.canvas, crop[0], crop[1], cell, cell, x, y, cell, cell)
-  }))
+  step.STEPS.forEach((each, s) =>
+    each.frames.forEach((frame, f) => {
+      screen.view.at.splice(0, 2, ...step.viewAt(each, f + 1))
+      episode.facing = frame.facing
+      screen.stance = frame.stance
+      screen.draw(source)
+      const [x, y] = [f * PITCH + gap / 2, s * PITCH + gap / 2]
+      context.drawImage(source.canvas, crop[0], crop[1], cell, cell, x, y, cell, cell)
+    })
+  )
 }
 
 /**

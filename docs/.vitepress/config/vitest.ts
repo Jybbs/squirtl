@@ -1,52 +1,67 @@
-import vueJsx                           from '@vitejs/plugin-vue-jsx'
-import path                             from 'node:path'
+import vueJsx from '@vitejs/plugin-vue-jsx'
+import path from 'node:path'
 import { configDefaults, defineConfig } from 'vitest/config'
 
-import { projectFacts }                 from '../lib/config/manifest.ts'
-import { cacheDir, docsDir, repoRoot }  from '../lib/config/paths.ts'
+import { projectFacts } from '../lib/config/manifest.ts'
+import { cacheDir, docsDir, repoRoot } from '../lib/config/paths.ts'
+import { failSkips } from '../lib/config/skips.ts'
 
 const { gate } = projectFacts(import.meta.url)
 
 export default defineConfig({
-  cacheDir : cacheDir(import.meta.url, 'vitest'),
-  plugins  : [vueJsx()],
-  server   : { fs: { allow: [repoRoot(import.meta.url)] } },
-  test     : {
-    css                 : { include: [/\?raw$/u] },
-    dir                 : path.join(repoRoot(import.meta.url), 'tests', 'site'),
-    expect              : { requireAssertions: true },
-    include             : ['**/*.test.ts'],
-    isolate             : false,
-    pool                : 'threads',
-    resolveSnapshotPath : (testPath, extension) => testPath + extension,
-    restoreMocks        : true,
-    root                : docsDir(import.meta.url),
-    sequence            : { shuffle: true },
+  cacheDir: cacheDir(import.meta.url, 'vitest'),
+  plugins: [
+    vueJsx(),
+    {
+      name: 'fail-skips',
+      configureVitest: ({ vitest }) => {
+        vitest.config.reporters.push(failSkips())
+      }
+    }
+  ],
+  server: { fs: { allow: [repoRoot(import.meta.url)] } },
+  test: {
+    css: { include: [/\?raw$/u] },
+    dir: path.join(repoRoot(import.meta.url), 'tests', 'site'),
+    expect: { requireAssertions: true },
+    fsModuleCache: true,
+    fsModuleCachePath: cacheDir(import.meta.url, 'vitest/modules'),
+    include: ['**/*.test.ts'],
+    isolate: false,
+    pool: 'threads',
+    resolveSnapshotPath: (testPath, extension) => testPath + extension,
+    restoreMocks: true,
+    root: docsDir(import.meta.url),
+    sequence: { shuffle: true },
     // Vitest 5.1's default under `browser.enabled`, three times the 5,000 ms it sets otherwise.
-    testTimeout         : 15_000,
-    unstubEnvs          : true,
-    unstubGlobals       : true,
+    testTimeout: 15_000,
+    unstubEnvs: true,
+    unstubGlobals: true,
 
     coverage: {
-      exclude          : ['**/*.data.ts'],
-      include          : ['.vitepress/lib/**/*.ts', '.vitepress/theme/**/*.{ts,tsx}'],
-      provider         : 'v8',
-      reportOnFailure  : true,
-      reportsDirectory : cacheDir(import.meta.url, 'coverage/site'),
-      thresholds       : { branches: gate, functions: gate, lines: gate, statements: gate }
+      exclude: ['**/*.data.ts'],
+      include: ['.vitepress/lib/**/*.ts', '.vitepress/theme/**/*.{ts,tsx}'],
+      provider: 'v8',
+      reportOnFailure: true,
+      reportsDirectory: cacheDir(import.meta.url, 'coverage/site'),
+      thresholds: { branches: gate, functions: gate, lines: gate, statements: gate }
     },
 
     forceRerunTriggers: [
-      ...configDefaults.forceRerunTriggers, '**/.vitepress/lib/rendered/theme.css', '**/bun.lock',
+      ...configDefaults.forceRerunTriggers,
+      '**/.vitepress/lib/rendered/theme.css',
+      '**/bun.lock',
       '**/pyproject.toml'
     ],
 
     reporters: process.env.GITHUB_ACTIONS
-             ? ['default', ['github-actions', { jobSummary: { enabled: false } }]]
-             : ['default'],
+      ? ['default', ['github-actions', { jobSummary: { enabled: false } }]]
+      : ['default'],
 
     setupFiles: [
-      '../tests/site/common/browser.ts', '../tests/site/common/clock.ts', '../tests/site/common/matchers.ts',
+      '../tests/site/common/browser.ts',
+      '../tests/site/common/clock.ts',
+      '../tests/site/common/matchers.ts',
       '../tests/site/common/leftovers.ts'
     ]
   }

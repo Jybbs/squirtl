@@ -1,12 +1,12 @@
 import { defineComponent, ref, useId } from 'vue'
 
-import { figuresAt, showingOf }   from '../../../lib/front/reward.ts'
-import { useClimb }               from '../../../lib/front/reward/climb.ts'
-import { useEpisode }             from '../../../lib/front/reward/screen.ts'
-import { SCREEN }                 from '../../../lib/game/screen.ts'
-import { type Parts, Slider }     from '../kit/slider.tsx'
-import { GAME_VIEW }              from '../kit/widget.ts'
-import { drawClimb }              from './reward/climb.tsx'
+import { figuresAt, showingOf } from '../../../lib/front/reward.ts'
+import { useClimb } from '../../../lib/front/reward/climb.ts'
+import { useEpisode } from '../../../lib/front/reward/screen.ts'
+import { SCREEN } from '../../../lib/game/screen.ts'
+import { type Parts, Slider } from '../kit/slider.tsx'
+import { GAME_VIEW } from '../kit/widget.ts'
+import { drawClimb } from './reward/climb.tsx'
 import { RewardKey, drawFigures } from './reward/figures.tsx'
 
 /**
@@ -16,9 +16,9 @@ import { RewardKey, drawFigures } from './reward/figures.tsx'
  * screen.
  */
 const LAYOUT = {
-  box    : 'relative h-reward-climb @lg:h-auto',
-  plot   : 'relative grid min-w-0 @max-lg:mb-6',
-  screen : 'self-start'
+  box: 'relative h-reward-climb @lg:h-auto',
+  plot: 'relative grid min-w-0 @max-lg:mb-6',
+  screen: 'self-start'
 }
 
 /**
@@ -27,9 +27,9 @@ const LAYOUT = {
  * box positioned absolutely sits while its insets stay unset.
  */
 const CLIMB: Parts = {
-  control : 'absolute right-6 left-7 h-full select-none',
-  root    : 'absolute inset-0',
-  thumb   : 'absolute size-full'
+  control: 'absolute right-6 left-7 h-full select-none',
+  root: 'absolute inset-0',
+  thumb: 'absolute size-full'
 }
 
 /**
@@ -43,14 +43,14 @@ const CLIMB: Parts = {
  * episode.
  */
 export const StoryReward = defineComponent({
-  name  : 'StoryReward',
-  setup : () => {
-    const box      = ref<HTMLElement>()
-    const canvas   = ref<HTMLCanvasElement>()
-    const clip     = useId()
-    const root     = ref<HTMLElement>()
-    const showing  = showingOf()
-    const plot     = useClimb(box, showing.trace)
+  name: 'StoryReward',
+  setup: () => {
+    const box = ref<HTMLElement>()
+    const canvas = ref<HTMLCanvasElement>()
+    const clip = useId()
+    const root = ref<HTMLElement>()
+    const showing = showingOf()
+    const plot = useClimb(box, showing.trace)
     const playback = useEpisode(canvas, root, showing)
 
     return () => (

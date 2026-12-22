@@ -9,7 +9,11 @@ on:
     paths:
       - .github/actions/provision/action.yml
       - .github/workflows/warm.yml
+      - .mise/bunfig.toml
       - .mise/config.toml
+      - .mise/mise.lock
+      - .mise/tasks/**/*.py.lock
+      - bun.lock
       - uv.lock
 
   workflow_dispatch:
@@ -21,6 +25,7 @@ concurrency:
 jobs:
   kit:
     name            : 🏥 Kit · ${{ matrix.tools }}
+    if              : github.ref == 'refs/heads/main'
     cache-mode      : write
     runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15
@@ -31,28 +36,39 @@ jobs:
       matrix:
         include:
           - caches : uv
+            path   : ~/.cache/uv
             tools  : &package python uv
-          - tools: bun lychee node
+          - caches : bun
+            path   : ~/.bun/install/cache
+            tools  : bun lychee node
           - tools: bun lychee node python uv
           - tools: bun python uv
+          - tools: taplo
           - tools: zizmor
 
     steps:
       - &checkout
         name : Check out the repository
-        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with : { persist-credentials: false }
 
       - name : Install the subset and save its archive
+        id   : provision
         uses : $/.github/actions/provision
         with : { caches: "${{ matrix.caches }}", tools: "${{ matrix.tools }}" }
 
-      - name : Build each dependency wheel `uv.lock` resolves from source and leave only those wheels and the index responses in uv's cache
-        if   : matrix.caches == 'uv'
-        run  : |
-          mise x -- uv sync --locked --no-install-project
-          mise x -- uv cache prune --ci
-          find "$(mise x -- uv cache dir)" -path '*/sdists-v*/*' -type d -name src -prune -exec rm -rf {} +
+      - name : Download the frozen site packages
+        if   : matrix.caches == 'bun' && steps.provision.outputs.missing
+        run  : mise run site:install
+
+      - name : Download locked packages and build missing wheels
+        if   : matrix.caches == 'uv' && steps.provision.outputs.missing
+        run  : mise x -- uv sync --locked --no-install-project
+
+      - name : Save the warmed downloads
+        if   : steps.provision.outputs.missing
+        uses : actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with : { key: "${{ steps.provision.outputs.missing }}", path: "${{ matrix.path }}" }
 
   prune:
     name            : ✂️ Prune

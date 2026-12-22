@@ -1,18 +1,18 @@
 import { type Ref, computed, ref } from 'vue'
 
-import * as logo                from '../marks/logo.ts'
-import { useScrub }             from '../widgets/scrub.ts'
+import * as logo from '../marks/logo.ts'
+import { useScrub } from '../widgets/scrub.ts'
 import { IDENTITY, type Scheme } from './identity.ts'
-import { SCHEMES, namedOf }     from './palette.ts'
+import { SCHEMES, namedOf } from './palette.ts'
 
 /**
  * One entry of a ground's key to the trail, what the color marks, its hex, and
  * its name.
  */
 export interface Entry {
-  hex  : string
-  name : string
-  what : string
+  hex: string
+  name: string
+  what: string
 }
 
 /**
@@ -29,7 +29,7 @@ export const FILLED: readonly logo.Dot[] = [
   ...MARK.dots
     .filter((dot): dot is Extract<logo.Dot, { kind: 'trail' }> => dot.kind === 'trail')
     .toSorted((a, b) => a.step - b.step),
-  ...MARK.dots.filter(dot => dot.kind === 'ahead')
+  ...MARK.dots.filter((dot) => dot.kind === 'ahead')
 ]
 
 /**
@@ -85,6 +85,38 @@ export function seamWords(at: number): string {
 }
 
 /**
+ * Advances the trail one dot per beat until the reader sets its position.
+ */
+function useTrail(box: Ref<HTMLElement | undefined>, fill: Ref<number>) {
+  const last = FILLED.length - 1
+  return useScrub(
+    box,
+    {
+      beat: TEMPO.fill,
+      done: () => fill.value >= last,
+      finish: () => {
+        fill.value = last
+      },
+      restart: () => {
+        fill.value = 0
+      },
+      tick: () => {
+        fill.value++
+      }
+    },
+    {
+      at: fill,
+      count: last + 1,
+      describe: (n) => `Dot ${n + 1} of ${last + 1}`,
+      label: 'The trail',
+      seek: (n) => {
+        fill.value = n
+      }
+    }
+  )
+}
+
+/**
  * Holds the seam between the grounds and the fill along the trail while the
  * widget at `box` shows, the seam nudging once toward each ground and back
  * the first time it shows and the fill lighting a dot a beat and starting
@@ -96,46 +128,44 @@ export function seamWords(at: number): string {
  *   on each ground, and the slider over each.
  */
 export function useSeam(box: Ref<HTMLElement | undefined>) {
-  const at     = ref<number>(NUDGE[0])
+  const at = ref<number>(NUDGE[0])
   const nudged = ref(0)
-  const fill   = ref(0)
-  const last   = FILLED.length - 1
-  const strip  = useScrub(box, {
-    beat   : () => nudged.value === 1 ? TEMPO.wait : TEMPO.nudge,
-    done   : () => nudged.value >= NUDGE.length - 1,
-    finish : () => { nudged.value = NUDGE.length - 1 },
-    tick   : () => { at.value = NUDGE[++nudged.value]! }
-  }, {
-    at,
-    count    : SEAM,
-    describe : seamWords,
-    label    : 'Move the seam between the light and the dark ground',
-    seek     : n => {
-      nudged.value = NUDGE.length - 1
-      at.value     = n
+  const fill = ref(0)
+  const strip = useScrub(
+    box,
+    {
+      beat: () => (nudged.value === 1 ? TEMPO.wait : TEMPO.nudge),
+      done: () => nudged.value >= NUDGE.length - 1,
+      finish: () => {
+        nudged.value = NUDGE.length - 1
+      },
+      tick: () => {
+        at.value = NUDGE[++nudged.value]!
+      }
+    },
+    {
+      at,
+      count: SEAM,
+      describe: seamWords,
+      label: 'Move the seam between the light and the dark ground',
+      seek: (n) => {
+        nudged.value = NUDGE.length - 1
+        at.value = n
+      }
     }
-  })
-  const trail  = useScrub(box, {
-    beat    : TEMPO.fill,
-    done    : () => fill.value >= last,
-    finish  : () => { fill.value = last },
-    restart : () => { fill.value = 0 },
-    tick    : () => { fill.value++ }
-  }, {
-    at       : fill,
-    count    : last + 1,
-    describe : n => `Dot ${n + 1} of ${last + 1}`,
-    label    : 'The trail',
-    seek     : n => { fill.value = n }
-  })
+  )
+  const trail = useTrail(box, fill)
 
   return {
-    at    : at,
-    fill  : fill,
-    lit   : computed(() => Object.fromEntries(
-      SCHEMES.map(scheme => [scheme, logo.paintOf(FILLED[fill.value]!, scheme)])
-    ) as Record<Scheme, string>),
-    strip : strip,
-    trail : trail
+    at: at,
+    fill: fill,
+    lit: computed(
+      () =>
+        Object.fromEntries(
+          SCHEMES.map((scheme) => [scheme, logo.paintOf(FILLED[fill.value]!, scheme)])
+        ) as Record<Scheme, string>
+    ),
+    strip: strip,
+    trail: trail
   }
 }

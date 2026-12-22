@@ -1,7 +1,7 @@
 import * as experience from '../../../../lib/methods/experience.ts'
-import { count }       from '../../../../lib/widgets/numbers.ts'
-import { ROLES }       from '../../kit/hues.ts'
-import { LABEL }       from '../../kit/widget.ts'
+import { count } from '../../../../lib/widgets/numbers.ts'
+import { ROLES } from '../../kit/hues.ts'
+import { LABEL } from '../../kit/widget.ts'
 
 /**
  * Draws the line of time: a grid line at each tick, the lane along its foot,
@@ -18,7 +18,7 @@ export function drawLine(ages: readonly number[], label: string) {
       role="img"
       viewBox={`0 0 ${width} ${height}`}
     >
-      {experience.TICKS.map(age => (
+      {experience.TICKS.map((age) => (
         <line
           class="stroke-rule"
           stroke-width="1"
@@ -39,7 +39,9 @@ export function drawLine(ages: readonly number[], label: string) {
       />
       <circle class={ROLES.agent.fill} cx={right} cy={top} r="6" />
       <g class={['fill-none', ROLES.agent.stroke]} opacity="0.6" stroke-width="1.2">
-        {ages.map(age => <path d={experience.arcOf(age)} />)}
+        {ages.map((age) => (
+          <path d={experience.arcOf(age)} />
+        ))}
       </g>
     </svg>
   )
@@ -54,10 +56,10 @@ export function drawTicks() {
   return (
     <p aria-hidden="true" class={[LABEL, 'experience-ticks relative m-0']}>
       {'\u200B'}
-      {experience.TICKS.map(age => (
+      {experience.TICKS.map((age) => (
         <span
           class={[LABEL, 'experience-tick absolute top-0 whitespace-nowrap']}
-          style={{ left: `${(experience.xOf(age) / experience.LINE.width * 100).toFixed(2)}%` }}
+          style={{ left: `${((experience.xOf(age) / experience.LINE.width) * 100).toFixed(2)}%` }}
         >
           {age ? `${count(age)} ago` : 'now'}
         </span>

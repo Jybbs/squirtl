@@ -5,8 +5,8 @@ import type { PageData, Router, TransformContext } from 'vitepress'
  * title and its one line on what happened.
  */
 export const NOT_FOUND = {
-  lead  : 'This address names no page on the site. It may be mistyped, or the page it named may have moved.',
-  title : 'Page Not Found'
+  lead: 'This address names no page on the site. It may be mistyped, or the page it named may have moved.',
+  title: 'Page Not Found'
 }
 
 /**
@@ -15,8 +15,8 @@ export const NOT_FOUND = {
  * default theme hands a missing address, which no `transformPageData` reaches.
  */
 export function titleNotFound(
-  router      : Pick<Router, 'onAfterRouteChange' | 'route'>,
-  description : () => string
+  router: Pick<Router, 'onAfterRouteChange' | 'route'>,
+  description: () => string
 ): void {
   router.onAfterRouteChange = () => {
     router.route.data = withNotFound(router.route.data, description())
@@ -43,8 +43,8 @@ export function titledHtml(html: string, context: Pick<TransformContext, 'pageDa
  * every other page as it is.
  */
 export function withNotFound<Page extends Pick<PageData, 'description' | 'isNotFound' | 'title'>>(
-  page        : Page,
-  description : string
+  page: Page,
+  description: string
 ): Page {
   return page.isNotFound ? { ...page, description, title: NOT_FOUND.title } : page
 }

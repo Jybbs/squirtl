@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { WALKING, walksOf } from '../../../../docs/.vitepress/lib/front/learning.ts'
-import { Walks }            from '../../../../docs/.vitepress/lib/front/learning/walks.ts'
-import { PREVIEW }          from '../../../../docs/.vitepress/lib/readme/movie.ts'
-import { tallyOf }          from '../../../../docs/.vitepress/lib/readme/tally.ts'
+import { Walks } from '../../../../docs/.vitepress/lib/front/learning/walks.ts'
+import { PREVIEW } from '../../../../docs/.vitepress/lib/readme/movie.ts'
+import { tallyOf } from '../../../../docs/.vitepress/lib/readme/tally.ts'
 
 /**
  * Reads the words of every line `svg` sets, in the order it sets them.

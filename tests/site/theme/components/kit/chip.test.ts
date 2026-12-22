@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, mount }        from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { Chip } from '../../../../../docs/.vitepress/theme/components/kit/chip.tsx'
@@ -30,16 +30,25 @@ describe('Chip', () => {
   it.each([
     [false, ['py-chip-block', 'text-ink', 'text-body']],
     [true, ['py-chip-quiet-block', 'text-quiet', 'text-small']]
-  ])('draws a chip whose quiet is %s at its size, its name and value in their '
-   + 'gray', (quiet, [height, ink, size]) => {
-    const chip = mount(Chip, { props: { name: 'Steps', quiet, value: '0' } })
+  ])(
+    'draws a chip whose quiet is %s at its size, its name and value in their gray',
+    (quiet, [height, ink, size]) => {
+      const chip = mount(Chip, { props: { name: 'Steps', quiet, value: '0' } })
 
-    expect([chip.classes(), chip.get('.tracking-caps').classes(), chip.get('.ml-auto').classes()])
-      .toStrictEqual([
-        expect.arrayContaining([height]), expect.arrayContaining([ink]), expect.arrayContaining([ink, size])
+      expect([
+        chip.classes(),
+        chip.get('.tracking-caps').classes(),
+        chip.get('.ml-auto').classes()
+      ]).toStrictEqual([
+        expect.arrayContaining([height]),
+        expect.arrayContaining([ink]),
+        expect.arrayContaining([ink, size])
       ])
-  })
+    }
+  )
+})
 
+describe('Chip marks', () => {
   it('sets a swatch where it carries no mark, and leaves out a note and a value it is given none of', () => {
     const chip = mount(Chip, { props: { name: 'Steps', role: 'agent' } })
 
@@ -49,9 +58,14 @@ describe('Chip', () => {
 
   it('sets the game mark it is given in a round tile, then its name, note, and value', () => {
     const props = { name: 'Starter', note: 'once', role: 'goal', value: '+0.6' } as const
-    const chip  = mount(Chip, { props: { ...props, mark: '<svg viewBox="0 0 16 16"></svg>' } })
+    const chip = mount(Chip, { props: { ...props, mark: '<svg viewBox="0 0 16 16"></svg>' } })
 
     expect(chip.find('.chip-mark svg').exists()).toBe(true)
-    expect(chip.findAll('span').slice(2).map(span => span.text())).toStrictEqual(['Starter', 'once', '+0.6'])
+    expect(
+      chip
+        .findAll('span')
+        .slice(2)
+        .map((span) => span.text())
+    ).toStrictEqual(['Starter', 'once', '+0.6'])
   })
 })

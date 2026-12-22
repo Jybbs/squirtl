@@ -1,11 +1,11 @@
 import { defineComponent, ref, useId } from 'vue'
 
-import { sceneLabel, walksOf }  from '../../../lib/front/learning.ts'
-import * as play                from '../../../lib/front/learning/play.ts'
-import { Walks }                from '../../../lib/front/learning/walks.ts'
-import { GAME_VIEW }            from '../kit/widget.ts'
+import { sceneLabel, walksOf } from '../../../lib/front/learning.ts'
+import * as play from '../../../lib/front/learning/play.ts'
+import { Walks } from '../../../lib/front/learning/walks.ts'
+import { GAME_VIEW } from '../kit/widget.ts'
 import { WalkButtons, WalkKey } from './learning/keys.tsx'
-import { WalkStrip }            from './learning/strip.tsx'
+import { WalkStrip } from './learning/strip.tsx'
 
 /**
  * The front page's widget for learning the walk: one still view of Pallet
@@ -22,18 +22,18 @@ import { WalkStrip }            from './learning/strip.tsx'
  * it shows the walks' ends at once.
  */
 export const StoryLearning = defineComponent({
-  name  : 'StoryLearning',
-  setup : () => {
-    const id       = useId()
-    const moments  = walksOf()
-    const walks    = new Walks(moments)
+  name: 'StoryLearning',
+  setup: () => {
+    const id = useId()
+    const moments = walksOf()
+    const walks = new Walks(moments)
     const { hues } = walks
-    const label    = sceneLabel(moments)
-    const canvas   = ref<HTMLCanvasElement>()
-    const root     = ref<HTMLElement>()
+    const label = sceneLabel(moments)
+    const canvas = ref<HTMLCanvasElement>()
+    const root = ref<HTMLElement>()
     const painting = play.useTownCanvas(canvas, walks)
     const playback = play.usePlayback(painting, root, walks)
-    const picking  = play.usePicking(painting, walks)
+    const picking = play.usePicking(painting, walks)
 
     return () => (
       <div class="@container grid gap-3" ref={root}>

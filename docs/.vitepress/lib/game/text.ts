@@ -1,6 +1,6 @@
-import FONT                            from '../art/font.json' with { type: 'json' }
+import FONT from '../art/font.json' with { type: 'json' }
 import { type Grid, type Run, runsOf } from '../drawing/sprites.ts'
-import { type Painter, paintRuns }     from './screen.ts'
+import { type Painter, paintRuns } from './screen.ts'
 
 /**
  * A character the game's font draws, a letter or one of the text box's border
@@ -13,10 +13,10 @@ export type Glyph = keyof typeof FONT
  * top left tile and the tiles it spans across and down, its border included.
  */
 export interface TextBox {
-  column  : number
-  columns : number
-  row     : number
-  rows    : number
+  column: number
+  columns: number
+  row: number
+  rows: number
 }
 
 /**
@@ -56,14 +56,17 @@ export function runsAt(glyph: Glyph): readonly Run[] {
  */
 export function paintBox(context: Painter, box: TextBox, shades: readonly string[]): void {
   const { column, columns, row, rows } = box
-  const left                           = column * TILE
-  const top                            = row * TILE
-  const right                          = (column + columns - 1) * TILE
-  const bottom                         = (row + rows - 1) * TILE
-  context.fillStyle                    = shades[0]!
+  const left = column * TILE
+  const top = row * TILE
+  const right = (column + columns - 1) * TILE
+  const bottom = (row + rows - 1) * TILE
+  context.fillStyle = shades[0]!
   context.fillRect(left, top, columns * TILE, rows * TILE)
   const tiles: [Glyph, number, number][] = [
-    ['┌', left, top], ['┐', right, top], ['└', left, bottom], ['┘', right, bottom]
+    ['┌', left, top],
+    ['┐', right, top],
+    ['└', left, bottom],
+    ['┘', right, bottom]
   ]
   for (let x = left + TILE; x < right; x += TILE) tiles.push(['─', x, top], ['─', x, bottom])
   for (let y = top + TILE; y < bottom; y += TILE) tiles.push(['│', left, y], ['│', right, y])
@@ -75,11 +78,11 @@ export function paintBox(context: Painter, box: TextBox, shades: readonly string
  * a character, in the darkest of `shades` over the lightest.
  */
 export function paintText(
-  context : Painter,
-  text    : string,
-  x       : number,
-  y       : number,
-  shades  : readonly string[]
+  context: Painter,
+  text: string,
+  x: number,
+  y: number,
+  shades: readonly string[]
 ): void {
   for (const [at, glyph] of [...text].entries()) {
     paintRuns(context, runsAt(glyph as Glyph), x + at * TILE, y, shades)

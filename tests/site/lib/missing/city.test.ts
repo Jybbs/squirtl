@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import * as city    from '../../../../docs/.vitepress/lib/missing/city.ts'
+import * as city from '../../../../docs/.vitepress/lib/missing/city.ts'
 import { Recorder } from '../../common/canvas.ts'
 
 /**
@@ -15,7 +15,7 @@ const ROOM = { h: 2, pad: 1, w: 4 }
  */
 function imageOf(shade: number, other: number): Pick<ImageData, 'data' | 'width'> {
   const width = 96
-  const data  = new Uint8ClampedArray(width * 64 * 4)
+  const data = new Uint8ClampedArray(width * 64 * 4)
   data[(16 * width + 16) * 4] = shade
   data[(16 * width + 48) * 4] = other
   return { data, width }
@@ -23,7 +23,10 @@ function imageOf(shade: number, other: number): Pick<ImageData, 'data' | 'width'
 
 describe('blocksOf', () => {
   it('keeps each block of the map inside the pad once, in reading order', () => {
-    expect(city.blocksOf(imageOf(1, 2), ROOM)).toStrictEqual([[16, 16], [48, 16]])
+    expect(city.blocksOf(imageOf(1, 2), ROOM)).toStrictEqual([
+      [16, 16],
+      [48, 16]
+    ])
   })
 
   it('keeps a block whose pixels match an earlier block’s only once', () => {
@@ -54,13 +57,25 @@ describe('cityOf', () => {
 describe('paintCity', () => {
   it('cuts each place’s block from the room’s image onto the screen’s grid of blocks', () => {
     const recorder = new Recorder()
-    const image    = {} as CanvasImageSource
+    const image = {} as CanvasImageSource
 
-    city.paintCity(recorder, image, 'ab', [[0, 0], [32, 0], [64, 0]], { columns: 2, rows: 2, top: 0 })
+    city.paintCity(
+      recorder,
+      image,
+      'ab',
+      [
+        [0, 0],
+        [32, 0],
+        [64, 0]
+      ],
+      { columns: 2, rows: 2, top: 0 }
+    )
 
     expect(recorder.images).toStrictEqual([
-      [image, 32, 0, 32, 32, 0, 0, 32, 32], [image, 64, 0, 32, 32, 32, 0, 32, 32],
-      [image, 32, 0, 32, 32, 0, 32, 32, 32], [image, 64, 0, 32, 32, 32, 32, 32, 32]
+      [image, 32, 0, 32, 32, 0, 0, 32, 32],
+      [image, 64, 0, 32, 32, 32, 0, 32, 32],
+      [image, 32, 0, 32, 32, 0, 32, 32, 32],
+      [image, 64, 0, 32, 32, 32, 32, 32, 32]
     ])
   })
 })

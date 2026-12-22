@@ -1,8 +1,8 @@
 import { defineComponent, ref } from 'vue'
 
-import * as order                     from '../../../lib/identity/order.ts'
-import { fixed }                      from '../../../lib/widgets/numbers.ts'
-import { ROLES }                      from '../kit/hues.ts'
+import * as order from '../../../lib/identity/order.ts'
+import { fixed } from '../../../lib/widgets/numbers.ts'
+import { ROLES } from '../kit/hues.ts'
 import { CURVE, drawAxis, drawLabel } from '../kit/plots.tsx'
 
 /**
@@ -37,10 +37,10 @@ const mini = (run: order.Run) => order.pathOf(order.pointsOf(run, MINI.width, MI
  * the pen has drawn it, and the nib where the pen stands.
  */
 function drawPlate({ height, lines, pen, width }: Pen) {
-  const y      = (value: number) => order.yOf(value, height.value, order.PLATE)
-  const foot   = height.value - SPACING.foot
-  const active = lines.value.find(line => line.run.hue === pen.active)
-  const nib    = active && order.pointAt(active.points, pen.drawn[active.run.hue])
+  const y = (value: number) => order.yOf(value, height.value, order.PLATE)
+  const foot = height.value - SPACING.foot
+  const active = lines.value.find((line) => line.run.hue === pen.active)
+  const nib = active && order.pointAt(active.points, pen.drawn[active.run.hue])
 
   return (
     <svg
@@ -49,13 +49,13 @@ function drawPlate({ height, lines, pen, width }: Pen) {
       role="img"
       viewBox={`0 0 ${width.value} ${height.value}`}
     >
-      {RULES.map(value => [
+      {RULES.map((value) => [
         drawAxis(`M${order.PLATE.left},${y(value)}H${width.value - order.PLATE.right}`),
         drawLabel({
-          anchor : 'end',
-          text   : fixed(value, 1),
-          x      : order.PLATE.left - SPACING.figure,
-          y      : y(value) + SPACING.rise
+          anchor: 'end',
+          text: fixed(value, 1),
+          x: order.PLATE.left - SPACING.figure,
+          y: y(value) + SPACING.rise
         })
       ])}
       {drawLabel({ anchor: 'start', text: '0', x: order.PLATE.left, y: foot })}
@@ -91,7 +91,7 @@ function drawPlate({ height, lines, pen, width }: Pen) {
 function drawSwitches({ switches }: Pen) {
   return (
     <div {...switches.root.value} aria-label="Show or hide each series" class="identity-switches grid gap-2">
-      {order.RUNS.map(run => (
+      {order.RUNS.map((run) => (
         <button
           {...switches.item(run.hue)}
           aria-label={`${order.tagOf(run)}, ${order.ROLE_WORDS[run.role].toLowerCase()}`}
@@ -107,9 +107,9 @@ function drawSwitches({ switches }: Pen) {
             preserveAspectRatio="none"
             viewBox={`0 0 ${MINI.width} ${MINI.height}`}
           >
-            {order.RUNS
-              .filter(other => other !== run)
-              .map(other => <path class="identity-other fill-none stroke-rule" d={mini(other)} />)}
+            {order.RUNS.filter((other) => other !== run).map((other) => (
+              <path class="identity-other fill-none stroke-rule" d={mini(other)} />
+            ))}
             <path class={['identity-line fill-none', ROLES[run.role].stroke]} d={mini(run)} />
           </svg>
           <span class="font-code text-label font-medium">{order.tagOf(run)}</span>
@@ -128,14 +128,16 @@ function drawSwitches({ switches }: Pen) {
  * draws them on again.
  */
 export const IdentityOrder = defineComponent({
-  name  : 'IdentityOrder',
-  setup : () => {
-    const box   = ref<HTMLElement>()
+  name: 'IdentityOrder',
+  setup: () => {
+    const box = ref<HTMLElement>()
     const state = order.usePen(box)
 
     return () => (
       <div class="@container grid gap-3">
-        <div class="rounded-2 border-hairline border-rule" ref={box}>{drawPlate(state)}</div>
+        <div class="rounded-2 border-hairline border-rule" ref={box}>
+          {drawPlate(state)}
+        </div>
         {drawSwitches(state)}
         <div class="flex justify-end">
           <button

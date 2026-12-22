@@ -1,12 +1,12 @@
 import { defineComponent, ref } from 'vue'
 
 import { type Scheme, type Token, hexOf, IDENTITY } from '../../../lib/identity/identity.ts'
-import { GROUNDS, SCHEMES }                         from '../../../lib/identity/palette.ts'
-import * as seam                                    from '../../../lib/identity/seam.ts'
-import { blocksOf, viewBoxOf }                      from '../../../lib/marks/drawings.ts'
-import { dotRadius, paintOf }                       from '../../../lib/marks/logo.ts'
-import { type Parts, Slider }                       from '../kit/slider.tsx'
-import { DETAIL, LABEL }                            from '../kit/widget.ts'
+import { GROUNDS, SCHEMES } from '../../../lib/identity/palette.ts'
+import * as seam from '../../../lib/identity/seam.ts'
+import { blocksOf, viewBoxOf } from '../../../lib/marks/drawings.ts'
+import { dotRadius, paintOf } from '../../../lib/marks/logo.ts'
+import { type Parts, Slider } from '../kit/slider.tsx'
+import { DETAIL, LABEL } from '../kit/widget.ts'
 
 /**
  * The opacity a dot of the trail the fill has not reached stands at.
@@ -18,9 +18,9 @@ const UNLIT = 0.12
  * control, and the thumb laid over it, its ring following the bar's corners.
  */
 const STRIP: Parts = {
-  control : 'identity-strip-bar relative h-7 overflow-hidden rounded-2 select-none',
-  root    : 'relative',
-  thumb   : 'absolute inset-0 rounded-2'
+  control: 'identity-strip-bar relative h-7 overflow-hidden rounded-2 select-none',
+  root: 'relative',
+  thumb: 'absolute inset-0 rounded-2'
 }
 
 /**
@@ -35,7 +35,7 @@ type Seam = ReturnType<typeof seam.useSeam>
 function drawMark(scheme: Scheme, at: number) {
   return (
     <svg aria-hidden="true" class="block h-auto w-full" viewBox={viewBoxOf(seam.MARK.view)}>
-      {seam.MARK.dots.map(dot => (
+      {seam.MARK.dots.map((dot) => (
         <circle
           class="identity-dot"
           cx={dot.x}
@@ -57,7 +57,7 @@ function drawMark(scheme: Scheme, at: number) {
 function drawStrip({ strip }: Seam) {
   return (
     <Slider parts={STRIP} scrub={strip}>
-      {SCHEMES.map(scheme => (
+      {SCHEMES.map((scheme) => (
         <span
           aria-hidden="true"
           class={[
@@ -66,8 +66,8 @@ function drawStrip({ strip }: Seam) {
           ]}
           data-scheme={scheme}
           style={{
-            background : GROUNDS[scheme].hex,
-            color      : hexOf(IDENTITY.logo[scheme].thirds.at(-1) as Token)
+            background: GROUNDS[scheme].hex,
+            color: hexOf(IDENTITY.logo[scheme].thirds.at(-1) as Token)
           }}
         >
           {scheme}
@@ -80,7 +80,8 @@ function drawStrip({ strip }: Seam) {
           'font-code text-label text-athens-gray'
         ]}
       >
-        <span>◀</span><span>▶</span>
+        <span>◀</span>
+        <span>▶</span>
       </span>
     </Slider>
   )
@@ -100,11 +101,11 @@ function drawTrail({ fill, trail }: Seam) {
 function drawKeys({ lit }: Seam) {
   return (
     <div class="identity-keys grid gap-4">
-      {SCHEMES.map(scheme => (
+      {SCHEMES.map((scheme) => (
         <div class="grid gap-1">
           <span class={LABEL}>{scheme} ground</span>
           <ol class="identity-key grid gap-1">
-            {seam.keyOf(scheme).map(entry => (
+            {seam.keyOf(scheme).map((entry) => (
               <li
                 class="identity-entry grid items-center gap-x-2 rounded-1 px-2 py-1"
                 data-on={entry.hex === lit.value[scheme]}
@@ -115,7 +116,9 @@ function drawKeys({ lit }: Seam) {
                   style={{ background: entry.hex }}
                 />
                 <span class="text-small">{entry.what}</span>
-                <span class={DETAIL}>{entry.name} {entry.hex}</span>
+                <span class={DETAIL}>
+                  {entry.name} {entry.hex}
+                </span>
               </li>
             ))}
           </ol>
@@ -132,19 +135,21 @@ function drawKeys({ lit }: Seam) {
  * marking the color of the dot the fill stands on.
  */
 export const IdentityLogo = defineComponent({
-  name  : 'IdentityLogo',
-  setup : () => {
-    const box   = ref<HTMLElement>()
+  name: 'IdentityLogo',
+  setup: () => {
+    const box = ref<HTMLElement>()
     const state = seam.useSeam(box)
 
     return () => (
       <div class="identity-seam @container grid gap-3" ref={box} style={{ '--seam': `${state.at.value}%` }}>
         <div class="flex justify-end">
-          <span class={[DETAIL, 'flex-none']}>{state.at.value} · {seam.SEAM - 1 - state.at.value}</span>
+          <span class={[DETAIL, 'flex-none']}>
+            {state.at.value} · {seam.SEAM - 1 - state.at.value}
+          </span>
         </div>
         {drawStrip(state)}
         <div class="relative overflow-hidden rounded-2">
-          {SCHEMES.map(scheme => (
+          {SCHEMES.map((scheme) => (
             <div
               class="identity-ground-mark p-3"
               data-scheme={scheme}

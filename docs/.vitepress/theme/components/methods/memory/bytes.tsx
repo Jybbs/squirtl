@@ -1,11 +1,11 @@
 import { type PropType, defineComponent } from 'vue'
 
-import { termMark }    from '../../../../lib/game/actors.ts'
+import { termMark } from '../../../../lib/game/actors.ts'
 import type * as rooms from '../../../../lib/game/rooms.ts'
 import { ADDRESS, MAPS, ROOMS, SECOND, TRACE, address, byte } from '../../../../lib/methods/memory.ts'
-import type { Frame }  from '../../../../lib/methods/memory/play.ts'
-import { Chip }        from '../../kit/chip.tsx'
-import { DETAIL }      from '../../kit/widget.ts'
+import type { Frame } from '../../../../lib/methods/memory/play.ts'
+import { Chip } from '../../kit/chip.tsx'
+import { DETAIL } from '../../kit/widget.ts'
 
 /**
  * The room each map number names.
@@ -22,36 +22,36 @@ export const MemoryBytes = defineComponent({
   name: 'MemoryBytes',
 
   props: {
-    frame  : { required: true, type: Object as PropType<Frame> },
-    square : { required: true, type: Array as unknown as PropType<rooms.Square> }
+    frame: { required: true, type: Object as PropType<Frame> },
+    square: { required: true, type: Array as unknown as PropType<rooms.Square> }
   },
 
-  setup: props => () => {
+  setup: (props) => () => {
     const { bytes } = TRACE[props.frame.row]!
-    const rows      = [
+    const rows = [
       {
-        name  : 'wCurMap',
-        reads : `${address(ADDRESS.map)} · ${ROOMS[PLACES.get(props.frame.map)!]}`,
-        term  : 'novelty',
-        value : byte(props.frame.map)
+        name: 'wCurMap',
+        reads: `${address(ADDRESS.map)} · ${ROOMS[PLACES.get(props.frame.map)!]}`,
+        term: 'novelty',
+        value: byte(props.frame.map)
       },
       {
-        name  : 'wXCoord',
-        reads : `${address(ADDRESS.x)} · the column`,
-        term  : 'novelty',
-        value : byte(props.square[0])
+        name: 'wXCoord',
+        reads: `${address(ADDRESS.x)} · the column`,
+        term: 'novelty',
+        value: byte(props.square[0])
       },
       {
-        name  : 'wYCoord',
-        reads : `${address(ADDRESS.y)} · the row`,
-        term  : 'novelty',
-        value : byte(props.square[1])
+        name: 'wYCoord',
+        reads: `${address(ADDRESS.y)} · the row`,
+        term: 'novelty',
+        value: byte(props.square[1])
       },
       {
-        name  : 'wEventFlags',
-        reads : `${address(ADDRESS.flags)} and ${address(SECOND)}`,
-        term  : 'milestone',
-        value : `${byte(bytes.get(ADDRESS.flags)!)} ${byte(bytes.get(SECOND)!)}`
+        name: 'wEventFlags',
+        reads: `${address(ADDRESS.flags)} and ${address(SECOND)}`,
+        term: 'milestone',
+        value: `${byte(bytes.get(ADDRESS.flags)!)} ${byte(bytes.get(SECOND)!)}`
       }
     ] as const
 

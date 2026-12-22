@@ -306,11 +306,8 @@ class Docstrings(Check):
 
 class Drafts(Check):
     """
-    Holds every job of a workflow a pull request runs to the condition
-    `WorkflowJob.draft`, so a push to a draft pull request starts no job. It
-    holds the workflow's `cancel-in-progress` to the same condition, since
-    a draft's run skips every job and would otherwise cancel a ready run
-    in progress.
+    Keeps draft runs to the lockfile audit and the required gate, and
+    prevents a draft from cancelling a ready run in progress.
     """
 
     workflows: Workflows
@@ -338,7 +335,7 @@ class Drafts(Check):
                 )
 
             for job in workflow.jobs:
-                if job.drafts:
+                if job.drafts and not job.gate and job.tasks != ["lock:check"]:
                     yield Finding(
                         file    = workflow.path,
                         line    = (job.at("if") or job).line,
@@ -582,9 +579,15 @@ class Installs(Check):
     # as the command `bunx` runs.
     installing: ClassVar[tuple[tuple[str, ...], ...]] = (
         ("bun", "i"),
-        ("bun", "install")
+        ("bun", "install"),
+        ("bun", "--no-orphans", "i"),
+        ("bun", "--no-orphans", "install")
     )
-    running: ClassVar[tuple[tuple[str, ...], ...]] = (("bun", "x"), ("bunx",))
+    running: ClassVar[tuple[tuple[str, ...], ...]] = (
+        ("bun", "x"),
+        ("bun", "--no-orphans", "x"),
+        ("bunx",)
+    )
 
     scripts : Scripts
     tasks   : Tasks
@@ -1500,7 +1503,7 @@ class TaskCheck(Check):
         Yields a finding on the file declaring the task each defect sits in,
         or on `.mise/config.toml` where mise lists no such task, and one on
         the line of a task's file declaring each alias that names a command
-        or a command alias `mise --help` lists.
+        or a command alias `mise usage` lists.
         """
         for task in self.tasks.tasks:
             for alias in sorted(self.tasks.commands.intersection(task.aliases)):

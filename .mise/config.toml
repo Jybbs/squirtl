@@ -13,7 +13,7 @@ run         = "cc --version"
 timeout     = "10s"
 
 [doctor.checks.lockfile]
-description = "Every manifest holds resolution to releases at least 3 days old, `uv.lock`, each task script's lockfile, `.mise/mise.lock`, and `bun.lock` resolve what their manifests declare, every tool the project pins installs from `.mise/mise.lock`, no advisory names a pinned tool beyond one `AUDIT_IGNORE` lists while `mise audit` names no fix for it and still finds it in the newest release of the pin's line, and `mise audit` lists no pinned tool as unchecked"
+description = "Every manifest holds resolution to releases at least 3 days old, `uv.lock`, each task script's lockfile, `.mise/mise.lock`, and `bun.lock` resolve what their manifests declare, uv and Bun report no package advisory, every tool the project pins installs from `.mise/mise.lock`, no advisory names a pinned tool beyond one `AUDIT_IGNORE` lists while `mise audit` names no fix for it and still finds it in the newest release of the pin's line, and `mise audit` lists no pinned tool as unchecked"
 hint        = "Run `mise lockfile` to print what drifted, then `mise relock` to re-resolve every lockfile against its manifest. Where it names an advisory and a release to lift to, lift the tool in `[tools]` to it, deleting from `AUDIT_IGNORE` each id the line names there. Where it names an advisory alone, add its id to `AUDIT_IGNORE`, which passes it until `mise audit` names a fix for it or no longer finds it in the newest release of the pin's line, its first two parts."
 run         = "mise run lock:check"
 timeout     = "60s"
@@ -26,7 +26,6 @@ timeout     = "10s"
 
 [env]
 AUDIT_IGNORE              = "CVE-2026-147483 CVE-2026-19552"
-BUN_INSTALL_CACHE_DIR     = "{{config_root}}/.cache/bun"
 NPM_CONFIG_IGNORE_SCRIPTS = "1"
 PROSE_CACHE_DIR           = "{{config_root}}/.cache/prose"
 PYTHONPYCACHEPREFIX       = "{{config_root}}/.cache/pycache"
@@ -46,8 +45,12 @@ locked = true
 [tools]
 bun    = "1.4.4"
 gh     = "2.106.0"
+hk     = { version = "1.58.1", os = ["linux", "macos/arm64", "windows"] }
+"cargo:hk" = { version = "1.58.1", os = ["macos/x64"] }
 lychee = "0.24.2"
 node   = "26.13.1"
+pinact = "5.0.2"
 python = "3.15.3"
+taplo  = "0.10.0"
 uv     = "0.13.14"
 zizmor = "1.32.0"

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { drawSectionCard }                from '../../../../docs/.vitepress/lib/cards/section-card.ts'
+import { drawSectionCard } from '../../../../docs/.vitepress/lib/cards/section-card.ts'
 import { SECTIONS, type Section, placed } from '../../../../docs/.vitepress/lib/config/sections.ts'
-import { spriteMarkup }                   from '../../../../docs/.vitepress/lib/drawing/sprites.ts'
-import { IDENTITY }                       from '../../../../docs/.vitepress/lib/identity/identity.ts'
-import { FACTS }                          from '../../common/facts.ts'
-import { METHODS }                        from '../../common/sections.ts'
+import { spriteMarkup } from '../../../../docs/.vitepress/lib/drawing/sprites.ts'
+import { IDENTITY } from '../../../../docs/.vitepress/lib/identity/identity.ts'
+import { FACTS } from '../../common/facts.ts'
+import { METHODS } from '../../common/sections.ts'
 
 /**
  * Three sections, which take Forest, Indigo, and Cerulean and the first three
@@ -30,16 +30,18 @@ describe('drawSectionCard', () => {
     { badge: 'Thunder', city: [960, 357], hue: 'cerulean', index: 2, spot: [888, 169] }
   ] as const)('draws section $index in $hue around the $badge city', ({ badge, city, hue, index, spot }) => {
     const section = PLACED[index]!
-    const tones   = IDENTITY.hues[hue].dark
-    const color   = IDENTITY.marks[hue].dark
-    const fills   = [tones.shades[1]!, tones.shades[2]!, color, tones.pale]
-    const crumb   = `${section.name.toUpperCase()} · SECTION ${index + 1} OF 3`
-    const svg     = drawSectionCard(FACTS, section, 'Page', THREE)
+    const tones = IDENTITY.hues[hue].dark
+    const color = IDENTITY.marks[hue].dark
+    const fills = [tones.shades[1]!, tones.shades[2]!, color, tones.pale]
+    const crumb = `${section.name.toUpperCase()} · SECTION ${index + 1} OF 3`
+    const svg = drawSectionCard(FACTS, section, 'Page', THREE)
 
     expect(section).toMatchObject({ badge: { name: badge }, hue })
     expect(svg).toContain(`<circle cx="${city[0]}" cy="${city[1]}" r="22" fill="none" stroke="${tones.pale}"`)
-    expect(svg).toContain(`<rect x="${spot[0] - 16}" y="${spot[1] - 16}" width="176" height="176" rx="28" `
-                        + `fill="#121722" stroke="${color}" stroke-width="3"/>`)
+    expect(svg).toContain(
+      `<rect x="${spot[0] - 16}" y="${spot[1] - 16}" width="176" height="176" rx="28" ` +
+        `fill="#121722" stroke="${color}" stroke-width="3"/>`
+    )
     expect(svg).toContain(spriteMarkup(section.badge.grid, { fills, size: 9, x: spot[0], y: spot[1] }))
     expect(svg).toContain(`fill="${tones.text}" letter-spacing="2.1">${crumb}</text>`)
     expect(svg).toContain(`<filter id="faded-${hue}" `)
@@ -52,9 +54,9 @@ describe('drawSectionCard, beside the map', () => {
     { index: 1, side: 'below', sign: 1 },
     { index: 2, side: 'above', sign: -1 }
   ])('sets badge $index $side its city', ({ index, sign }) => {
-    const svg  = drawSectionCard(FACTS, PLACED[index]!, 'Page', THREE)
+    const svg = drawSectionCard(FACTS, PLACED[index]!, 'Page', THREE)
     const ring = Number(/<circle cx="[\d.]+" cy="([\d.]+)" r="22"/u.exec(svg)![1])
-    const box  = Number(/<rect x="[\d.]+" y="([\d.]+)" width="176"/u.exec(svg)![1])
+    const box = Number(/<rect x="[\d.]+" y="([\d.]+)" width="176"/u.exec(svg)![1])
     expect(Math.sign(box - ring)).toBe(sign)
   })
 
@@ -75,7 +77,8 @@ describe('drawSectionCard, beside the map', () => {
   })
 
   it('counts the sections the site carries where none are passed', () => {
-    expect(drawSectionCard(FACTS, PLACED[0]!, 'Page'))
-      .toBe(drawSectionCard(FACTS, PLACED[0]!, 'Page', SECTIONS))
+    expect(drawSectionCard(FACTS, PLACED[0]!, 'Page')).toBe(
+      drawSectionCard(FACTS, PLACED[0]!, 'Page', SECTIONS)
+    )
   })
 })
