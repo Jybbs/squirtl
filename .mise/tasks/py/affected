@@ -11,23 +11,26 @@ naming() {
     | sed \
       -e 's#^tests/py/common/.*#tests/py#' \
       -e 's#/conftest\.py$##' \
-    || true
+    || [[ ${PIPESTATUS[0]} == 1 ]] || return 1
+}
+
+full() {
+  echo "Cannot select affected tests. Running the full Python suite." >&2
+  pytest "$@"
+  exit $?
 }
 
 record() {
-  local tree
-  tree=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/squirtl-testmon.XXXXXX")" && pwd -P)
-  mkdir -p "${database%/*}"
-  git archive "$base" | tar -x -C "$tree"
-  [[ ! -d data ]] || ln -s "$PWD/data" "$tree/data"
-  [[ ! -e "$database" ]] \
-    || mv "$database" "$(mktemp -u "${TMPDIR:-/tmp}/squirtl-testmon.XXXXXX").junk"
+  local tree=$work/tree
+  mkdir "$tree" || return 1
+  git archive "$base" | tar -x -C "$tree" || return 1
+  [[ ! -d data ]] || ln -s "$PWD/data" "$tree/data" || return 1
   (
-    cd "$tree"
-    PYTHONPATH="$tree/src" TESTMON_DATAFILE="$database" pytest --testmon-noselect
-  ) || (( $? == 1 ))
-  printf '%s\n' "$base" > "${database}.base"
-  mv "$tree" "$tree.junk"
+    cd "$tree" || exit 1
+    PYTHONPATH="$tree/src" TESTMON_DATAFILE="$work/baseline" pytest --testmon-noselect
+  ) || return 1
+  [[ -s "$work/baseline" ]] || return 1
+  mv "$work/baseline" "$baseline"
 }
 
 reach() {
@@ -37,7 +40,7 @@ reach() {
       "")
         continue ;;
       pyproject.toml | uv.lock | .mise/config.toml | .mise/mise.lock)
-        echo tests/py ;;
+        echo tests/py; return ;;
       tests/py/*/fixtures/*/*)
         rest=${path#*/fixtures/}
         echo "${path%%/fixtures/*}/${rest%%/*}.py" ;;
@@ -54,36 +57,49 @@ reach() {
         rest=${path#src/squirtl/}
         echo "tests/py/${rest%%/*}" ;;
     esac
-    naming "$path"
+    naming "$path" || return 1
   done
 }
 
-base=$(git merge-base HEAD origin/main)
-database=$PWD/.cache/testmon/data
+base=$(git merge-base HEAD origin/main) || full "$@"
 changed=$(
   git diff --name-only --no-renames "$base" \
     && git ls-files --exclude-standard --others
-)
+) || full "$@"
+
 modules=()
-
-[[ "$(cat "${database}.base" 2> /dev/null)" == "$base" ]] || record
-
+reached=$(reach <<<"$changed" | sort -u) || full "$@"
 while IFS= read -r module; do
+  if [[ "$module" == tests/py ]]; then
+    exec pytest "$@"
+  fi
   [[ ! -e "$module" ]] || modules+=("$module")
-done < <(reach <<<"$changed" | sort -u)
+done <<<"$reached"
+
+cache=$PWD/.cache/testmon
+baseline=$cache/$base
+mkdir -p "$cache" || full "$@"
+work=$(mktemp -d "$cache/run.XXXXXX") || full "$@"
+trap 'mv "$work" "$(mktemp -d /tmp/squirtl-testmon.XXXXXX)/run.junk"' EXIT
+
+# Publish only a finished baseline. Each selector writes to its own copy.
+if [[ ! -s "$baseline" ]]; then
+  record || full "$@"
+fi
+cp "$baseline" "$work/data" || full "$@"
 
 status=0
 (( ! ${#modules[@]} )) || pytest "$@" "${modules[@]}" || status=$?
 
 selected=0
-TESTMON_DATAFILE="$database" pytest \
+TESTMON_DATAFILE="$work/data" pytest \
   --testmon-forceselect \
   --testmon-nocollect \
   "$@" \
   || selected=$?
 
-(( selected != 5 )) || {
-  echo "No test runs a line changed since $base"
-  selected=0
-}
-exit $(( status || selected ))
+case "$selected" in
+  0 | 1) exit $(( status || selected )) ;;
+  5) echo "No test runs a line changed since $base"; exit "$status" ;;
+  *) full "$@" ;;
+esac

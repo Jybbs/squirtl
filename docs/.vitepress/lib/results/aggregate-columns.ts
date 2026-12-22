@@ -1,11 +1,11 @@
 import { type MaybeElementRef, clamp, refDebounced, unrefElement, useTransition } from '@vueuse/core'
-import { type ComputedRef, type Ref, computed, ref, toRef }                      from 'vue'
+import { type ComputedRef, type Ref, computed, ref, toRef } from 'vue'
 
-import { type Options, usePick }    from '../widgets/choice.ts'
-import { BEAT, TRAVEL }             from '../widgets/motion.ts'
-import { fromMouse }                from '../widgets/scrub.ts'
-import * as aggregateSwitches       from './aggregate-switches.ts'
-import * as aggregate               from './aggregate.ts'
+import { type Options, usePick } from '../widgets/choice.ts'
+import { BEAT, TRAVEL } from '../widgets/motion.ts'
+import { fromMouse } from '../widgets/scrub.ts'
+import * as aggregateSwitches from './aggregate-switches.ts'
+import * as aggregate from './aggregate.ts'
 import { COMMITTED, type Estimate } from './results.ts'
 
 /**
@@ -13,9 +13,9 @@ import { COMMITTED, type Estimate } from './results.ts'
  * and its runs in the order of their seeds.
  */
 export interface Column {
-  each     : aggregate.Aggregate
-  estimate : Estimate
-  runs     : aggregate.Paired[]
+  each: aggregate.Aggregate
+  estimate: Estimate
+  runs: aggregate.Paired[]
 }
 
 /**
@@ -27,11 +27,11 @@ export interface Column {
  * a mouse passing across leaves shut.
  */
 export const MOVE = {
-  glide   : 4 * BEAT,
-  intent  : 200,
-  open    : 4 * BEAT,
-  rock    : 3 * BEAT,
-  stagger : BEAT / 2
+  glide: 4 * BEAT,
+  intent: 200,
+  open: 4 * BEAT,
+  rock: 3 * BEAT,
+  stagger: BEAT / 2
 } as const
 /**
  * The pop a run's Poké Ball gives as its seed is switched and it empties or
@@ -71,9 +71,9 @@ const WOBBLE: Keyframe[] = [
  * keeps it.
  */
 export function spokenRunsOf(each: aggregate.Aggregate, seeds: readonly number[]): string {
-  const runs  = aggregate.pairedOf(each)
-  const left  = (seed: number) => seeds.includes(seed) ? '' : ', left out'
-  const named = runs.map(run => `seed ${run.seed} ${aggregate.percentOf(run.share)}${left(run.seed)}`)
+  const runs = aggregate.pairedOf(each)
+  const left = (seed: number) => (seeds.includes(seed) ? '' : ', left out')
+  const named = runs.map((run) => `seed ${run.seed} ${aggregate.percentOf(run.share)}${left(run.seed)}`)
   return `${aggregate.whoOf(each)}, ${runs.length} runs: ${named.join('; ')}`
 }
 
@@ -88,16 +88,16 @@ export function spokenRunsOf(each: aggregate.Aggregate, seeds: readonly number[]
  *   at.
  */
 export function spreadOf(
-  count : number,
-  gap   : number,
-  size  : number,
-  step  : number
-): { offsets: number[], pitch: number, scale: number } {
+  count: number,
+  gap: number,
+  size: number,
+  step: number
+): { offsets: number[]; pitch: number; scale: number } {
   const pitch = Math.min(size + gap, step / count)
   return {
-    offsets : Array.from({ length: count }, (_, n) => (n - (count - 1) / 2) * pitch),
-    pitch   : pitch,
-    scale   : clamp((pitch - gap / 2) / size, 0, 1)
+    offsets: Array.from({ length: count }, (_, n) => (n - (count - 1) / 2) * pitch),
+    pitch: pitch,
+    scale: clamp((pitch - gap / 2) / size, 0, 1)
   }
 }
 
@@ -113,34 +113,42 @@ const totalOf = (episodes: readonly number[]) => episodes.reduce((sum, count) =>
  * from the seeds kept.
  */
 export function useColumns(
-  aggregates : readonly aggregate.Aggregate[],
-  seeds      : Readonly<Ref<readonly number[]>>
+  aggregates: readonly aggregate.Aggregate[],
+  seeds: Readonly<Ref<readonly number[]>>
 ): {
-  columns : ComputedRef<Column[]>
-  random  : ComputedRef<Estimate>
+  columns: ComputedRef<Column[]>
+  random: ComputedRef<Estimate>
 } {
-  const baselines = new Map(COMMITTED.runs.map(run => [run.seed, run.baseline]))
-  const whole     = computed(() => seeds.value.length === aggregateSwitches.committedSeeds.length)
-  const keptOf    = (each: aggregate.Aggregate) =>
-    aggregate.pairedOf(each).filter(run => seeds.value.includes(run.seed))
-  const shownOf   = (shares: readonly number[], episodes: number, reported: Estimate) =>
+  const baselines = new Map(COMMITTED.runs.map((run) => [run.seed, run.baseline]))
+  const whole = computed(() => seeds.value.length === aggregateSwitches.committedSeeds.length)
+  const keptOf = (each: aggregate.Aggregate) =>
+    aggregate.pairedOf(each).filter((run) => seeds.value.includes(run.seed))
+  const shownOf = (shares: readonly number[], episodes: number, reported: Estimate) =>
     whole.value ? reported : aggregate.estimateOf(shares, episodes)
-  const randoms   = computed(() => seeds.value.map(seed => baselines.get(seed)!))
+  const randoms = computed(() => seeds.value.map((seed) => baselines.get(seed)!))
 
   return {
-    columns : computed(() => aggregates.map(each => {
-      const kept = keptOf(each)
-      return {
-        each     : each,
-        estimate : shownOf(kept.map(run => run.share), totalOf(kept.map(run => run.episodes)), each.reached),
-        runs     : aggregate.pairedOf(each)
-      }
-    })),
-    random  : computed(() => shownOf(
-      randoms.value.map(score => score.reached),
-      totalOf(randoms.value.map(score => score.episodes)),
-      COMMITTED.random!
-    ))
+    columns: computed(() =>
+      aggregates.map((each) => {
+        const kept = keptOf(each)
+        return {
+          each: each,
+          estimate: shownOf(
+            kept.map((run) => run.share),
+            totalOf(kept.map((run) => run.episodes)),
+            each.reached
+          ),
+          runs: aggregate.pairedOf(each)
+        }
+      })
+    ),
+    random: computed(() =>
+      shownOf(
+        randoms.value.map((score) => score.reached),
+        totalOf(randoms.value.map((score) => score.episodes)),
+        COMMITTED.random!
+      )
+    )
   }
 }
 
@@ -165,12 +173,12 @@ export function useEased(share: () => number, still: () => boolean): ComputedRef
  *   The list each part's element is set in by its place.
  */
 export function useLanding(
-  means     : () => readonly number[],
-  keyframes : Keyframe[] = WOBBLE
+  means: () => readonly number[],
+  keyframes: Keyframe[] = WOBBLE
 ): (Element | null)[] {
   const parts: (Element | null)[] = []
-  const landing                   = { delay: MOVE.glide * 2 / 3, duration: MOVE.rock, easing: 'ease-out' }
-  aggregateSwitches.watchChanged(means, n => parts[n]?.animate(keyframes, landing))
+  const landing = { delay: (MOVE.glide * 2) / 3, duration: MOVE.rock, easing: 'ease-out' }
+  aggregateSwitches.watchChanged(means, (n) => parts[n]?.animate(keyframes, landing))
   return parts
 }
 
@@ -184,29 +192,35 @@ export function useLanding(
  *   The columns' props, the column open and the one picked, by place, and the
  *   listeners the plot takes for a mouse moving over it and leaving it.
  */
-export function useOpen(plot: MaybeElementRef, count: number, scale: number): {
-  columns : Options<string>
-  leave   : () => void
-  open    : ComputedRef<number | null>
-  picked  : ComputedRef<number | null>
-  point   : (event: PointerEvent) => void
+export function useOpen(
+  plot: MaybeElementRef,
+  count: number,
+  scale: number
+): {
+  columns: Options<string>
+  leave: () => void
+  open: ComputedRef<number | null>
+  picked: ComputedRef<number | null>
+  point: (event: PointerEvent) => void
 } {
-  const names   = Array.from({ length: count }, (_, n) => `${n}`)
-  const chosen  = ref<string | null>(null)
+  const names = Array.from({ length: count }, (_, n) => `${n}`)
+  const chosen = ref<string | null>(null)
   const pointed = ref<number | null>(null)
-  const rested  = refDebounced(pointed, MOVE.intent)
-  const picked  = computed(() => chosen.value === null ? null : Number(chosen.value))
+  const rested = refDebounced(pointed, MOVE.intent)
+  const picked = computed(() => (chosen.value === null ? null : Number(chosen.value)))
 
   return {
-    columns : usePick(names, chosen),
-    leave   : () => { pointed.value = null },
-    open    : computed(() => rested.value ?? picked.value),
-    picked  : picked,
-    point   : event => {
+    columns: usePick(names, chosen),
+    leave: () => {
+      pointed.value = null
+    },
+    open: computed(() => rested.value ?? picked.value),
+    picked: picked,
+    point: (event) => {
       if (!fromMouse(event)) return
       const { left, width } = unrefElement(plot)!.getBoundingClientRect()
-      const n               = Math.floor((event.clientX - left - scale) / ((width - scale) / count))
-      pointed.value         = n >= 0 && n < count ? n : null
+      const n = Math.floor((event.clientX - left - scale) / ((width - scale) / count))
+      pointed.value = n >= 0 && n < count ? n : null
     }
   }
 }
@@ -221,7 +235,7 @@ export function useOpen(plot: MaybeElementRef, count: number, scale: number): {
  */
 export function useSwitched(seeds: () => readonly number[]): (Element | null)[][] {
   const runs = aggregateSwitches.committedSeeds.map(() => [] as (Element | null)[])
-  const pop  = { duration: MOVE.rock, easing: 'ease-out' }
-  aggregateSwitches.watchSwitched(seeds, k => runs[k]!.forEach(run => run?.animate(POP, pop)))
+  const pop = { duration: MOVE.rock, easing: 'ease-out' }
+  aggregateSwitches.watchSwitched(seeds, (k) => runs[k]!.forEach((run) => run?.animate(POP, pop)))
   return runs
 }

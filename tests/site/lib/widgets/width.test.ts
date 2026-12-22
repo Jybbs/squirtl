@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, mount }                  from '@vue/test-utils'
-import { afterEach, describe, expect, it }           from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
 import { type ComputedRef, defineComponent, h, ref } from 'vue'
 
-import { IDENTITY }      from '../../../../docs/.vitepress/lib/identity/identity.ts'
+import { IDENTITY } from '../../../../docs/.vitepress/lib/identity/identity.ts'
 import { useDrawnWidth } from '../../../../docs/.vitepress/lib/widgets/width.ts'
 
 /**
@@ -12,12 +12,14 @@ import { useDrawnWidth } from '../../../../docs/.vitepress/lib/widgets/width.ts'
  */
 function drawnWidth(least: number): ComputedRef<number> {
   let width!: ComputedRef<number>
-  mount(defineComponent({
-    setup: () => {
-      width = useDrawnWidth(ref<HTMLElement>(), least)
-      return () => h('div')
-    }
-  }))
+  mount(
+    defineComponent({
+      setup: () => {
+        width = useDrawnWidth(ref<HTMLElement>(), least)
+        return () => h('div')
+      }
+    })
+  )
   return width
 }
 

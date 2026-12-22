@@ -1,11 +1,11 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { foldCursors }     from './folds.ts'
-import { footnotes }       from './footnotes.ts'
-import { githubMath }      from './math.ts'
-import { frontPage }       from './story.ts'
+import { foldCursors } from './folds.ts'
+import { footnotes } from './footnotes.ts'
+import { githubMath } from './math.ts'
+import { frontPage } from './story.ts'
 import { scrollingTables } from './tables.ts'
-import { sectionWidgets }  from './widgets.ts'
+import { sectionWidgets } from './widgets.ts'
 
 /**
  * Adds the site's own rules to the Markdown renderer VitePress builds, the

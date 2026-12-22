@@ -1,6 +1,6 @@
 import { type Laid, layout } from '../drawing/dots.ts'
-import type { Placing }      from '../drawing/sprites.ts'
-import * as identity         from '../identity/identity.ts'
+import type { Placing } from '../drawing/sprites.ts'
+import * as identity from '../identity/identity.ts'
 
 /**
  * Blue's block in one letter of the mark, the rounded square laid over the
@@ -8,15 +8,15 @@ import * as identity         from '../identity/identity.ts'
  * in between steps, and where his sprite sits inside the square.
  */
 export interface Block {
-  frame  : number
-  letter : string
-  mirror : boolean
-  radius : number
-  side   : number
-  sprite : Spot
-  stand  : number
-  x      : number
-  y      : number
+  frame: number
+  letter: string
+  mirror: boolean
+  radius: number
+  side: number
+  sprite: Spot
+  stand: number
+  x: number
+  y: number
 }
 
 /**
@@ -24,7 +24,7 @@ export interface Block {
  * where a dot of the trail also carries its step along the route and the third
  * of the route that step falls in.
  */
-export type Dot = Lit & { kind: 'ahead' | 'ink' } | Lit & { kind: 'trail', step: number, third: number }
+export type Dot = (Lit & { kind: 'ahead' | 'ink' }) | (Lit & { kind: 'trail'; step: number; third: number })
 
 /**
  * The route, the block, and the frames of one letter Blue walks through, as the
@@ -37,10 +37,10 @@ type LetterWalk = (typeof identity.IDENTITY.logo.letters)[keyof typeof identity.
  * and that character's place in the text.
  */
 interface Lit {
-  index  : number
-  letter : string
-  x      : number
-  y      : number
+  index: number
+  letter: string
+  x: number
+  y: number
 }
 
 /**
@@ -50,12 +50,12 @@ interface Lit {
  * viewed through, all in the units the display face's cells are drawn in.
  */
 export interface Mark {
-  ball     : Spot & { index: number }
-  baseline : number
-  blocks   : readonly Block[]
-  dots     : readonly Dot[]
-  lefts    : readonly number[]
-  view     : ViewBox
+  ball: Spot & { index: number }
+  baseline: number
+  blocks: readonly Block[]
+  dots: readonly Dot[]
+  lefts: readonly number[]
+  view: ViewBox
 }
 
 /**
@@ -75,10 +75,10 @@ export type Tone = 'ahead' | 'ink' | 'trail-1' | 'trail-2' | 'trail-3'
  * The frame the mark is viewed through, its left, its top, and its size.
  */
 export interface ViewBox {
-  height : number
-  width  : number
-  x      : number
-  y      : number
+  height: number
+  width: number
+  x: number
+  y: number
 }
 
 /**
@@ -105,7 +105,7 @@ const SPAN = 2
  * which the trail's route visits in that order.
  */
 export const logoLetters = [...identity.IDENTITY.name]
-  .filter(char => char in identity.IDENTITY.logo.letters)
+  .filter((char) => char in identity.IDENTITY.logo.letters)
   .join('')
 
 /**
@@ -124,8 +124,9 @@ const cell = (identity.IDENTITY.logo.block.size - 2 * identity.IDENTITY.logo.blo
  * The cells the trail's route visits, each written as its letter beside its
  * column and row, in the order Blue walks them.
  */
-const route = [...logoLetters].flatMap(char =>
-  walks[char]!.route.map(([column, row]) => `${char}${column},${row}`))
+const route = [...logoLetters].flatMap((char) =>
+  walks[char]!.route.map(([column, row]) => `${char}${column},${row}`)
+)
 
 /**
  * The radius of every dot, half a cell and the block's outset beyond it, so a
@@ -139,27 +140,29 @@ export const dotRadius = cell / 2 + identity.IDENTITY.logo.block.outset
  */
 function blocksOf(laid: Laid): Block[] {
   const { block, sprite } = identity.IDENTITY.logo
-  const margin            = (block.size - sprite) / 2
+  const margin = (block.size - sprite) / 2
 
-  return laid.letters.flatMap(letter => {
+  return laid.letters.flatMap((letter) => {
     const walk = walks[letter.char]
     if (!walk) return []
     const [column, row] = walk.block as [number, number]
-    const x             = (letter.x + column) * cell - block.outset
-    const y             = (BASELINE - row - SPAN) * cell - block.outset
-    const pixel         = sprite / identity.IDENTITY.sprites.player.frames[walk.frame]!.length
+    const x = (letter.x + column) * cell - block.outset
+    const y = (BASELINE - row - SPAN) * cell - block.outset
+    const pixel = sprite / identity.IDENTITY.sprites.player.frames[walk.frame]!.length
 
-    return [{
-      frame  : walk.frame,
-      letter : letter.char,
-      mirror : walk.mirror,
-      radius : block.radius,
-      side   : block.size,
-      sprite : { size: pixel, x: x + margin, y: y + margin },
-      stand  : walk.frame - FRAME_OFFSET,
-      x      : x,
-      y      : y
-    }]
+    return [
+      {
+        frame: walk.frame,
+        letter: letter.char,
+        mirror: walk.mirror,
+        radius: block.radius,
+        side: block.size,
+        sprite: { size: pixel, x: x + margin, y: y + margin },
+        stand: walk.frame - FRAME_OFFSET,
+        x: x,
+        y: y
+      }
+    ]
   })
 }
 
@@ -181,28 +184,31 @@ function covers(column: number, row: number, walk?: LetterWalk): boolean {
  * every other letter in ink.
  */
 function dotsOf(laid: Laid): Dot[] {
-  return laid.letters.flatMap((letter, index) => letter.cells
-    .filter(([column, row]) => !covers(column, row, walks[letter.char]))
-    .map(([column, row]): Dot => {
-      const step = route.indexOf(`${letter.char}${column},${row}`)
-      const x    = (letter.x + column + 0.5) * cell
-      const y    = (BASELINE - row - 0.5) * cell
-      if (step < 0) return { index, kind: letter.char in walks ? 'ahead' : 'ink', letter: letter.char, x, y }
-      const third = thirdOf(step, route.length - 1)
-      return { index, kind: 'trail', letter: letter.char, step, third, x, y }
-    }))
+  return laid.letters.flatMap((letter, index) =>
+    letter.cells
+      .filter(([column, row]) => !covers(column, row, walks[letter.char]))
+      .map(([column, row]): Dot => {
+        const step = route.indexOf(`${letter.char}${column},${row}`)
+        const x = (letter.x + column + 0.5) * cell
+        const y = (BASELINE - row - 0.5) * cell
+        if (step < 0)
+          return { index, kind: letter.char in walks ? 'ahead' : 'ink', letter: letter.char, x, y }
+        const third = thirdOf(step, route.length - 1)
+        return { index, kind: 'trail', letter: letter.char, step, third, x, y }
+      })
+  )
 }
 
 /**
  * Reads the hexes `scheme` gives the logo, the ground still ahead of Blue in
  * his letters, his block, and the trail's thirds from the oldest to the newest.
  */
-export function logoColors(scheme: identity.Scheme): { ahead: string, block: string, thirds: string[] } {
+export function logoColors(scheme: identity.Scheme): { ahead: string; block: string; thirds: string[] } {
   const { ahead, block, thirds } = identity.IDENTITY.logo[scheme]
   return {
-    ahead  : identity.hexOf(ahead as identity.Token),
-    block  : identity.hexOf(block as identity.Token),
-    thirds : thirds.map(token => identity.hexOf(token as identity.Token))
+    ahead: identity.hexOf(ahead as identity.Token),
+    block: identity.hexOf(block as identity.Token),
+    thirds: thirds.map((token) => identity.hexOf(token as identity.Token))
   }
 }
 
@@ -215,25 +221,25 @@ export function logoColors(scheme: identity.Scheme): { ahead: string, block: str
 export function markOf(text: string): Mark {
   const { ball: side, block } = identity.IDENTITY.logo
 
-  const laid    = layout(text)
-  const rows    = laid.letters.flatMap(letter => letter.cells.map(([, row]) => row))
+  const laid = layout(text)
+  const rows = laid.letters.flatMap((letter) => letter.cells.map(([, row]) => row))
   const highest = Math.max(...rows)
-  const dots    = dotsOf(laid)
-  const ball    = dots.findLast(dot => dot.kind === 'ahead')
+  const dots = dotsOf(laid)
+  const ball = dots.findLast((dot) => dot.kind === 'ahead')
   if (!ball) throw new Error(`${text} holds none of the letters ${logoLetters} Blue walks through`)
   const pixel = side / identity.IDENTITY.sprites.ball.frames[0]!.length
 
   return {
-    ball     : { index: ball.index, size: pixel, x: ball.x - side / 2, y: ball.y - side / 2 },
-    baseline : BASELINE * cell,
-    blocks   : blocksOf(laid),
-    dots     : dots.filter(dot => dot !== ball),
-    lefts    : laid.letters.map(letter => letter.x * cell),
-    view     : {
-      height : (highest - Math.min(...rows) + 1) * cell + 2 * block.outset,
-      width  : laid.width * cell + 2 * block.outset,
-      x      : -block.outset,
-      y      : (BASELINE - highest - 1) * cell - block.outset
+    ball: { index: ball.index, size: pixel, x: ball.x - side / 2, y: ball.y - side / 2 },
+    baseline: BASELINE * cell,
+    blocks: blocksOf(laid),
+    dots: dots.filter((dot) => dot !== ball),
+    lefts: laid.letters.map((letter) => letter.x * cell),
+    view: {
+      height: (highest - Math.min(...rows) + 1) * cell + 2 * block.outset,
+      width: laid.width * cell + 2 * block.outset,
+      x: -block.outset,
+      y: (BASELINE - highest - 1) * cell - block.outset
     }
   }
 }
@@ -255,7 +261,7 @@ export function paintOf(dot: Dot, scheme: identity.Scheme): string {
  * the oldest to 2 for the newest.
  */
 export function thirdOf(step: number, span: number): number {
-  return Math.min(2, Math.floor(3 * step / span))
+  return Math.min(2, Math.floor((3 * step) / span))
 }
 
 /**
@@ -263,5 +269,5 @@ export function thirdOf(step: number, span: number): number {
  * scheme where `paintOf` reads one scheme's hex.
  */
 export function toneOf(dot: Dot): Tone {
-  return dot.kind === 'trail' ? `trail-${dot.third + 1}` as Tone : dot.kind
+  return dot.kind === 'trail' ? (`trail-${dot.third + 1}` as Tone) : dot.kind
 }

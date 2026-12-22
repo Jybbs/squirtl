@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import * as tints   from '../../../../../docs/.vitepress/lib/front/learning/tints.ts'
+import * as tints from '../../../../../docs/.vitepress/lib/front/learning/tints.ts'
 import { IDENTITY } from '../../../../../docs/.vitepress/lib/identity/identity.ts'
 
 describe('walkHuesOf', () => {
@@ -16,7 +16,7 @@ describe('walkHuesOf', () => {
 describe('fillsOf', () => {
   it.each(Object.keys(IDENTITY.hues) as (keyof typeof IDENTITY.hues)[])(
     'draws a sprite in %s from the screen’s white through its pale step and the hue to its deep step',
-    hue => {
+    (hue) => {
       const { light, token } = IDENTITY.hues[hue]
 
       expect(tints.fillsOf(hue)).toStrictEqual([
@@ -30,7 +30,11 @@ describe('fillsOf', () => {
 })
 
 describe('blendsOf', () => {
-  const fills  = [['#000000', '#000000'], ['#ffffff', '#ffffff'], ['#0000ff', '#0000ff']]
+  const fills = [
+    ['#000000', '#000000'],
+    ['#ffffff', '#ffffff'],
+    ['#0000ff', '#0000ff']
+  ]
   const blends = tints.blendsOf(fills, 6)
 
   it('makes a crossfade for every stack of walks, and none for the stack holding no walk', () => {

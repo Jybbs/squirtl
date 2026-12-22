@@ -1,12 +1,12 @@
-import { termMark }              from '../game/actors.ts'
-import * as episode              from '../game/episode.ts'
+import { termMark } from '../game/actors.ts'
+import * as episode from '../game/episode.ts'
 import { type Flag, milestones } from '../game/flags.ts'
-import { RoomImages }            from '../game/images.ts'
-import { Player, type Playing }  from '../game/player.ts'
-import { GameScreen }            from '../game/screen.ts'
-import type * as autoplay        from '../widgets/autoplay.ts'
-import type { ChipContent }      from '../widgets/chips.ts'
-import * as numbers              from '../widgets/numbers.ts'
+import { RoomImages } from '../game/images.ts'
+import { Player, type Playing } from '../game/player.ts'
+import { GameScreen } from '../game/screen.ts'
+import type * as autoplay from '../widgets/autoplay.ts'
+import type { ChipContent } from '../widgets/chips.ts'
+import * as numbers from '../widgets/numbers.ts'
 
 /**
  * The figures the widget shows at one step: the return so far, the step out of
@@ -14,10 +14,10 @@ import * as numbers              from '../widgets/numbers.ts'
  * so far.
  */
 export interface Figures {
-  paid  : ChipContent
-  step  : string
-  terms : readonly ChipContent[]
-  total : string
+  paid: ChipContent
+  step: string
+  terms: readonly ChipContent[]
+  total: string
 }
 
 /**
@@ -25,8 +25,8 @@ export interface Figures {
  * return it reaches.
  */
 export interface Jump {
-  term  : Exclude<episode.Term, 'novelty'>
-  total : number
+  term: Exclude<episode.Term, 'novelty'>
+  total: number
 }
 
 /**
@@ -35,10 +35,10 @@ export interface Jump {
  * which the climb and the figures read at any step.
  */
 export interface Showing {
-  images : RoomImages
-  player : Player
-  screen : GameScreen
-  trace  : readonly Traced[]
+  images: RoomImages
+  player: Player
+  screen: GameScreen
+  trace: readonly Traced[]
 }
 
 /**
@@ -47,10 +47,10 @@ export interface Showing {
  * and the rest on the starter before the episode plays again.
  */
 export interface Tempo {
-  beat  : number
-  glide : number
-  lead  : number
-  rest  : number
+  beat: number
+  glide: number
+  lead: number
+  rest: number
 }
 
 /**
@@ -60,14 +60,14 @@ export interface Tempo {
  * and whether Oak is speaking.
  */
 export interface Traced {
-  flags    : readonly Flag[]
-  jumps    : readonly Jump[]
-  led      : boolean
-  paid     : readonly episode.Paid[]
-  reached  : number
-  shares   : Readonly<Record<episode.Term, number>>
-  speaking : boolean
-  total    : number
+  flags: readonly Flag[]
+  jumps: readonly Jump[]
+  led: boolean
+  paid: readonly episode.Paid[]
+  reached: number
+  shares: Readonly<Record<episode.Term, number>>
+  speaking: boolean
+  total: number
 }
 
 /**
@@ -75,13 +75,13 @@ export interface Traced {
  * it paid nothing, by where the episode stands.
  */
 const PAID = {
-  following : 'Following Oak',
-  goal      : 'The starter',
-  milestone : 'A milestone',
-  nothing   : 'Already reached',
-  novelty   : 'A new position',
-  speaking  : 'Oak speaks',
-  waking    : 'Blue wakes'
+  following: 'Following Oak',
+  goal: 'The starter',
+  milestone: 'A milestone',
+  nothing: 'Already reached',
+  novelty: 'A new position',
+  speaking: 'Oak speaks',
+  waking: 'Blue wakes'
 }
 
 /**
@@ -105,22 +105,23 @@ export const TEMPO: Tempo = { beat: 120, glide: 110, lead: 170, rest: 3600 }
  * Each term's name on a widget.
  */
 const TERM_LABELS: Readonly<Record<episode.Term, string>> = {
-  goal      : 'The starter',
-  milestone : 'Milestones',
-  novelty   : 'New positions'
+  goal: 'The starter',
+  milestone: 'Milestones',
+  novelty: 'New positions'
 }
 
 /**
  * The reward's terms in the order of what one press of each pays, the least
  * first.
  */
-export const terms: readonly episode.Term[] = (Object.keys(episode.EPISODE.pay) as episode.Term[])
-  .toSorted((left, right) => episode.EPISODE.pay[left] - episode.EPISODE.pay[right])
+export const terms: readonly episode.Term[] = (Object.keys(episode.EPISODE.pay) as episode.Term[]).toSorted(
+  (left, right) => episode.EPISODE.pay[left] - episode.EPISODE.pay[right]
+)
 
 /**
  * The game's mark for each term, drawn once as the module loads.
  */
-export const marks = Object.fromEntries(terms.map(term => [term, termMark(term)])) as Readonly<
+export const marks = Object.fromEntries(terms.map((term) => [term, termMark(term)])) as Readonly<
   Record<episode.Term, string>
 >
 
@@ -130,17 +131,18 @@ export const marks = Object.fromEntries(terms.map(term => [term, termMark(term)]
  * Oak, or listens to him.
  */
 function paidChip(traced: Traced, at: number): ChipContent {
-  const lead    = traced.paid.toSorted((left, right) => right.pay - left.pay)[0]?.term
-  const resting = at === 0 ? PAID.waking
-                : traced.led ? PAID.following
-                : traced.speaking ? PAID.speaking
-                : PAID.nothing
+  const lead = traced.paid.toSorted((left, right) => right.pay - left.pay)[0]?.term
+  const resting =
+    at === 0 ? PAID.waking : traced.led ? PAID.following : traced.speaking ? PAID.speaking : PAID.nothing
   return {
-    mark  : lead ? marks[lead] : '',
-    name  : lead ? PAID[lead] : resting,
-    note  : null,
-    role  : lead ?? 'none',
-    value : numbers.signed(traced.paid.reduce((sum, item) => sum + item.pay, 0), PLACES)
+    mark: lead ? marks[lead] : '',
+    name: lead ? PAID[lead] : resting,
+    note: null,
+    role: lead ?? 'none',
+    value: numbers.signed(
+      traced.paid.reduce((sum, item) => sum + item.pay, 0),
+      PLACES
+    )
   }
 }
 
@@ -151,14 +153,14 @@ function paidChip(traced: Traced, at: number): ChipContent {
 function recorded(player: Player, jumps: readonly Jump[]): Traced {
   const { flags, leading, reached, shares, speaking, total } = player.episode
   return {
-    flags    : [...flags],
-    jumps    : jumps,
-    led      : leading,
-    paid     : player.paid,
-    reached  : reached.size,
-    shares   : { ...shares },
-    speaking : speaking,
-    total    : total
+    flags: [...flags],
+    jumps: jumps,
+    led: leading,
+    paid: player.paid,
+    reached: reached.size,
+    shares: { ...shares },
+    speaking: speaking,
+    total: total
   }
 }
 
@@ -168,11 +170,11 @@ function recorded(player: Player, jumps: readonly Jump[]): Traced {
  * of them, and the starter once chosen.
  */
 function termNotes(settings: episode.EpisodeSettings, traced: Traced): Record<episode.Term, string> {
-  const met = traced.flags.filter(flag => milestones.includes(flag)).length
+  const met = traced.flags.filter((flag) => milestones.includes(flag)).length
   return {
-    goal      : traced.flags.includes('starter') ? STARTER.chosen : STARTER.waiting,
-    milestone : `${met} of ${milestones.length}`,
-    novelty   : `${numbers.count(traced.reached - 1)} × ${numbers.fixed(settings.pay.novelty, PLACES)}`
+    goal: traced.flags.includes('starter') ? STARTER.chosen : STARTER.waiting,
+    milestone: `${met} of ${milestones.length}`,
+    novelty: `${numbers.count(traced.reached - 1)} × ${numbers.fixed(settings.pay.novelty, PLACES)}`
   }
 }
 
@@ -188,22 +190,22 @@ export function describeStep(trace: readonly Traced[], at: number): string {
  * Reads the figures the widget shows at the step `at` of `trace`.
  */
 export function figuresAt(
-  trace    : readonly Traced[],
-  at       : number,
-  settings : episode.EpisodeSettings = episode.EPISODE
+  trace: readonly Traced[],
+  at: number,
+  settings: episode.EpisodeSettings = episode.EPISODE
 ): Figures {
   const traced = trace[at]!
-  const notes  = termNotes(settings, traced)
+  const notes = termNotes(settings, traced)
   return {
-    paid  : paidChip(traced, at),
-    step  : numbers.stepText(at, trace.length - 1),
-    total : numbers.fixed(traced.total, PLACES),
-    terms : terms.map(term => ({
-      mark  : marks[term],
-      name  : TERM_LABELS[term],
-      note  : notes[term],
-      role  : term,
-      value : numbers.fixed(traced.shares[term], PLACES)
+    paid: paidChip(traced, at),
+    step: numbers.stepText(at, trace.length - 1),
+    total: numbers.fixed(traced.total, PLACES),
+    terms: terms.map((term) => ({
+      mark: marks[term],
+      name: TERM_LABELS[term],
+      note: notes[term],
+      role: term,
+      value: numbers.fixed(traced.shares[term], PLACES)
     }))
   }
 }
@@ -214,11 +216,11 @@ export function figuresAt(
  */
 export function keyTerms(settings: episode.EpisodeSettings = episode.EPISODE): ChipContent[] {
   const paying = terms.map((term): ChipContent => ({
-    mark  : marks[term],
-    name  : TERM_LABELS[term],
-    note  : null,
-    role  : term,
-    value : numbers.signed(settings.pay[term], PLACES)
+    mark: marks[term],
+    name: TERM_LABELS[term],
+    note: null,
+    role: term,
+    value: numbers.signed(settings.pay[term], PLACES)
   }))
   return [
     ...paying,
@@ -233,14 +235,14 @@ export function keyTerms(settings: episode.EpisodeSettings = episode.EPISODE): C
  * off, calling `show` after each with the milliseconds the screen glides over.
  */
 export function playingOf(
-  player : Player,
-  show   : (span: number) => void,
-  tempo  : Tempo = TEMPO
+  player: Player,
+  show: (span: number) => void,
+  tempo: Tempo = TEMPO
 ): autoplay.Ticking {
   return {
-    beat : () => player.episode.scripted ? tempo.lead : tempo.beat,
-    done : () => player.done,
-    rest : tempo.rest,
+    beat: () => (player.episode.scripted ? tempo.lead : tempo.beat),
+    done: () => player.done,
+    rest: tempo.rest,
 
     finish: () => {
       player.finish()
@@ -274,10 +276,10 @@ export function showingOf(images: RoomImages = new RoomImages(), playing: Partia
  */
 export function traceOf(playing: Partial<Playing> = {}): Traced[] {
   const player = new Player(playing)
-  const trace  = [recorded(player, [])]
+  const trace = [recorded(player, [])]
   while (!player.done) {
-    let total   = player.episode.total
-    const paid  = player.next()
+    let total = player.episode.total
+    const paid = player.next()
     const jumps = paid.flatMap((item): Jump[] => {
       total += item.pay
       return item.term === 'novelty' ? [] : [{ term: item.term, total }]

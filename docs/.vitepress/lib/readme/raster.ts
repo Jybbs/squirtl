@@ -1,11 +1,11 @@
 import { Resvg } from '@resvg/resvg-js'
 
-import WORLD                from '../art/world.json' with { type: 'json' }
-import { facesOf }          from '../cards/render.ts'
-import * as transition      from '../front/learning/transition.ts'
+import WORLD from '../art/world.json' with { type: 'json' }
+import { facesOf } from '../cards/render.ts'
+import * as transition from '../front/learning/transition.ts'
 import type { TownPainter } from '../front/learning/walks.ts'
-import { SQUARE }           from '../game/screen.ts'
-import { rgbOf }            from '../identity/identity.ts'
+import { SQUARE } from '../game/screen.ts'
+import { rgbOf } from '../identity/identity.ts'
 
 /**
  * Makes a blank view of `width` by `height` pixels, every pixel clear, in the
@@ -30,12 +30,16 @@ export function svgPixels(metaUrl: string, svg: string): Uint8Array {
  */
 export function townIn(metaUrl: string, view: transition.TownView): transition.Town {
   const { h, image, pad, w } = WORLD.pallet
-  const [left, top]          = transition.viewCorner(view)
-  const base                 = blankView(view.width, view.height)
-  base.data.set(svgPixels(metaUrl,
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${view.width}" height="${view.height}">`
-    + `<image href="${image.light}" x="${-left}" y="${-top}" `
-    + `width="${(w + 2 * pad) * SQUARE}" height="${(h + 2 * pad) * SQUARE}"/></svg>`))
+  const [left, top] = transition.viewCorner(view)
+  const base = blankView(view.width, view.height)
+  base.data.set(
+    svgPixels(
+      metaUrl,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${view.width}" height="${view.height}">` +
+        `<image href="${image.light}" x="${-left}" y="${-top}" ` +
+        `width="${(w + 2 * pad) * SQUARE}" height="${(h + 2 * pad) * SQUARE}"/></svg>`
+    )
+  )
   return transition.townOf(base, blankView, view)
 }
 
@@ -45,8 +49,8 @@ export function townIn(metaUrl: string, view: transition.TownView): transition.T
  * opacity `globalAlpha` holds.
  */
 export class Raster implements TownPainter {
-  fillStyle             = '#000000'
-  globalAlpha           = 1
+  fillStyle = '#000000'
+  globalAlpha = 1
   imageSmoothingEnabled = false
 
   readonly view: ImageData
@@ -61,12 +65,12 @@ export class Raster implements TownPainter {
    */
   fillRect(x: number, y: number, width: number, height: number): void {
     const { data, height: rows, width: columns } = this.view
-    const fill                                   = rgbOf(this.fillStyle)
-    const alpha                                  = this.globalAlpha
-    const left                                   = Math.max(0, Math.round(x))
-    const right                                  = Math.min(columns, Math.round(x + width))
-    const top                                    = Math.max(0, Math.round(y))
-    const bottom                                 = Math.min(rows, Math.round(y + height))
+    const fill = rgbOf(this.fillStyle)
+    const alpha = this.globalAlpha
+    const left = Math.max(0, Math.round(x))
+    const right = Math.min(columns, Math.round(x + width))
+    const top = Math.max(0, Math.round(y))
+    const bottom = Math.min(rows, Math.round(y + height))
     for (let row = top; row < bottom; row++) {
       for (let at = 4 * (row * columns + left); at < 4 * (row * columns + right); at += 4) {
         for (const [channel, value] of fill.entries()) {
@@ -84,7 +88,7 @@ export class Raster implements TownPainter {
   putImageData(image: ImageData, x: number, y: number): void {
     for (let row = 0; row < image.height; row++) {
       const from = row * image.width * 4
-      const to   = ((row + y) * this.view.width + x) * 4
+      const to = ((row + y) * this.view.width + x) * 4
       this.view.data.set(image.data.subarray(from, from + image.width * 4), to)
     }
   }

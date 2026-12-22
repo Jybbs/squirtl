@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, enableAutoUnmount, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it }           from 'vitest'
-import { nextTick }                                  from 'vue'
+import { afterEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 
 import * as input from '../../../common/input.ts'
-import { held }   from '../../../common/results.ts'
+import { held } from '../../../common/results.ts'
 
 const { ResultsArgmax } = await import('../../../../../docs/.vitepress/theme/components/results/argmax.tsx')
 
@@ -15,13 +15,13 @@ enableAutoUnmount(afterEach)
  * whether it is marked as differing.
  */
 const tiles = (wrapper: VueWrapper) =>
-  wrapper.findAll('.results-seed').map(tile => [tile.text(), tile.attributes('data-differs') !== undefined])
+  wrapper.findAll('.results-seed').map((tile) => [tile.text(), tile.attributes('data-differs') !== undefined])
 
 /**
  * Reads the row of evaluations, each pick's text beside the row's columns.
  */
 const picks = (wrapper: VueWrapper) => [
-  wrapper.findAll('.results-pick').map(pick => pick.text()),
+  wrapper.findAll('.results-pick').map((pick) => pick.text()),
   wrapper.get<HTMLElement>('.results-pick').element.parentElement!.style.gridTemplateColumns
 ]
 
@@ -32,7 +32,7 @@ describe('ResultsArgmax', () => {
   })
 
   it('opens on the last evaluation under the takeaway, a column per evaluation', () => {
-    held.runs     = true
+    held.runs = true
     const wrapper = mount(ResultsArgmax)
 
     expect([
@@ -41,11 +41,14 @@ describe('ResultsArgmax', () => {
       tiles(wrapper),
       picks(wrapper)
     ]).toStrictEqual([
-        'Sampling and the most likely press differ at 1 of PPO’s 12 evaluations, '
-      + 'and at none from 1.00M steps on.',
+      'Sampling and the most likely press differ at 1 of PPO’s 12 evaluations, ' +
+        'and at none from 1.00M steps on.',
       ['2', 'Evaluation 3 of 3, 1.50M steps, No seed differs, so nothing is marked'],
       [
-        ['Seed 230of 30', false], ['Seed 330of 30', false], ['Seed 430of 30', false], ['Seed 530of 30', false]
+        ['Seed 230of 30', false],
+        ['Seed 330of 30', false],
+        ['Seed 430of 30', false],
+        ['Seed 530of 30', false]
       ],
       [['11', '2', '3'], 'repeat(3, minmax(0, 1fr))']
     ])
@@ -53,26 +56,27 @@ describe('ResultsArgmax', () => {
 })
 
 describe('ResultsArgmax’s slider', () => {
-  it('marks each differing seed with its count at the most likely press once Home steps to the '
-   + 'first', async () => {
-    held.runs     = true
+  it('marks each differing seed with its count at the most likely press once Home steps to the first', async () => {
+    held.runs = true
     const wrapper = mount(ResultsArgmax, { attachTo: document.body })
-    const thumb   = wrapper.get('[role="slider"]')
+    const thumb = wrapper.get('[role="slider"]')
 
     await input.pressKeys(thumb, 'Home')
     await nextTick()
 
-    expect([wrapper.findAll('[data-picked]').map(pick => pick.text()), tiles(wrapper)]).toStrictEqual([
+    expect([wrapper.findAll('[data-picked]').map((pick) => pick.text()), tiles(wrapper)]).toStrictEqual([
       ['11'],
       [
-        ['Seed 215of 30Likeliest 0', true], ['Seed 38of 30', false], ['Seed 423of 30', false],
+        ['Seed 215of 30Likeliest 0', true],
+        ['Seed 38of 30', false],
+        ['Seed 423of 30', false],
         ['Seed 530of 30', false]
       ]
     ])
   })
 
   it('steps to the evaluation a press on the row lands on', async () => {
-    held.runs     = true
+    held.runs = true
     const wrapper = mount(ResultsArgmax, { attachTo: document.body })
 
     await input.press(input.controlOf(wrapper, 300), 150)
