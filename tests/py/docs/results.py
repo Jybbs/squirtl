@@ -7,6 +7,7 @@ Pins what `Results` reads from the run directories under
   curriculum across its runs, and random presses' share across every seed
 - The curriculum's runs set against the same agent's runs from the bedroom
 - A missing folder, which holds no run, and a search, which no lane holds
+- A step recorded both before and under a protocol scored once
 - Every estimate holding whatever order the runs' names list in
 - A run reading another cartridge than the default path, following a
   demonstration at an absolute path, holding no evaluation of the agent or
@@ -143,6 +144,34 @@ def test_a_run_groups_scores_by_protocol_and_orders_them_by_step(
     trained = Trained.read(folder)
     assert [score.step for score in trained.scores] == [1, 2, 3]
     assert trained.last.step == 3
+
+
+def test_a_step_recorded_before_and_under_a_protocol_is_scored_once(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Asserts that a step a run recorded before protocols and again under its
+    own protocol is scored once, from the row naming the protocol, while a
+    step only the older rows hold keeps its score.
+    """
+    folder = recorded(checkout, [0.75, 0.75], 1)
+    run    = Run.read(folder)
+    tagged = next(run.evaluated).model_copy(
+        update = {
+            "model_digest" : "1",
+            "outcomes"     : [outcome(0.25, terminated=False)],
+            "protocol"     : run.protocol
+        }
+    )
+    run.save_baseline(run.baselined.model_copy(update={"protocol": run.protocol}))
+    run.append(run.evaluations, tagged)
+
+    trained = Trained.read(folder)
+
+    assert [(score.step, score.reward) for score in trained.scores] == [
+        (1, 0.25),
+        (2, 0.75)
+    ]
 
 
 def test_a_run_groups_the_truncated_episodes_of_its_last_evaluation_alone(

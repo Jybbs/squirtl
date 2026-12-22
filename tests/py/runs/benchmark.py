@@ -122,14 +122,17 @@ def test_overlapping_evaluations_publish_one_pair(
     monkeypatch : MonkeyPatch
 ):
     """
-    Both writers finish playing before either publishes. They must return
-    the same pair even if the wall times they measured differ.
+    Asserts that two writers that both finish playing before either publishes
+    return one pair, even where the wall times they measured differ.
     """
-
     run     = Run.start("0", RunSettings(), datetime(2026, 10, 4, tzinfo=UTC))
     barrier = Barrier(2, timeout=30)
 
     def together(evaluator: EvaluatorStandIn) -> Evaluation:
+        """
+        Plays the baseline once both writers have reached it, its return set
+        by the order they arrived in.
+        """
         evaluator.asked.append(None)
         return played([barrier.wait() / 2], None)
 
@@ -153,7 +156,9 @@ def test_model_console_and_protocol_each_identify_a_result(
     evaluators : list[EvaluatorStandIn]
 ):
     """
-    Only the model may change without requiring a fresh baseline.
+    Asserts that another model, console, seed, or evaluation setting each
+    identifies a new result, and that only another model reads the baseline
+    already held.
     """
     run     = Run.start("0", RunSettings(), datetime(2026, 10, 4, tzinfo=UTC))
     weights = Weights(online={"a": tensor([1.])}, step=100)

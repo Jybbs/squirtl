@@ -468,6 +468,10 @@ def test_a_worker_refuses_its_own_console_mismatch(
     monkeypatch   : MonkeyPatch,
     specification : EnvSpec
 ):
+    """
+    Asserts that a worker booting a console of another digest than the search
+    holds refuses it.
+    """
     monkeypatch.setattr(workers, "exit_with_parent", lambda: None)
     monkeypatch.setattr(workers, "setpgrp", lambda: None)
     with raises(ValueError, match="digest"):

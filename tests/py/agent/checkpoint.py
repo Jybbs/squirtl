@@ -307,12 +307,15 @@ def test_a_save_leaves_another_writers_partial_file_alone(
     tmp_path    : Path
 ):
     """
-    Overlaps two saves and checks the second can publish even while the
-    first still has a partial archive open.
+    Asserts that a second save publishes while a first still holds its partial
+    archive open, and that neither leaves a partial file behind.
     """
     path = tmp_path / "checkpoint.npz"
 
     def overlap(*args):
+        """
+        Runs the second save to its end before the first writes an array.
+        """
         blank(step=4).save(path)
         assert Weights.from_path(path).step == 4
         save_npy(*args)

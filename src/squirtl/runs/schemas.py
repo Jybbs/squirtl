@@ -341,6 +341,25 @@ class Run(Record):
         return winner
 
     @property
+    def winner(self) -> Path:
+        """
+        Locates the JSON file holding the `Recording` of a search's winning
+        path, which the search writes before it replays that path into an
+        episode.
+        """
+        return self.directory / "winner.json"
+
+    @property
+    def winning(self) -> Recording | None:
+        """
+        Reads the recording `winner` holds, or `None` where no search saved
+        one.
+        """
+        return Recording.model_validate_json(
+            self.winner.read_bytes()
+        ) if self.winner.exists() else None
+
+    @property
     def stop(self) -> Path:
         """
         Locates the file whose presence stops the run where its loop next
@@ -595,6 +614,13 @@ class Run(Record):
         """
         with publishing(self.baseline_path) as file:
             file.write(baseline.model_dump_json().encode())
+
+    def save_winner(self, recording: Recording):
+        """
+        Publishes `recording` whole as the search's winning path.
+        """
+        with publishing(self.winner) as file:
+            file.write(recording.model_dump_json().encode())
 
     @classmethod
     def start(

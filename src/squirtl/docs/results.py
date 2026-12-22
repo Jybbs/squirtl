@@ -190,7 +190,9 @@ class Trained(RunListing):
 
     scores: tuple[Score, ...]
     """
-    The agent's scores under the baseline's protocol, in step order.
+    The agent's scores in step order, from the evaluations whose protocol, or
+    lack of one, the run holds a baseline for. An evaluation naming a protocol
+    replaces one recorded before protocols at the same step.
     """
 
     stops: tuple[Stop, ...] = ()
@@ -244,8 +246,11 @@ class Trained(RunListing):
         if not (baselines := run.baselines):
             raise ValueError(f"{run.directory} holds no baseline")
 
+        paired = [row for row in run.evaluated_by() if row.protocol in baselines]
+        tagged = {row.step for row in paired if row.protocol}
+
         evaluations = sorted(
-            (row for row in run.evaluated_by() if row.protocol in baselines),
+            (row for row in paired if row.protocol or row.step not in tagged),
             key = attrgetter("step")
         )
         if not evaluations:

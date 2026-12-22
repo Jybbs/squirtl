@@ -130,7 +130,7 @@ class SearchHandover(Record):
 
     checkpoint: SearchCheckpoint | None
     """
-    The last checkpoint, absent only if the demonstration landed before the first one.
+    The last checkpoint, absent only where the search won before writing one.
     """
 
     iterations: list[str]
@@ -146,7 +146,8 @@ class SearchHandover(Record):
 
     recovering: bool
     """
-    Whether the episode or the checkpoint already records a win.
+    Whether the episode, the saved winner, or the checkpoint already records
+    a win.
     """
 
     @property
@@ -162,12 +163,12 @@ class SearchHandover(Record):
         Reads what `previous` recorded up to its last checkpoint.
 
         Raises:
-            FileNotFoundError: Where neither a checkpoint nor a
-                               demonstration reached disk.
+            FileNotFoundError: Where neither a checkpoint, a saved winner,
+                               nor a demonstration reached disk.
             ValueError: Where `previous` is a training run, its checkpoint
-                        is damaged, the run finished with its demonstration
-                        or exhausted its steps, or its iterations end short
-                        of it, as `Run.first` raises.
+                        or saved winner is damaged, the run finished with its
+                        demonstration or exhausted its steps, or its
+                        iterations end short of it, as `Run.first` raises.
         """
         if not previous.searches:
             raise ValueError(
@@ -179,7 +180,8 @@ class SearchHandover(Record):
             raise ValueError(f"{previous.episodes} holds no search winner")
 
         episode = previous.search_winner
-        if episode and not previous.checkpoint.exists():
+        saved   = previous.winning is not None
+        if (episode or saved) and not previous.checkpoint.exists():
             return cls(
                 checkpoint = None,
                 iterations = [],
@@ -194,7 +196,7 @@ class SearchHandover(Record):
 
         if (
             (won and episode)
-            or (not won and frontier.presses >= previous.settings.steps)
+            or (not (won or saved) and frontier.presses >= previous.settings.steps)
         ):
             raise ValueError(
                 f"{previous.checkpoint} already holds the search's end, at press "
@@ -205,7 +207,7 @@ class SearchHandover(Record):
             checkpoint = checkpoint,
             iterations = previous.first(frontier.iterations, previous.iterations),
             previous   = previous,
-            recovering = won or episode is not None
+            recovering = won or saved or episode is not None
         )
 
 

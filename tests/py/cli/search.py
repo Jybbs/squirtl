@@ -145,8 +145,9 @@ def test_a_resume_it_cannot_continue_exits_1_before_making_any_directory(
 @mark.parametrize("missing", ["episodes", "checkpoint"])
 def test_a_resume_recovers_a_win_in_place(found: Path, invoke: Invoker, missing: str):
     """
-    A win surviving in either file leaves one playable recording and the
-    same iterations in the directory the command prints.
+    Asserts that a win surviving in either the episodes or the checkpoint
+    leaves one playable recording and the same iterations in the directory
+    the command prints.
     """
     run            = Run.read(found)
     winner, before = run.demonstration, run.iterations.read_bytes()

@@ -86,6 +86,10 @@ class TestTrainerRecovery:
         monkeypatch : MonkeyPatch,
         trainer     : Callable[..., Trainer]
     ):
+        """
+        Asserts that a resume on a console of another digest closes its
+        environment and makes no directory.
+        """
         stopped = finish(trainer(), stop_at_eight)
         closed  = []
         close   = Overworld.close
@@ -106,11 +110,18 @@ class TestTrainerRecovery:
         monkeypatch : MonkeyPatch,
         rolling     : Callable[..., Trainer]
     ):
+        """
+        Asserts that a resume whose last environment holds a console of
+        another digest closes every environment and makes no directory.
+        """
         stopped = finish(rolling(Algorithm.PQN), stop_at_eight)
         vectors = []
         make    = RolloutTrainer.make
 
         def mismatched(trainer: RolloutTrainer) -> NormalizeReward:
+            """
+            Makes the environments, the last holding another digest.
+            """
             vector = make(trainer)
             vectors.append(vector)
             vector.unwrapped.envs[-1].unwrapped.digest = "0"
@@ -128,8 +139,16 @@ class TestTrainerRecovery:
         monkeypatch : MonkeyPatch,
         rolling     : Callable[..., Trainer]
     ):
+        """
+        Asserts that an interrupt during the first reset closes every
+        environment.
+        """
         vectors = []
+
         def interrupted(trainer: RolloutTrainer):
+            """
+            Keeps the environments and stops as an interrupt does.
+            """
             vectors.append(trainer.env)
             raise KeyboardInterrupt
 
@@ -182,8 +201,9 @@ class TestTrainerRecovery:
         trainer: Callable[..., Trainer]
     ):
         """
-        A later checkpoint finished evaluating first, followed by two writes
-        of the current step and an older result.
+        Asserts that a later step evaluated first, two writes of the current
+        step, and an older row leave one row per step through the checkpoint
+        and the current step counted as evaluated.
         """
         stopped = finish(
             trainer = trainer(

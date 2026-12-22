@@ -6,11 +6,11 @@ Searches for a path from Blue's bedroom to `--environment.goal` over saved state
 
 The run writes its record, a line per iteration, and a checkpoint into a directory of its own under `data/runs/`, which the command prints once the search ends, and the path to the goal, once it finds one, as an episode reaching it, which `squirtl watch` plays and `--curriculum.demonstration` reads. An interrupt, a termination signal, or `squirtl stop` ends the search at the end of its iteration with a checkpoint and exits 0, and a second interrupt ends it at once on the last checkpoint and exits 130.
 
-If an interruption separates a win from its checkpoint, `--resume` keeps the demonstration in the original directory or replays the saved winner there once, without another search iteration.
+A search that wins saves the winner's presses as `winner.json` before it replays them into the episode. If an interruption separates that win from its episode or its checkpoint, `--resume` keeps the episode in the original directory or replays the saved winner there once, without another search iteration.
 
 Each of these exits 1 before any directory is made:
 
-- A `--resume` directory holding neither a checkpoint nor a demonstration
+- A `--resume` directory holding no checkpoint, saved winner, or demonstration
 - A `--resume` directory holding a training run
 - A search that ended at its steps or saved both the win and its episode
 - A checkpoint damaged or differing from the search the settings build

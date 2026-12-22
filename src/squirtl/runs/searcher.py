@@ -16,7 +16,7 @@ from time               import perf_counter
 
 from squirtl.emulator.schemas      import Cartridge
 from squirtl.environment.overworld import Overworld
-from squirtl.environment.schemas   import Entry
+from squirtl.environment.schemas   import Entry, Recording
 from squirtl.reward.schemas        import RewardSettings
 from squirtl.runs.driver           import Driver
 from squirtl.runs.handover         import SearchHandover
@@ -32,8 +32,8 @@ class Searcher(Driver):
     """
     The loop of one search, which runs `Search` over worker processes and
     writes each iteration to the run's `iterations`, and the path to the
-    goal, once a particle sets it, to its `episodes` as an episode reaching
-    it. It writes a checkpoint at the first iteration end reaching each
+    goal, once a particle sets it, first to its `winner` and then to its
+    `episodes` as an episode reaching it. It writes a checkpoint at the first iteration end reaching each
     multiple of `checkpoint_steps` and at the search's end, and runs until
     a particle sets the goal, the presses reach the run's `steps`, or it is
     stopped at an iteration's end.
@@ -140,27 +140,43 @@ class Searcher(Driver):
         and records the path to the goal once a particle sets it. It writes
         a checkpoint at the first iteration end reaching each multiple of
         `checkpoint_steps` and once the loop ends, unless the run's own
-        checkpoint already holds the last press.
+        checkpoint already holds the last press. A search resumed after its
+        win runs no iteration and writes only the episode it lacks.
+
+        Raises:
+            ValueError: Where a resumed win has lost its path, beside each
+                        error `demonstrate` raises.
         """
         if self.recovering:
-            # Either the episode or the winning checkpoint reached disk first.
             # Recheck under the lock in case another resume just repaired it.
             with self.run.locked():
                 if self.run.search_winner is None:
-                    if not self.search.reached:
-                        raise ValueError(f"{self.run.episodes} lost its demonstration")
+                    recording = self.run.winning
+                    if recording is None:
+                        if not self.search.reached:
+                            raise ValueError(
+                                f"{self.run.episodes} lost its demonstration"
+                            )
 
-                    self.demonstrate()
+                        recording = self.search.demonstration
+
+                    self.demonstrate(recording)
 
                 self.run.sync(self.run.episodes)
             return
 
         while not self.search.finished and not self.stopping:
             self.clock = perf_counter()
-            self.record((yield from self.search.iterate()))
+            loss       = yield from self.search.iterate()
+
+            # Saved first, since replaying a long path can be stopped partway.
+            if self.search.reached:
+                self.run.save_winner(self.search.demonstration)
+
+            self.record(loss)
 
             if self.search.reached:
-                self.demonstrate()
+                self.demonstrate(self.search.demonstration)
                 break
 
             if self.due(self.run.settings.checkpoint_steps, self.saved):
@@ -190,14 +206,17 @@ class Searcher(Driver):
         """
         return self.search.presses
 
-    def demonstrate(self):
+    def demonstrate(self, recording: Recording):
         """
-        Plays the winner's path from Blue's bedroom through an environment
-        whose `TimeLimit` lets it run to its end, and appends the episode
-        it plays to the run's `episodes`, so a curriculum takes it as its
-        demonstration and `squirtl watch` plays it.
+        Plays the winner's path `recording` holds from Blue's bedroom through
+        an environment whose `TimeLimit` lets it run to its end, and appends
+        the episode it plays to the run's `episodes`, so a curriculum takes it
+        as its demonstration and `squirtl watch` plays it.
+
+        Raises:
+            ValueError: Where `recording` holds no presses, ends no episode,
+                        or does not reach the goal at its last press.
         """
-        recording = self.search.demonstration
         if not recording.presses:
             raise ValueError("the winning recording holds no presses")
 

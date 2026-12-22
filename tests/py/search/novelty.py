@@ -331,8 +331,8 @@ def test_static_pixels_stay_finite_beside_pixels_with_a_running_deviation(
     novelty: Novelty
 ):
     """
-    Checks exact normalization at a varying pixel and the finite score and
-    update of a stack whose remaining pixels never change.
+    Pins exact normalization at a varying pixel and a finite score and update
+    for a stack whose remaining pixels never change.
     """
     seen(novelty, 0, 0)
     novelty.normalizer.mean.fill(0)

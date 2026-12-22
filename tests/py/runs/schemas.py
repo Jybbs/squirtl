@@ -877,8 +877,8 @@ def test_an_episode_reads_back_the_measures_of_the_agent_that_played_it(
 
 def test_only_an_unterminated_byte_tail_is_repaired(run: Run, tmp_path: Path):
     """
-    An interrupted UTF-8 sequence in a long tail must not prevent a read of
-    the last complete line or change its bytes on the next append.
+    Asserts that an interrupted UTF-8 sequence ending a long tail leaves the
+    last complete line readable and its bytes unchanged by the next append.
     """
     path  = tmp_path / "rows.jsonl"
     whole = '["Pokémon"]\n'.encode()

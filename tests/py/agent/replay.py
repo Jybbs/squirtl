@@ -474,7 +474,10 @@ def test_a_batch_targets_its_reward_plus_the_discounted_value_of_the_chosen_acti
 
 @mark.parametrize("capacity", [1, 4])
 def test_replay_needs_room_for_the_stack_and_one_more_frame(capacity: int, tiny: Dict):
-
+    """
+    Asserts that replay memory refuses a capacity no larger than the stack
+    depth, naming that depth.
+    """
     with raises(ValueError, match="must exceed stack depth 4"):
         Replay(capacity, default_rng(0), tiny)
 
@@ -487,8 +490,8 @@ def test_seeded_draws_match_the_sorted_held_slots_across_wraps_and_restore(
     tiny        : Dict
 ):
     """
-    Compares each batch with a scan after resets, wraps and restores,
-    allowing only the restore itself to scan the held flags.
+    Pins each seeded batch to the draw a scan of the held flags makes across
+    resets, wraparound, and restores, where only a restore scans those flags.
     """
     reference = default_rng(17)
     replay    = Replay(capacity, default_rng(17), tiny)
