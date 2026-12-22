@@ -658,7 +658,7 @@ def test_a_log_ending_short_of_a_checkpoint_within_the_run_is_refused(
     ("kept", "tail", "cut"),
     [
         param(1, "",        False, id="a-whole-last-line"),
-        param(1, '{"outco', True,  id="an-unfinished-last-line"),
+        param(2, '{"outco', True,  id="an-unfinished-last-line"),
         param(0, "{",       True,  id="an-unfinished-line-alone")
     ]
 )
