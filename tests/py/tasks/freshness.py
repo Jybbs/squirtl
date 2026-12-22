@@ -23,10 +23,10 @@ SITE_PATHS   = [
 ]
 SITE_TASKS = ["site/coverage", "site/test"]
 SOURCELESS = [
-    "docs/write", "gha/brief.py", "gha/cut.py", "gha/prune.py", "lock/advisories.py",
-    "lock/check", "lock/sync", "py/affected", "py/combine.py",
-    "py/format", "repo/attach.py", "repo/audit.py", "repo/bump",
-    "repo/ci", "repo/labels.py", "repo/lift.py", "repo/rulesets.py",
+    "docs/write", "gha/brief.py", "gha/cut.py", "gha/prune.py", "gha/paths.py",
+    "gha/reuse.py", "repo/toml", "lock/advisories.py", "lock/check", "lock/sync",
+    "py/affected", "py/combine.py", "py/format", "repo/attach.py", "repo/audit.py",
+    "repo/bump", "repo/ci", "repo/labels.py", "repo/lift.py", "repo/rulesets.py",
     "repo/skim", "site/affected", "site/cruft", "site/serve"
 ]
 SUITE_PATHS = [
@@ -129,6 +129,7 @@ def test_every_run_loads_the_unskipped_plugin(pytestconfig: Config):
         for task in SITE_TASKS
         for path in SITE_PATHS
     ] + [
+        param("site/install", ".mise/bunfig.toml", id="bun-settings"),
         param("site/typecheck", ".gitignore", id="ignored"),
         param("site/typecheck", "Card.vue", id="component"),
         param("site/typecheck", "web/Card.vue", id="nested-component"),

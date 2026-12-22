@@ -1,4 +1,4 @@
-import { usePreferredReducedMotion }  from '@vueuse/core'
+import { usePreferredReducedMotion } from '@vueuse/core'
 import { type ComputedRef, computed } from 'vue'
 
 import { IDENTITY } from '../identity/identity.ts'
@@ -7,7 +7,7 @@ import { IDENTITY } from '../identity/identity.ts'
  * The beat a motion counts in, the identity's step, and the easing a glide
  * takes, CSS's `ease-in-out`, as the tuple `useTransition` reads.
  */
-export const BEAT   = IDENTITY.motion.duration
+export const BEAT = IDENTITY.motion.duration
 export const TRAVEL = [...IDENTITY.motion.travel] as [number, number, number, number]
 
 /**

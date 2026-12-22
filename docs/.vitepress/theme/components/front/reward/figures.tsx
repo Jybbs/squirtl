@@ -1,10 +1,10 @@
 import { defineComponent } from 'vue'
 
-import { PLAYERS }                from '../../../../lib/front/race.ts'
+import { PLAYERS } from '../../../../lib/front/race.ts'
 import { type Figures, keyTerms } from '../../../../lib/front/reward.ts'
-import { Chip }                   from '../../kit/chip.tsx'
-import { Key }                    from '../../kit/key.tsx'
-import { DETAIL, LABEL }          from '../../kit/widget.ts'
+import { Chip } from '../../kit/chip.tsx'
+import { Key } from '../../kit/key.tsx'
+import { DETAIL, LABEL } from '../../kit/widget.ts'
 
 /**
  * The classes laying out the reward's figures and its key: a list of chips,
@@ -14,11 +14,12 @@ import { DETAIL, LABEL }          from '../../kit/widget.ts'
  * sits from its dot, the key, and the return so far.
  */
 const FIGURES = {
-  chips   : 'reward-chips grid gap-2',
-  figures : 'reward-chips pointer-events-none mb-4 grid gap-2 @lg:absolute @lg:right-1/6 @lg:left-7 @lg:pr-3 '
-          + '@lg:pl-5',
-  key     : 'reward-pair mt-3 grid gap-x-6 gap-y-4 border-t-hairline border-rule pt-4',
-  total   : 'font-code text-title leading-none font-medium whitespace-nowrap tabular-nums @sm:text-hero'
+  chips: 'reward-chips grid gap-2',
+  figures:
+    'reward-chips pointer-events-none mb-4 grid gap-2 @lg:absolute @lg:right-1/6 @lg:left-7 @lg:pr-3 ' +
+    '@lg:pl-5',
+  key: 'reward-pair mt-3 grid gap-x-6 gap-y-4 border-t-hairline border-rule pt-4',
+  total: 'font-code text-title leading-none font-medium whitespace-nowrap tabular-nums @sm:text-hero'
 }
 
 /**
@@ -44,7 +45,9 @@ export function drawFigures(figures: Figures) {
       <Chip class="w-full" {...figures.paid} />
       <span class={[LABEL, 'mt-2']}>Each term so far</span>
       <span class={FIGURES.chips}>
-        {figures.terms.map(chip => <Chip class={['w-full', NOTE]} key={chip.role} {...chip} />)}
+        {figures.terms.map((chip) => (
+          <Chip class={['w-full', NOTE]} key={chip.role} {...chip} />
+        ))}
       </span>
     </div>
   )
@@ -57,8 +60,8 @@ export function drawFigures(figures: Figures) {
  * widget's 60rem.
  */
 export const RewardKey = defineComponent({
-  name  : 'RewardKey',
-  setup : () => {
+  name: 'RewardKey',
+  setup: () => {
     const paying = keyTerms()
 
     return () => (

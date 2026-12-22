@@ -1,9 +1,9 @@
-import { useData }              from 'vitepress'
+import { useData } from 'vitepress'
 import { defineComponent, ref } from 'vue'
 
-import type { SiteTheme }      from '../../../lib/config/navigation.ts'
-import { PLACES, usePlaces }   from '../../../lib/identity/places.ts'
-import { drawPlace }           from './places.tsx'
+import type { SiteTheme } from '../../../lib/config/navigation.ts'
+import { PLACES, usePlaces } from '../../../lib/identity/places.ts'
+import { drawPlace } from './places.tsx'
 
 /**
  * The tagline and the byline in each place a reader meets them, three folder
@@ -13,18 +13,18 @@ import { drawPlace }           from './places.tsx'
  * from one to the next until a reader points at it or picks a tab.
  */
 export const IdentityTagline = defineComponent({
-  name  : 'IdentityTagline',
-  setup : () => {
+  name: 'IdentityTagline',
+  setup: () => {
     const { isDark, theme } = useData<SiteTheme>()
-    const box               = ref<HTMLElement>()
+    const box = ref<HTMLElement>()
     const { at, listeners, tabs } = usePlaces(box)
 
     return () => (
       <div class="identity-folders @container grid" ref={box} {...listeners}>
         <div {...tabs.root.value} aria-label="The places" class="identity-fan grid">
           {PLACES.map(({ name, place }, n) => {
-            const depth = (n - PLACES.findIndex(each => each.place === at.value) + PLACES.length)
-                        % PLACES.length
+            const depth =
+              (n - PLACES.findIndex((each) => each.place === at.value) + PLACES.length) % PLACES.length
             return (
               <figure
                 aria-label={name}

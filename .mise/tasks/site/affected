@@ -2,7 +2,11 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Run the site's test files a file changed since the merge base with `main` reaches, uncommitted and untracked files included, or every file where a changed file matches a pattern `forceRerunTriggers` names, passing any further arguments to Vitest"
 
-node_modules/.bin/vitest run \
-  --changed origin/main \
-  --config docs/.vitepress/config/vitest.ts \
-  "$@"
+vitest=(node_modules/.bin/vitest run --config docs/.vitepress/config/vitest.ts)
+
+if base=$(git merge-base HEAD origin/main); then
+  exec "${vitest[@]}" --changed "$base" "$@"
+fi
+
+echo "Cannot select affected tests. Running the full site suite." >&2
+"${vitest[@]}" "$@"

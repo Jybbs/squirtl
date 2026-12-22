@@ -44,7 +44,7 @@ function boxAt(selector: string, left: number, top: number) {
 beforeEach(() => {
   document.body.innerHTML = PAGE
   for (const element of document.querySelectorAll('[href]')) {
-    element.addEventListener('click', event => event.preventDefault())
+    element.addEventListener('click', (event) => event.preventDefault())
   }
 })
 
@@ -107,9 +107,10 @@ describe('followFootnotes through a repeated marker and an encoded label', () =>
   })
 
   it('decodes the address of a label outside ASCII', () => {
-    document.body.innerHTML = '<sup class="footnote-ref"><a href="#footnote-m%C3%BCller" '
-                            + 'id="footnote-ref-a"></a></sup><ol><li id="footnote-müller"></li></ol>'
-    document.querySelector('a')!.addEventListener('click', event => event.preventDefault())
+    document.body.innerHTML =
+      '<sup class="footnote-ref"><a href="#footnote-m%C3%BCller" ' +
+      'id="footnote-ref-a"></a></sup><ol><li id="footnote-müller"></li></ol>'
+    document.querySelector('a')!.addEventListener('click', (event) => event.preventDefault())
     followFootnotes(document)
     document.querySelector('a')!.click()
 
@@ -126,7 +127,7 @@ describe('snapFootnotes', () => {
     snapFootnotes(document)
 
     const list = document.querySelector<HTMLElement>('.footnote-snap')!
-    const run  = document.querySelector<HTMLElement>('.footnote-run')!
+    const run = document.querySelector<HTMLElement>('.footnote-run')!
     const back = document.querySelector<HTMLElement>('#back')!
 
     expect([list.style.left, list.style.top]).toEqual(['-0.25px', '0.5px'])
@@ -189,35 +190,38 @@ describe('snapFootnotes across the page', () => {
 })
 
 describe('watchFootnotes', () => {
-  it.each([
-    'a change of the layout', 'a font arriving', 'a change of device pixel ratio'
-  ])('snaps on %s', name => {
-    const view  = document.defaultView!
-    const fonts = new EventTarget()
-    const fired = new Map<string, () => void>([
-      ['a font arriving', () => fonts.dispatchEvent(new Event('loadingdone'))]
-    ])
+  it.each(['a change of the layout', 'a font arriving', 'a change of device pixel ratio'])(
+    'snaps on %s',
+    (name) => {
+      const view = document.defaultView!
+      const fonts = new EventTarget()
+      const fired = new Map<string, () => void>([
+        ['a font arriving', () => fonts.dispatchEvent(new Event('loadingdone'))]
+      ])
 
-    vi.spyOn(view, 'ResizeObserver').mockImplementation(function observer(callback) {
-      fired.set('a change of the layout', () => callback([], {} as ResizeObserver))
-      return { observe: vi.fn<() => void>() } as unknown as ResizeObserver
-    })
-    vi.spyOn(view, 'matchMedia').mockReturnValue({
-      addEventListener: (_: string, listener: () => void) =>
-        fired.set('a change of device pixel ratio', listener)
-    } as unknown as MediaQueryList)
-    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
+      vi.spyOn(view, 'ResizeObserver').mockImplementation(function observer(callback) {
+        fired.set('a change of the layout', () => callback([], {} as ResizeObserver))
+        return { observe: vi.fn<() => void>() } as unknown as ResizeObserver
+      })
+      vi.spyOn(view, 'matchMedia').mockReturnValue({
+        addEventListener: (_: string, listener: () => void) =>
+          fired.set('a change of device pixel ratio', listener)
+      } as unknown as MediaQueryList)
+      Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
 
-    watchFootnotes({ onAfterRouteChange: undefined }, document)
-    boxAt('.footnote-tile', 3.25, 4)
-    fired.get(name)!()
-    Reflect.deleteProperty(document, 'fonts')
+      watchFootnotes({ onAfterRouteChange: undefined }, document)
+      boxAt('.footnote-tile', 3.25, 4)
+      fired.get(name)!()
+      Reflect.deleteProperty(document, 'fonts')
 
-    expect(document.querySelector<HTMLElement>('.footnote-run')!.style.left).toBe('-0.25px')
-  })
+      expect(document.querySelector<HTMLElement>('.footnote-run')!.style.left).toBe('-0.25px')
+    }
+  )
+})
 
+describe('watchFootnotes on navigation', () => {
   it('snaps on each route, keeping the hook the router already runs', async () => {
-    const after  = vi.fn<(to: string) => void>()
+    const after = vi.fn<(to: string) => void>()
     const router = { onAfterRouteChange: after as ((to: string) => void) | undefined }
 
     watchFootnotes(router, document)
@@ -241,15 +245,18 @@ describe('watchFootnotes', () => {
 
 describe('watchFootnotes across changes of the ratio', () => {
   it('watches the ratio it reaches after a change of device pixel ratio', () => {
-    const view      = document.defaultView!
+    const view = document.defaultView!
     const listeners: (() => void)[] = []
 
     vi.spyOn(view, 'ResizeObserver').mockImplementation(function observer() {
       return { observe: vi.fn<() => void>() } as unknown as ResizeObserver
     })
-    const media = vi.spyOn(view, 'matchMedia').mockImplementation(() => ({
-      addEventListener: (_: string, listener: () => void) => listeners.push(listener)
-    }) as unknown as MediaQueryList)
+    const media = vi.spyOn(view, 'matchMedia').mockImplementation(
+      () =>
+        ({
+          addEventListener: (_: string, listener: () => void) => listeners.push(listener)
+        }) as unknown as MediaQueryList
+    )
 
     watchFootnotes({ onAfterRouteChange: undefined }, document)
     listeners[0]!()

@@ -1,6 +1,6 @@
 import type { PageData } from 'vitepress'
 
-import { IDENTITY }          from '../identity/identity.ts'
+import { IDENTITY } from '../identity/identity.ts'
 import type { ProjectFacts } from './manifest.ts'
 
 /**
@@ -15,20 +15,20 @@ export const isFrontPage = (relativePath: string): boolean => relativePath === '
  * a link to the repository, and leaves every other page as it was written.
  */
 export function withFrontPage(
-  page  : Pick<PageData, 'frontmatter' | 'relativePath'>,
-  facts : Pick<ProjectFacts, 'description' | 'repository'>
+  page: Pick<PageData, 'frontmatter' | 'relativePath'>,
+  facts: Pick<ProjectFacts, 'description' | 'repository'>
 ): Partial<PageData> | undefined {
   if (!isFrontPage(page.relativePath)) return undefined
 
   return {
     frontmatter: {
       ...page.frontmatter,
-      layout : 'home',
-      hero   : {
-        actions : [{ link: facts.repository, text: 'The Code on GitHub' }],
-        name    : IDENTITY.name,
-        tagline : facts.description,
-        text    : IDENTITY.tagline
+      layout: 'home',
+      hero: {
+        actions: [{ link: facts.repository, text: 'The Code on GitHub' }],
+        name: IDENTITY.name,
+        tagline: facts.description,
+        text: IDENTITY.tagline
       }
     }
   }

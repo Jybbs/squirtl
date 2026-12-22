@@ -1,18 +1,17 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi }     from 'vitest'
-import { nextTick }                                from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
-import * as experience        from '../../../../../docs/.vitepress/lib/methods/experience.ts'
-import { count }              from '../../../../../docs/.vitepress/lib/widgets/numbers.ts'
-import * as browser           from '../../../common/browser.ts'
+import * as experience from '../../../../../docs/.vitepress/lib/methods/experience.ts'
+import { count } from '../../../../../docs/.vitepress/lib/widgets/numbers.ts'
+import * as browser from '../../../common/browser.ts'
 import { Recorder, drawInto } from '../../../common/canvas.ts'
-import { stopped }            from '../../../common/clock.ts'
-import * as input             from '../../../common/input.ts'
+import { stopped } from '../../../common/clock.ts'
+import * as input from '../../../common/input.ts'
 
-const { MethodsExperience } = await import(
-  '../../../../../docs/.vitepress/theme/components/methods/experience.tsx'
-)
+const { MethodsExperience } =
+  await import('../../../../../docs/.vitepress/theme/components/methods/experience.tsx')
 
 enableAutoUnmount(afterEach)
 
@@ -21,7 +20,7 @@ enableAutoUnmount(afterEach)
  * oldest.
  */
 const chips = (wrapper: ReturnType<typeof mount>): string[] =>
-  wrapper.findAllComponents({ name: 'Chip' }).map(chip => chip.text())
+  wrapper.findAllComponents({ name: 'Chip' }).map((chip) => chip.text())
 
 /**
  * Reads the chips update `k` shows.
@@ -29,7 +28,9 @@ const chips = (wrapper: ReturnType<typeof mount>): string[] =>
 function chipsOf(k: number): string[] {
   const { median, newest, oldest } = experience.figuresOf(experience.agesOf(k))
   return [
-    `Median agesteps${count(median)}`, `Newest readsteps${count(newest)}`, `Oldest readsteps${count(oldest)}`
+    `Median agesteps${count(median)}`,
+    `Newest readsteps${count(newest)}`,
+    `Oldest readsteps${count(oldest)}`
   ]
 }
 
@@ -43,7 +44,7 @@ describe('MethodsExperience', () => {
       chips(wrapper),
       wrapper.findAll('path').length,
       wrapper.findAll('.experience-window').length,
-      wrapper.findAll('.experience-tick').map(tick => tick.text())
+      wrapper.findAll('.experience-tick').map((tick) => tick.text())
     ]).toStrictEqual([
       ['0', 'Update 1'],
       chipsOf(0),
@@ -68,19 +69,22 @@ describe('MethodsExperience’s playback', () => {
     drawInto(null)
     browser.preference.value = 'reduce'
     const wrapper = mount(MethodsExperience, { attachTo: document.body })
-    const thumb   = wrapper.get('[role="slider"]')
+    const thumb = wrapper.get('[role="slider"]')
 
     await input.pressKeys(thumb, 'ArrowRight')
     await flushPromises()
 
-    expect([input.sliderState(wrapper), chips(wrapper), wrapper.findAll('path')[0]!.attributes('d')])
-      .toStrictEqual([['1', 'Update 2'], chipsOf(1), experience.arcOf(experience.agesOf(1)[0]!)])
+    expect([
+      input.sliderState(wrapper),
+      chips(wrapper),
+      wrapper.findAll('path')[0]!.attributes('d')
+    ]).toStrictEqual([['1', 'Update 2'], chipsOf(1), experience.arcOf(experience.agesOf(1)[0]!)])
     browser.preference.value = 'no-preference'
   })
 
   stopped('plays an update a beat once it shows', async () => {
     drawInto(null)
-    const sight   = browser.stubSight()
+    const sight = browser.stubSight()
     const wrapper = mount(MethodsExperience, { attachTo: document.body })
     await nextTick()
 

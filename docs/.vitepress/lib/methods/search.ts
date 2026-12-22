@@ -1,8 +1,8 @@
-import { Episode, type Term }            from '../game/episode.ts'
+import { Episode, type Term } from '../game/episode.ts'
 import { type Random, pickFrom, seeded } from '../game/random.ts'
-import { BUTTONS, type Button }          from '../game/rooms.ts'
-import SETTINGS                          from '../rendered/settings.json' with { type: 'json' }
-import { count }                         from '../widgets/numbers.ts'
+import { BUTTONS, type Button } from '../game/rooms.ts'
+import SETTINGS from '../rendered/settings.json' with { type: 'json' }
+import { count } from '../widgets/numbers.ts'
 
 /**
  * One copy of the game in one iteration: the button it holds, the presses its
@@ -12,14 +12,14 @@ import { count }                         from '../widgets/numbers.ts'
  * of the flag its last press set, where it set one.
  */
 export interface Copy {
-  dead        : boolean
-  held        : Button
-  node        : number | null
-  presses     : readonly Button[]
-  start       : number
-  term        : Term | null
-  totals      : readonly number[]
-  uncertainty : number
+  dead: boolean
+  held: Button
+  node: number | null
+  presses: readonly Button[]
+  start: number
+  term: Term | null
+  totals: readonly number[]
+  uncertainty: number
 }
 
 /**
@@ -27,9 +27,9 @@ export interface Copy {
  * every copy died, and the node every copy moves to once the iteration ends.
  */
 interface Group {
-  copies : readonly Copy[]
-  next   : number
-  winner : number | null
+  copies: readonly Copy[]
+  next: number
+  winner: number | null
 }
 
 /**
@@ -38,11 +38,11 @@ interface Group {
  * it ends.
  */
 interface Iteration {
-  groups : readonly Group[]
-  nodes  : number
-  saved  : number
-  spent  : number
-  synced : boolean
+  groups: readonly Group[]
+  nodes: number
+  saved: number
+  spent: number
+  synced: boolean
 }
 
 /**
@@ -50,9 +50,9 @@ interface Iteration {
  * rollout reaching it, and the total `Progress` pays its lineage.
  */
 interface Node {
-  parent  : number | null
-  presses : readonly Button[]
-  total   : number
+  parent: number | null
+  presses: readonly Button[]
+  total: number
 }
 
 /**
@@ -66,10 +66,10 @@ type Roll = Omit<Copy, 'node' | 'uncertainty'> & { last: string }
  * that set the starter's flag, and the presses from the bedroom to its node.
  */
 export interface Search {
-  demonstration : readonly Button[]
-  found         : { group: number, slot: number }
-  iterations    : readonly Iteration[]
-  nodes         : readonly Node[]
+  demonstration: readonly Button[]
+  found: { group: number; slot: number }
+  iterations: readonly Iteration[]
+  nodes: readonly Node[]
 }
 
 /**
@@ -79,12 +79,12 @@ export interface Search {
  * better winner.
  */
 export interface Sizes {
-  epsilon   : number
-  groups    : number
-  particles : number
-  presses   : number
-  seed      : number
-  sync      : number
+  epsilon: number
+  groups: number
+  particles: number
+  presses: number
+  seed: number
+  sync: number
 }
 
 /**
@@ -93,17 +93,17 @@ export interface Sizes {
  * the presses spent, and the node each group starts its next iteration from.
  */
 class Run {
-  readonly nodes   : Node[] = [{ parent: null, presses: [], total: 0 }]
-  readonly #random : Random
-  readonly #sizes  : Sizes
+  readonly nodes: Node[] = [{ parent: null, presses: [], total: 0 }]
+  readonly #random: Random
+  readonly #sizes: Sizes
   readonly #visits = new Map<string, number>()
-  #saved           = new Set([0])
-  #spent           = 0
-  #starts          : number[]
+  #saved = new Set([0])
+  #spent = 0
+  #starts: number[]
 
   constructor(sizes: Sizes) {
     this.#random = seeded(sizes.seed)
-    this.#sizes  = sizes
+    this.#sizes = sizes
     this.#starts = Array.from({ length: sizes.groups }, () => 0)
   }
 
@@ -113,22 +113,22 @@ class Run {
    * and dropping each saved state on no group's lineage.
    */
   iterate(n: number): Iteration {
-    const { nodes }           = this
+    const { nodes } = this
     const { particles, sync } = this.#sizes
-    const totalOf             = (group: Group): number => nodes[group.next]!.total
+    const totalOf = (group: Group): number => nodes[group.next]!.total
 
-    const played = this.#starts.map(start => Array.from({ length: particles }, () => this.#roll(start)))
+    const played = this.#starts.map((start) => Array.from({ length: particles }, () => this.#roll(start)))
     for (const { last, presses } of played.flat()) {
       this.#visits.set(last, (this.#visits.get(last) ?? 0) + 1)
       this.#spent += presses.length
     }
     const groups = played.map((rolls, g) => this.#group(rolls, this.#starts[g]!))
     const synced = n % sync === 0
-    const best   = groups.reduce((top, group) => totalOf(group) > totalOf(top) ? group : top).next
+    const best = groups.reduce((top, group) => (totalOf(group) > totalOf(top) ? group : top)).next
     if (synced) for (const group of groups) group.next = best
-    this.#starts = groups.map(group => group.next)
-    const kept   = new Set(this.#starts.flatMap(start => lineageOf(nodes, start)))
-    this.#saved  = new Set([...this.#saved, ...this.#starts].filter(node => kept.has(node)))
+    this.#starts = groups.map((group) => group.next)
+    const kept = new Set(this.#starts.flatMap((start) => lineageOf(nodes, start)))
+    this.#saved = new Set([...this.#saved, ...this.#starts].filter((node) => kept.has(node)))
     return { groups, nodes: nodes.length, saved: this.#saved.size, spent: this.#spent, synced }
   }
 
@@ -149,15 +149,16 @@ class Run {
    */
   #group(rolls: readonly Roll[], start: number): Group {
     const { nodes } = this
-    const copies    = rolls.map(({ last, ...roll }): Copy => ({
+    const copies = rolls.map(({ last, ...roll }): Copy => ({
       ...roll,
-      node        : this.#add(roll),
-      uncertainty : 1 / Math.sqrt(this.#visits.get(last)!)
+      node: this.#add(roll),
+      uncertainty: 1 / Math.sqrt(this.#visits.get(last)!)
     }))
-    const winner = copies.flatMap((copy, slot) => copy.dead ? [] : [slot])
+    const winner = copies
+      .flatMap((copy, slot) => (copy.dead ? [] : [slot]))
       .toSorted((left, right) => byRank(copies[left]!, copies[right]!))
       .at(0)
-    const next   = winner === undefined ? nodes[start]!.parent ?? 0 : copies[winner]!.node!
+    const next = winner === undefined ? (nodes[start]!.parent ?? 0) : copies[winner]!.node!
     return { copies, next, winner: winner ?? null }
   }
 
@@ -170,18 +171,18 @@ class Run {
    */
   #roll(start: number): Roll {
     const { epsilon, presses: most } = this.#sizes
-    const random                     = this.#random
-    const episode                    = new Episode()
+    const random = this.#random
+    const episode = new Episode()
     for (const press of pathOf(this.nodes, start)) episode.press(press)
-    const before  = screenOf(episode)
-    const held    = pickFrom(BUTTONS, random)
+    const before = screenOf(episode)
+    const held = pickFrom(BUTTONS, random)
     const presses = [] as Button[]
-    const totals  = [episode.total]
+    const totals = [episode.total]
     let term: Term | null = null
 
     while (presses.length < most && term === null && !episode.done) {
       const press = random() < epsilon ? pickFrom(BUTTONS, random) : held
-      const paid  = episode.press(press).filter(each => each.term !== 'novelty')
+      const paid = episode.press(press).filter((each) => each.term !== 'novelty')
       presses.push(press)
       totals.push(episode.total)
       term = paid.at(-1)?.term ?? null
@@ -196,19 +197,19 @@ class Run {
  * press the package declares.
  */
 export const SIZES: Sizes = {
-  epsilon   : SETTINGS.search.epsilon,
-  groups    : 2,
-  particles : 4,
-  presses   : 10,
-  seed      : 21,
-  sync      : 4
+  epsilon: SETTINGS.search.epsilon,
+  groups: 2,
+  particles: 4,
+  presses: 10,
+  seed: 21,
+  sync: 4
 }
 /**
  * The search the drawing plays, and the slider's last position, which shows
  * the demonstration once the iterations end.
  */
 export const SEARCH = searchOf()
-export const LAST   = SEARCH.iterations.length
+export const LAST = SEARCH.iterations.length
 
 /**
  * Orders two copies by the total their lineage pays, the higher first, and
@@ -225,8 +226,9 @@ function byRank(left: Copy, right: Copy): number {
  */
 function foundIn(iteration: Iteration): Search['found'] | undefined {
   const holders = iteration.groups.flatMap(({ copies }, group) =>
-    copies.flatMap((copy, slot) => copy.term === 'goal' ? [{ copy, group, slot }] : []))
-  const [best]  = holders.toSorted((left, right) => byRank(left.copy, right.copy))
+    copies.flatMap((copy, slot) => (copy.term === 'goal' ? [{ copy, group, slot }] : []))
+  )
+  const [best] = holders.toSorted((left, right) => byRank(left.copy, right.copy))
   return best && { group: best.group, slot: best.slot }
 }
 
@@ -261,7 +263,7 @@ function screenOf(episode: Episode): string {
 export function pathOf(nodes: readonly Node[], node: number): Button[] {
   return lineageOf(nodes, node)
     .toReversed()
-    .flatMap(at => nodes[at]!.presses)
+    .flatMap((at) => nodes[at]!.presses)
 }
 
 /**

@@ -1,6 +1,6 @@
 import { clamp } from '@vueuse/core'
 
-import { seeded }                           from '../game/random.ts'
+import { seeded } from '../game/random.ts'
 import { DIGITS, RUNS, TAG, type Tar, hex } from './release.ts'
 
 /**
@@ -31,7 +31,7 @@ export const COMMAND = 'squirtl fetch --agent dqn'
  * The runs `COMMAND` matches, every trained run of the deep Q-network in the
  * order of its name.
  */
-export const MATCHED: readonly Tar[] = RUNS.filter(run => run.agent === 'dqn')
+export const MATCHED: readonly Tar[] = RUNS.filter((run) => run.agent === 'dqn')
 
 /**
  * The run whose tar the release altered after it was packed, so the digest
@@ -43,7 +43,7 @@ export const ALTERED = MATCHED[2]!
 /**
  * Each digest a tar is checked against, by the name a reader reads for it.
  */
-export const SOURCES: readonly { name: string, source: Source }[] = [
+export const SOURCES: readonly { name: string; source: Source }[] = [
   { name: 'The download', source: 'download' },
   { name: 'GitHub’s asset', source: 'github' },
   { name: 'The manifest', source: 'manifest' }
@@ -74,7 +74,7 @@ const TAMPERED = hex(seeded(59))
  */
 export class Fetching {
   altered = false
-  at      = 0
+  at = 0
 
   /**
    * The beats the whole fetch takes.
@@ -170,7 +170,7 @@ export class Fetching {
    */
   digests(): Record<Source, string> {
     const { sha256 } = this.run
-    const download   = this.altered && this.run.name === ALTERED.name ? TAMPERED : sha256
+    const download = this.altered && this.run.name === ALTERED.name ? TAMPERED : sha256
 
     return { download, github: download, manifest: sha256 }
   }
@@ -179,16 +179,18 @@ export class Fetching {
    * Lists the digits of the digest `source` names, where each stands in the
    * comparison, the download's shown only once its tar has arrived.
    */
-  digits(source: Source): { agreement: Agreement, digit: string }[] {
+  digits(source: Source): { agreement: Agreement; digit: string }[] {
     const digests = this.digests()
-    const shown   = source !== 'download' || this.share >= 1
+    const shown = source !== 'download' || this.share >= 1
 
     return [...digests[source]].map((digit, i) => ({
-      agreement : i >= this.compared ? 'open'
-                : digests.download[i] === digests.manifest[i] && digests.github[i] === digests.manifest[i]
-                  ? 'agree'
-                  : 'differ',
-      digit     : shown ? digit : '·'
+      agreement:
+        i >= this.compared
+          ? 'open'
+          : digests.download[i] === digests.manifest[i] && digests.github[i] === digests.manifest[i]
+            ? 'agree'
+            : 'differ',
+      digit: shown ? digit : '·'
     }))
   }
 
@@ -204,9 +206,18 @@ export class Fetching {
    */
   marks(): Mark[] {
     return MATCHED.map((_, i) =>
-      i < this.index ? 'done'
-        : i === this.index ? this.failed ? 'fail' : this.ended ? 'done' : 'now'
-        : i > this.last ? 'never' : 'waiting')
+      i < this.index
+        ? 'done'
+        : i === this.index
+          ? this.failed
+            ? 'fail'
+            : this.ended
+              ? 'done'
+              : 'now'
+          : i > this.last
+            ? 'never'
+            : 'waiting'
+    )
   }
 
   /**
@@ -224,11 +235,13 @@ export class Fetching {
     const { download, github, manifest } = this.digests()
 
     return this.failed
-      ? `The tar of ${this.run.name} in the release ${TAG} has the SHA-256 digest ${download}, `
-        + `where its asset carries sha256:${github} and the manifest records ${manifest}`
-      : this.ended ? `Fetched data/runs/${this.run.name}`
-      : this.share < 1 ? `Downloading ${this.run.asset}`
-      : 'Comparing the three digests'
+      ? `The tar of ${this.run.name} in the release ${TAG} has the SHA-256 digest ${download}, ` +
+          `where its asset carries sha256:${github} and the manifest records ${manifest}`
+      : this.ended
+        ? `Fetched data/runs/${this.run.name}`
+        : this.share < 1
+          ? `Downloading ${this.run.asset}`
+          : 'Comparing the three digests'
   }
 }
 

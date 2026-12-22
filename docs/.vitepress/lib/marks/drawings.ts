@@ -1,6 +1,6 @@
 import { spriteMarkup } from '../drawing/sprites.ts'
-import * as identity    from '../identity/identity.ts'
-import * as logo        from './logo.ts'
+import * as identity from '../identity/identity.ts'
+import * as logo from './logo.ts'
 
 /**
  * The favicon's tile, its side and its corners' radius, beside the room the R
@@ -14,8 +14,9 @@ const FAVICON = { corner: 18, inset: 8, side: 100, top: 25 }
  * edges of the dots beside it.
  */
 function body(mark: logo.Mark, scheme: identity.Scheme): string {
-  const dots = mark.dots.map(dot =>
-    `<circle cx="${dot.x}" cy="${dot.y}" r="${logo.dotRadius}" fill="${logo.paintOf(dot, scheme)}"/>`)
+  const dots = mark.dots.map(
+    (dot) => `<circle cx="${dot.x}" cy="${dot.y}" r="${logo.dotRadius}" fill="${logo.paintOf(dot, scheme)}"/>`
+  )
 
   return [...dots, blocksOf(mark, scheme)].join('')
 }
@@ -25,8 +26,10 @@ function body(mark: logo.Mark, scheme: identity.Scheme): string {
  * project's name, carrying `attributes` on its root.
  */
 function svgOf(inner: string, view: logo.ViewBox, attributes = ''): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBoxOf(view)}" role="img" `
-       + `aria-label="${identity.IDENTITY.name}"${attributes}>${inner}</svg>`
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBoxOf(view)}" role="img" ` +
+    `aria-label="${identity.IDENTITY.name}"${attributes}>${inner}</svg>`
+  )
 }
 
 /**
@@ -40,11 +43,13 @@ export const viewBoxOf = (view: logo.ViewBox): string => `${view.x} ${view.y} ${
  * draws over its dots.
  */
 export function blocksOf(mark: logo.Mark, scheme: identity.Scheme): string {
-  const fill   = logo.logoColors(scheme).block
-  const blocks = mark.blocks.map(block =>
-      `<rect x="${block.x}" y="${block.y}" width="${block.side}" height="${block.side}" `
-    + `rx="${block.radius}" fill="${fill}"/>`
-    + poseOf(block, block.frame))
+  const fill = logo.logoColors(scheme).block
+  const blocks = mark.blocks.map(
+    (block) =>
+      `<rect x="${block.x}" y="${block.y}" width="${block.side}" height="${block.side}" ` +
+      `rx="${block.radius}" fill="${fill}"/>` +
+      poseOf(block, block.frame)
+  )
 
   return [...blocks, ballOf(mark)].join('')
 }
@@ -64,15 +69,14 @@ export function ballOf(mark: logo.Mark): string {
  */
 export function drawBlock(): string {
   const { block, sprite } = identity.IDENTITY.logo
-  const frame             = identity.IDENTITY.sprites.player.frames[0]!
-  const inset             = (block.size - sprite) / 2
-  const tile              = `<rect width="${block.size}" height="${block.size}" rx="${block.radius}" `
-                          + 'fill="var(--color-block)"/>'
+  const frame = identity.IDENTITY.sprites.player.frames[0]!
+  const inset = (block.size - sprite) / 2
+  const tile = `<rect width="${block.size}" height="${block.size}" rx="${block.radius}" fill="var(--color-block)"/>`
   const pose = spriteMarkup(frame, {
-    fills : identity.spriteShades,
-    size  : sprite / frame.length,
-    x     : inset,
-    y     : inset
+    fills: identity.spriteShades,
+    size: sprite / frame.length,
+    x: inset,
+    y: inset
   })
   const view = { height: block.size, width: block.size, x: 0, y: 0 }
   return svgOf(tile + pose, view, ' shape-rendering="crispEdges"')
@@ -85,12 +89,13 @@ export function drawBlock(): string {
 export function drawFavicon(): string {
   const { corner, inset, side, top } = FAVICON
 
-  const mark   = logo.markOf(logo.logoLetters)
-  const width  = side - 2 * inset
-  const height = (width * mark.view.height / mark.view.width).toFixed(1)
-  const tile   = `<rect width="${side}" height="${side}" rx="${corner}" fill="${identity.hexOf('ground')}"/>`
-               + `<svg x="${inset}" y="${top}" width="${width}" height="${height}" `
-               + `viewBox="${viewBoxOf(mark.view)}">${body(mark, 'light')}</svg>`
+  const mark = logo.markOf(logo.logoLetters)
+  const width = side - 2 * inset
+  const height = ((width * mark.view.height) / mark.view.width).toFixed(1)
+  const tile =
+    `<rect width="${side}" height="${side}" rx="${corner}" fill="${identity.hexOf('ground')}"/>` +
+    `<svg x="${inset}" y="${top}" width="${width}" height="${height}" ` +
+    `viewBox="${viewBoxOf(mark.view)}">${body(mark, 'light')}</svg>`
 
   return svgOf(tile, { height: side, width: side, x: 0, y: 0 }, ' shape-rendering="crispEdges"')
 }
@@ -119,6 +124,6 @@ export function drawLogo(scheme: identity.Scheme): string {
  */
 export function poseOf(block: logo.Block, frame: number): string {
   const { player } = identity.IDENTITY.sprites
-  const placing    = { ...block.sprite, fills: identity.spriteShades, mirror: block.mirror }
+  const placing = { ...block.sprite, fills: identity.spriteShades, mirror: block.mirror }
   return spriteMarkup(player.frames[frame]!, placing)
 }

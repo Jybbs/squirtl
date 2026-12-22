@@ -1,15 +1,15 @@
 import * as drawings from '../../../../lib/marks/drawings.ts'
-import * as logo     from '../../../../lib/marks/logo.ts'
+import * as logo from '../../../../lib/marks/logo.ts'
 
 /**
  * The fill class of each color a dot of the mark takes.
  */
 const FILLS: Readonly<Record<logo.Tone, string>> = {
-  'ahead'   : 'fill-ahead',
-  'ink'     : 'fill-ink',
-  'trail-1' : 'fill-trail-1',
-  'trail-2' : 'fill-trail-2',
-  'trail-3' : 'fill-trail-3'
+  ahead: 'fill-ahead',
+  ink: 'fill-ink',
+  'trail-1': 'fill-trail-1',
+  'trail-2': 'fill-trail-2',
+  'trail-3': 'fill-trail-3'
 }
 
 /**
@@ -19,9 +19,9 @@ const FILLS: Readonly<Record<logo.Tone, string>> = {
  * letter it ends.
  */
 function drawLetter(mark: logo.Mark, index: number) {
-  const dots   = mark.dots.filter(dot => dot.index === index)
+  const dots = mark.dots.filter((dot) => dot.index === index)
   const letter = dots[0]!.letter
-  const block  = mark.blocks.find(each => each.letter === letter)
+  const block = mark.blocks.find((each) => each.letter === letter)
 
   return (
     <g
@@ -30,7 +30,7 @@ function drawLetter(mark: logo.Mark, index: number) {
       data-letter={index}
       data-walk={block?.letter}
     >
-      {dots.map(dot => (
+      {dots.map((dot) => (
         <circle
           class={FILLS[logo.toneOf(dot)]}
           cx={dot.x}

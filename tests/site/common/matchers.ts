@@ -24,10 +24,11 @@ expect.extend({
     const broken = BREAKS.filter(([pattern]) => pattern.test(text)).map(([, rule]) => rule)
 
     return {
-      message : () => `expected ${JSON.stringify(text)} `
-                    + `${this.isNot ? 'to break' : 'to break no rule, but it carries'} `
-                    + `${broken.join(', ') || 'a rule'}`,
-      pass    : broken.length === 0
+      message: () =>
+        `expected ${JSON.stringify(text)} ` +
+        `${this.isNot ? 'to break' : 'to break no rule, but it carries'} ` +
+        `${broken.join(', ') || 'a rule'}`,
+      pass: broken.length === 0
     }
   },
 
@@ -35,20 +36,21 @@ expect.extend({
    * Passes where every fill in `fills` is one of the colors `palette` holds.
    */
   toDrawFrom(fills: readonly string[], palette: readonly string[]) {
-    const strays  = fills.filter(fill => !palette.includes(fill))
+    const strays = fills.filter((fill) => !palette.includes(fill))
     const outside = this.isNot ? 'every fill is one of them' : `${JSON.stringify(strays)} fall outside them`
 
     return {
-      message : () => `expected ${this.isNot ? 'a fill outside' : 'every fill to be one of'} `
-                    + `${JSON.stringify(palette)}, but ${outside}`,
-      pass    : strays.length === 0
+      message: () =>
+        `expected ${this.isNot ? 'a fill outside' : 'every fill to be one of'} ` +
+        `${JSON.stringify(palette)}, but ${outside}`,
+      pass: strays.length === 0
     }
   }
 })
 
 declare module 'vitest' {
   interface Matchers<R extends void | Promise<void> = void | Promise<void>, T = unknown> {
-    toBePublishedProse : () => R
-    toDrawFrom         : (palette: readonly string[]) => R
+    toBePublishedProse: () => R
+    toDrawFrom: (palette: readonly string[]) => R
   }
 }

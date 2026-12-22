@@ -1,4 +1,4 @@
-import * as experience  from '../../../../lib/methods/experience.ts'
+import * as experience from '../../../../lib/methods/experience.ts'
 import type { Windows } from '../../../../lib/methods/experience/windows.ts'
 
 /**
@@ -17,7 +17,9 @@ export function drawStrip({ canvases, shown }: Windows) {
               'motion-safe:transition-[left,top] motion-safe:ease-glide'
             ]}
             height={experience.WINDOW}
-            ref={(canvas: unknown) => { if (canvas) canvases.value[n] = canvas as HTMLCanvasElement }}
+            ref={(canvas: unknown) => {
+              if (canvas) canvases.value[n] = canvas as HTMLCanvasElement
+            }}
             style={{ left: `${(left * 100).toFixed(2)}%`, top: `${top * 100}%` }}
             width={experience.WINDOW}
           />

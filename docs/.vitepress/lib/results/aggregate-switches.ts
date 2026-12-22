@@ -1,9 +1,9 @@
-import type * as toggleGroup                     from '@zag-js/toggle-group'
+import type * as toggleGroup from '@zag-js/toggle-group'
 import { type ComputedRef, computed, ref, watch } from 'vue'
 
 import { type Options, useSwitches } from '../widgets/choice.ts'
-import { BEAT, useMotion }           from '../widgets/motion.ts'
-import { COMMITTED }                 from './results.ts'
+import { BEAT, useMotion } from '../widgets/motion.ts'
+import { COMMITTED } from './results.ts'
 
 /**
  * The listeners a seed's switch takes, by the event each one hears.
@@ -16,11 +16,11 @@ type Listeners = Record<`on${string}`, (event: Event) => void>
  * props, and the call switching one seed.
  */
 export interface Seeds {
-  flipped  : (Element | null)[]
-  press    : Listeners
-  seeds    : ComputedRef<number[]>
-  switches : Options<string>
-  toggle   : (seed: number) => void
+  flipped: (Element | null)[]
+  press: Listeners
+  seeds: ComputedRef<number[]>
+  switches: Options<string>
+  toggle: (seed: number) => void
 }
 
 /**
@@ -50,9 +50,12 @@ const LEAVE: Keyframe[] = [
  * sinking a pixel over half a beat and holding there.
  */
 const PRESS = {
-  keyframes : [{ scale: '1', translate: '0px 0px' }, { scale: '0.9', translate: '0px 1px' }],
-  timing    : { duration: BEAT / 2, easing: 'ease-out', fill: 'forwards' }
-} as const satisfies { keyframes: Keyframe[], timing: KeyframeAnimationOptions }
+  keyframes: [
+    { scale: '1', translate: '0px 0px' },
+    { scale: '0.9', translate: '0px 1px' }
+  ],
+  timing: { duration: BEAT / 2, easing: 'ease-out', fill: 'forwards' }
+} as const satisfies { keyframes: Keyframe[]; timing: KeyframeAnimationOptions }
 /**
  * The spring a seed's switch gives as it is let go, swelling past its size
  * and settling back, after the place it is let go from.
@@ -66,8 +69,9 @@ const SPRING: Keyframe[] = [
  * The seeds every group's runs and random presses trained and played under,
  * read from the runs the repository commits, from the lowest.
  */
-export const committedSeeds: readonly number[] = [...new Set(COMMITTED.runs.map(run => run.seed))]
-  .toSorted((a, b) => a - b)
+export const committedSeeds: readonly number[] = [...new Set(COMMITTED.runs.map((run) => run.seed))].toSorted(
+  (a, b) => a - b
+)
 
 /**
  * Calls `act` with a key event only where Space or Enter, the keys pressing a
@@ -88,7 +92,7 @@ const keyed = (act: (event: Event) => void) => (event: Event) => {
  */
 function useFlipped(duration: number, seeds: () => readonly number[]): (Element | null)[] {
   const switches: (Element | null)[] = []
-  const timing                       = { duration, easing: 'ease-out' }
+  const timing = { duration, easing: 'ease-out' }
   watchSwitched(seeds, (k, kept) => switches[k]?.animate(kept ? KEEP : LEAVE, timing))
   return switches
 }
@@ -103,14 +107,14 @@ function useFlipped(duration: number, seeds: () => readonly number[]): (Element 
  */
 function usePress(spring: number): Listeners {
   const motion = useMotion()
-  const held   = new Map<HTMLElement, Animation>()
+  const held = new Map<HTMLElement, Animation>()
 
   const down = (event: Event) => {
     const part = event.currentTarget as HTMLElement
     if (motion.value && !held.has(part)) held.set(part, part.animate(PRESS.keyframes, PRESS.timing))
   }
   const up = (event: Event) => {
-    const part  = event.currentTarget as HTMLElement
+    const part = event.currentTarget as HTMLElement
     const press = held.get(part)
     if (!press) return
     held.delete(part)
@@ -120,13 +124,15 @@ function usePress(spring: number): Listeners {
   }
 
   return {
-    onBlur          : up,
-    onKeydown       : keyed(down),
-    onKeyup         : keyed(up),
-    onPointercancel : up,
-    onPointerdown   : event => { if ((event as PointerEvent).button === 0) down(event) },
-    onPointerleave  : up,
-    onPointerup     : up
+    onBlur: up,
+    onKeydown: keyed(down),
+    onKeyup: keyed(up),
+    onPointercancel: up,
+    onPointerdown: (event) => {
+      if ((event as PointerEvent).button === 0) down(event)
+    },
+    onPointerleave: up,
+    onPointerup: up
   }
 }
 
@@ -138,24 +144,24 @@ function usePress(spring: number): Listeners {
  * kept or left out.
  */
 export function useSeeds(duration: number, orientation?: () => toggleGroup.Props['orientation']): Seeds {
-  const names    = committedSeeds.map(String)
-  const kept     = ref<ReadonlySet<string>>(new Set(names))
+  const names = committedSeeds.map(String)
+  const kept = ref<ReadonlySet<string>>(new Set(names))
   const switches = useSwitches(names, kept, orientation)
-  const seeds    = computed(() => committedSeeds.filter(seed => kept.value.has(`${seed}`)))
-  let last       = kept.value
+  const seeds = computed(() => committedSeeds.filter((seed) => kept.value.has(`${seed}`)))
+  let last = kept.value
 
-  watch(kept, now => {
+  watch(kept, (now) => {
     if (now.size === 0) kept.value = last
     else last = now
   })
 
   return {
-    flipped  : useFlipped(duration, () => seeds.value),
-    press    : usePress(duration),
-    seeds    : seeds,
-    switches : switches,
-    toggle   : seed => {
-      const now  = new Set(kept.value)
+    flipped: useFlipped(duration, () => seeds.value),
+    press: usePress(duration),
+    seeds: seeds,
+    switches: switches,
+    toggle: (seed) => {
+      const now = new Set(kept.value)
       const each = `${seed}`
       if (!now.delete(each)) now.add(each)
       kept.value = now
@@ -168,8 +174,8 @@ export function useSeeds(duration: number, orientation?: () => toggleGroup.Props
  * changed, none under reduced motion.
  */
 export function watchChanged<Value>(
-  values : () => readonly Value[],
-  play   : (n: number, now: Value) => void
+  values: () => readonly Value[],
+  play: (n: number, now: Value) => void
 ): void {
   const motion = useMotion()
   watch(values, (now, before) => {
@@ -185,4 +191,4 @@ export function watchChanged<Value>(
  * now kept, none under reduced motion.
  */
 export const watchSwitched = (seeds: () => readonly number[], play: (k: number, kept: boolean) => void) =>
-  watchChanged(() => committedSeeds.map(seed => seeds().includes(seed)), play)
+  watchChanged(() => committedSeeds.map((seed) => seeds().includes(seed)), play)

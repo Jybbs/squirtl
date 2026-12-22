@@ -1,15 +1,15 @@
-import SETTINGS    from '../rendered/settings.json' with { type: 'json' }
+import SETTINGS from '../rendered/settings.json' with { type: 'json' }
 import * as random from './random.ts'
-import * as rooms  from './rooms.ts'
-import * as town   from './town.ts'
+import * as rooms from './rooms.ts'
+import * as town from './town.ts'
 
 /**
  * One finished episode of the town learner, its presses and whether Blue
  * reached the north edge before the cap.
  */
 export interface Lap {
-  length  : number
-  reached : boolean
+  length: number
+  reached: boolean
 }
 
 /**
@@ -19,13 +19,13 @@ export interface Lap {
  * start from.
  */
 export interface Learning {
-  alpha    : number
-  budget   : number
-  cap      : number
-  discount : number
-  novelty  : number
-  schedule : Schedule
-  seed     : number
+  alpha: number
+  budget: number
+  cap: number
+  discount: number
+  novelty: number
+  schedule: Schedule
+  seed: number
 }
 
 /**
@@ -33,18 +33,18 @@ export interface Learning {
  * `end` over the share `fraction` of the steps and holding there.
  */
 export interface Schedule {
-  end      : number
-  fraction : number
-  start    : number
+  end: number
+  fraction: number
+  start: number
 }
 
 /**
  * The exploration schedule the agent's settings declare.
  */
 export const SCHEDULE: Schedule = {
-  end      : SETTINGS.agent.epsilon_end,
-  fraction : SETTINGS.agent.exploration_fraction,
-  start    : SETTINGS.agent.epsilon_start
+  end: SETTINGS.agent.epsilon_end,
+  fraction: SETTINGS.agent.exploration_fraction,
+  start: SETTINGS.agent.epsilon_start
 }
 
 /**
@@ -53,13 +53,13 @@ export const SCHEDULE: Schedule = {
  * schedule.
  */
 export const LEARNING: Learning = {
-  alpha    : 0.5,
-  budget   : 40000,
-  cap      : 400,
-  discount : SETTINGS.agent.discount,
-  novelty  : 0,
-  schedule : SCHEDULE,
-  seed     : 1
+  alpha: 0.5,
+  budget: 40000,
+  cap: 400,
+  discount: SETTINGS.agent.discount,
+  novelty: 0,
+  schedule: SCHEDULE,
+  seed: 1
 }
 
 /**
@@ -74,19 +74,19 @@ export const LEARNING: Learning = {
  * `lengths` lists every finished episode.
  */
 export class Learner {
-  length! : number
-  seen!   : Uint8Array
-  state!  : number
-  total   = 0
+  length!: number
+  seen!: Uint8Array
+  state!: number
+  total = 0
 
-  readonly lengths  : Lap[]        = []
-  readonly q        : Float32Array = new Float32Array(town.townStates * rooms.BUTTONS.length)
-  readonly random   : random.Random
-  readonly settings : Learning
+  readonly lengths: Lap[] = []
+  readonly q: Float32Array = new Float32Array(town.townStates * rooms.BUTTONS.length)
+  readonly random: random.Random
+  readonly settings: Learning
 
   constructor(learning: Partial<Learning> = {}) {
     this.settings = { ...LEARNING, ...learning }
-    this.random   = random.seeded(this.settings.seed)
+    this.random = random.seeded(this.settings.seed)
     this.begin()
   }
 
@@ -109,9 +109,9 @@ export class Learner {
    * Starts an episode outside Blue's door with no square seen but that one.
    */
   begin(): void {
-    this.length           = 0
-    this.seen             = new Uint8Array(town.townStates)
-    this.state            = town.townDoor
+    this.length = 0
+    this.seen = new Uint8Array(town.townStates)
+    this.state = town.townDoor
     this.seen[this.state] = 1
   }
 
@@ -120,9 +120,9 @@ export class Learner {
    * for first.
    */
   best(state: number): number {
-    const row  = this.#row(state)
-    const top  = Math.max(...row)
-    const ties = [...row.keys()].filter(action => row[action] === top)
+    const row = this.#row(state)
+    const top = Math.max(...row)
+    const ties = [...row.keys()].filter((action) => row[action] === top)
     return random.pickFrom(ties, this.random)
   }
 
@@ -132,16 +132,17 @@ export class Learner {
    */
   step(): boolean {
     const { alpha, cap, discount, novelty } = this.settings
-    const action                            = this.random() < this.epsilon
-                                            ? random.pickIndex(rooms.BUTTONS.length, this.random)
-                                            : this.best(this.state)
+    const action =
+      this.random() < this.epsilon
+        ? random.pickIndex(rooms.BUTTONS.length, this.random)
+        : this.best(this.state)
     const { done, next, reward } = town.townStep(action, this.seen, this.state, novelty)
-    const index                  = this.state * rooms.BUTTONS.length + action
-    const upstream               = done ? 0 : this.value(next)
-    const target                 = reward + discount * upstream
-    const before                 = this.q[index]!
-    this.q[index]                = before + alpha * (target - before)
-    this.state                   = next
+    const index = this.state * rooms.BUTTONS.length + action
+    const upstream = done ? 0 : this.value(next)
+    const target = reward + discount * upstream
+    const before = this.q[index]!
+    this.q[index] = before + alpha * (target - before)
+    this.state = next
     this.length++
     this.total++
     if (!done && this.length < cap) return false

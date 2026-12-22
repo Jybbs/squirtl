@@ -7,8 +7,8 @@ import type * as gifenc from 'gifenc'
  * index of each pixel, row by row.
  */
 interface Held {
-  delay   : number
-  indices : Uint8Array
+  delay: number
+  indices: Uint8Array
 }
 
 /**
@@ -20,10 +20,10 @@ interface Held {
  * into the same array.
  */
 export interface Movie {
-  delay  : number
-  frames : () => Iterable<Uint32Array>
-  height : number
-  width  : number
+  delay: number
+  frames: () => Iterable<Uint32Array>
+  height: number
+  width: number
 }
 
 /**
@@ -45,7 +45,7 @@ const { GIFEncoder, nearestColorIndex } = createRequire(import.meta.url)('gifenc
  */
 function* changesOf(movie: Movie): Generator<[frame: Uint32Array, changed: number[]]> {
   const shown = new Uint32Array(movie.width * movie.height)
-  let first   = true
+  let first = true
   for (const frame of movie.frames()) {
     const changed = []
     for (let pixel = 0; pixel < frame.length; pixel++) {
@@ -60,7 +60,7 @@ function* changesOf(movie: Movie): Generator<[frame: Uint32Array, changed: numbe
 /**
  * Splits `color` into its red, green, and blue bytes.
  */
-const channelsOf = (color: number): [number, number, number] => [color >> 16, color >> 8 & 255, color & 255]
+const channelsOf = (color: number): [number, number, number] => [color >> 16, (color >> 8) & 255, color & 255]
 
 /**
  * Reads each frame of `movie` as the palette index of every pixel it changes,
@@ -91,7 +91,10 @@ function paletteOf(movie: Movie): number[] {
   for (const [frame, changed] of changesOf(movie)) {
     for (const pixel of changed) counts.set(frame[pixel]!, (counts.get(frame[pixel]!) ?? 0) + 1)
   }
-  return [...counts].toSorted((a, b) => b[1] - a[1]).map(([color]) => color).slice(0, CLEAR)
+  return [...counts]
+    .toSorted((a, b) => b[1] - a[1])
+    .map(([color]) => color)
+    .slice(0, CLEAR)
 }
 
 /**
@@ -106,20 +109,20 @@ function paletteOf(movie: Movie): number[] {
  */
 export function encodeGif(movie: Movie): Uint8Array {
   const palette = paletteOf(movie)
-  const colors  = palette.map(color => channelsOf(color))
-  const table   = Array.from({ length: CLEAR + 1 }, (_, at) => colors[at] ?? channelsOf(0))
-  const index   = new Map(palette.map((color, at) => [color, at]))
-  const gif     = GIFEncoder()
+  const colors = palette.map((color) => channelsOf(color))
+  const table = Array.from({ length: CLEAR + 1 }, (_, at) => colors[at] ?? channelsOf(0))
+  const index = new Map(palette.map((color, at) => [color, at]))
+  const gif = GIFEncoder()
   const nearest = (color: number) =>
     index.getOrInsertComputed(color, () => nearestColorIndex(colors, channelsOf(color)))
 
   heldOf(movie, nearest).forEach(({ delay, indices }, n) => {
     gif.writeFrame(indices, movie.width, movie.height, {
-      delay            : delay,
-      dispose          : 1,
-      palette          : n === 0 ? table : undefined,
-      transparent      : true,
-      transparentIndex : CLEAR
+      delay: delay,
+      dispose: 1,
+      palette: n === 0 ? table : undefined,
+      transparent: true,
+      transparentIndex: CLEAR
     })
   })
   gif.finish()
