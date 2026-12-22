@@ -1,11 +1,11 @@
 import { clamp } from '@vueuse/core'
 
-import KANTO            from '../art/kanto.json' with { type: 'json' }
+import KANTO from '../art/kanto.json' with { type: 'json' }
 import { type Placed, SECTIONS, type Section, placed } from '../config/sections.ts'
-import { dotText }      from '../drawing/dots.ts'
+import { dotText } from '../drawing/dots.ts'
 import { spriteMarkup } from '../drawing/sprites.ts'
-import * as identity    from '../identity/identity.ts'
-import * as cards       from './cards.ts'
+import * as identity from '../identity/identity.ts'
+import * as cards from './cards.ts'
 
 /**
  * The steps of one hue's ramp on the dark ground, beside the color the hue marks
@@ -20,10 +20,10 @@ type Ramp = (typeof identity.IDENTITY.hues)[identity.Hue]['dark'] & { hue: strin
  * first `drop` below the crumb's baseline once the title's height is added.
  */
 const COLUMN = {
-  about : { drop: 92, lead: 38, size: 25 },
-  crumb : { gap: 48, height: 3, rise: 7, size: 26, width: 34 },
-  most  : 9,
-  title : 40
+  about: { drop: 92, lead: 38, size: 25 },
+  crumb: { gap: 48, height: 3, rise: 7, size: 26, width: 34 },
+  most: 9,
+  title: 40
 }
 
 /**
@@ -33,19 +33,19 @@ const COLUMN = {
  * on it.
  */
 const MAP = {
-  city  : { corner: 4, faint: 0.6, side: 18, stroke: 3 },
-  fade  : 0.75,
-  left  : 610,
-  ring  : { dot: 6, radius: 22, stroke: 4 },
-  room  : 600,
-  scale : 3.5,
-  top   : 63,
-  badge : {
-    bounds : { bottom: 560, left: 620, right: 1150, top: 88 },
-    box    : { corner: 28, pad: 16, stroke: 3 },
-    gap    : 44,
-    lead   : { dash: '3 6', width: 2 },
-    pixel  : 9
+  city: { corner: 4, faint: 0.6, side: 18, stroke: 3 },
+  fade: 0.75,
+  left: 610,
+  ring: { dot: 6, radius: 22, stroke: 4 },
+  room: 600,
+  scale: 3.5,
+  top: 63,
+  badge: {
+    bounds: { bottom: 560, left: 620, right: 1150, top: 88 },
+    box: { corner: 28, pad: 16, stroke: 3 },
+    gap: 44,
+    lead: { dash: '3 6', width: 2 },
+    pixel: 9
   }
 }
 
@@ -69,10 +69,10 @@ function badgeRampOf(hue: identity.Hue): Ramp {
  * Kanto map drawn where `MAP` places it.
  */
 function cityOf(section: Placed): cards.Point {
-  const tile        = (KANTO.cities as Readonly<Record<string, readonly number[]>>)[section.badge.name]!
-  const [x, y]      = tile as [number, number]
+  const tile = (KANTO.cities as Readonly<Record<string, readonly number[]>>)[section.badge.name]!
+  const [x, y] = tile as [number, number]
   const [left, top] = KANTO.origin as [number, number]
-  const square      = KANTO.tile * MAP.scale
+  const square = KANTO.tile * MAP.scale
   return { x: MAP.left + (x + left + 0.5) * square, y: MAP.top + (y + top + 0.5) * square }
 }
 
@@ -82,22 +82,28 @@ function cityOf(section: Placed): cards.Point {
  */
 function kantoMap(all: readonly Placed[], section: Placed): string {
   const { city, fade, left, scale, top } = MAP
-  const { ground, lift }                 = identity.IDENTITY.tones.dark
+  const { ground, lift } = identity.IDENTITY.tones.dark
 
   const tones = badgeRampOf(section.hue)
-  const id    = `faded-${section.hue}`
-  const marks = all.filter(each => each.index !== section.index).map(each => {
-    const point = cityOf(each)
-    return `<rect x="${point.x - city.side / 2}" y="${point.y - city.side / 2}" width="${city.side}" `
-         + `height="${city.side}" rx="${city.corner}" fill="none" stroke="${badgeRampOf(each.hue).hue}" `
-         + `stroke-width="${city.stroke}" opacity="${city.faint}"/>`
-  })
+  const id = `faded-${section.hue}`
+  const marks = all
+    .filter((each) => each.index !== section.index)
+    .map((each) => {
+      const point = cityOf(each)
+      return (
+        `<rect x="${point.x - city.side / 2}" y="${point.y - city.side / 2}" width="${city.side}" ` +
+        `height="${city.side}" rx="${city.corner}" fill="none" stroke="${badgeRampOf(each.hue).hue}" ` +
+        `stroke-width="${city.stroke}" opacity="${city.faint}"/>`
+      )
+    })
 
-  return `<defs>${rampFilter([tones.shades[1]!, tones.shades[0]!, lift, ground], id)}</defs>`
-       + `<image href="${KANTO.image}" x="${left}" y="${top}" width="${KANTO.width * scale}" `
-       + `height="${KANTO.height * scale}" filter="url(#${id})" opacity="${fade}" `
-       + 'image-rendering="optimizeSpeed" preserveAspectRatio="none"/>'
-       + marks.join('')
+  return (
+    `<defs>${rampFilter([tones.shades[1]!, tones.shades[0]!, lift, ground], id)}</defs>` +
+    `<image href="${KANTO.image}" x="${left}" y="${top}" width="${KANTO.width * scale}" ` +
+    `height="${KANTO.height * scale}" filter="url(#${id})" opacity="${fade}" ` +
+    'image-rendering="optimizeSpeed" preserveAspectRatio="none"/>' +
+    marks.join('')
+  )
 }
 
 /**
@@ -108,9 +114,11 @@ function pageDots(all: readonly Placed[], section: Placed): string {
   return all
     .map((each, i) => {
       const mine = each.index === section.index
-      return `<circle cx="${PAGES.right - (all.length - 1 - i) * PAGES.gap}" cy="${cards.plateLine}" `
-           + `r="${mine ? PAGES.own : PAGES.other}" fill="${badgeRampOf(each.hue).hue}" `
-           + `opacity="${mine ? 1 : MAP.city.faint}"/>`
+      return (
+        `<circle cx="${PAGES.right - (all.length - 1 - i) * PAGES.gap}" cy="${cards.plateLine}" ` +
+        `r="${mine ? PAGES.own : PAGES.other}" fill="${badgeRampOf(each.hue).hue}" ` +
+        `opacity="${mine ? 1 : MAP.city.faint}"/>`
+      )
     })
     .join('')
 }
@@ -120,14 +128,15 @@ function pageDots(all: readonly Placed[], section: Placed): string {
  * the lightest, onto `colors`, one discrete step to a gray in each channel.
  */
 function rampFilter(colors: readonly string[], id: string): string {
-  const channel = (offset: number): string => colors
-    .map(hex => (identity.rgbOf(hex)[offset]! / 255).toFixed(4))
-    .join(' ')
+  const channel = (offset: number): string =>
+    colors.map((hex) => (identity.rgbOf(hex)[offset]! / 255).toFixed(4)).join(' ')
 
-  return `<filter id="${id}" color-interpolation-filters="sRGB"><feComponentTransfer>`
-       + `<feFuncR type="discrete" tableValues="${channel(0)}"/>`
-       + `<feFuncG type="discrete" tableValues="${channel(1)}"/>`
-       + `<feFuncB type="discrete" tableValues="${channel(2)}"/></feComponentTransfer></filter>`
+  return (
+    `<filter id="${id}" color-interpolation-filters="sRGB"><feComponentTransfer>` +
+    `<feFuncR type="discrete" tableValues="${channel(0)}"/>` +
+    `<feFuncG type="discrete" tableValues="${channel(1)}"/>` +
+    `<feFuncB type="discrete" tableValues="${channel(2)}"/></feComponentTransfer></filter>`
+  )
 }
 
 /**
@@ -136,26 +145,31 @@ function rampFilter(colors: readonly string[], id: string): string {
  * ring by a dashed line.
  */
 function ringedBadge(section: Placed): string {
-  const { badge: { bounds, box, gap, lead, pixel }, ring } = MAP
+  const {
+    badge: { bounds, box, gap, lead, pixel },
+    ring
+  } = MAP
   const tones = badgeRampOf(section.hue)
-  const own   = cityOf(section)
-  const span  = section.badge.grid.length * pixel
-  const x     = clamp(own.x - span / 2, bounds.left, bounds.right - span)
+  const own = cityOf(section)
+  const span = section.badge.grid.length * pixel
+  const x = clamp(own.x - span / 2, bounds.left, bounds.right - span)
   const above = own.y - span - gap
-  const y     = above >= bounds.top ? above : clamp(own.y + gap, bounds.top, bounds.bottom - span)
+  const y = above >= bounds.top ? above : clamp(own.y + gap, bounds.top, bounds.bottom - span)
   const below = y > own.y
-  const side  = span + 2 * box.pad
+  const side = span + 2 * box.pad
   const fills = [tones.shades[1]!, tones.shades[2]!, tones.hue, tones.pale]
 
-  return `<circle cx="${own.x}" cy="${own.y}" r="${ring.radius}" fill="none" stroke="${tones.pale}" `
-       + `stroke-width="${ring.stroke}"/>`
-       + `<circle cx="${own.x}" cy="${own.y}" r="${ring.dot}" fill="${tones.pale}"/>`
-       + `<line x1="${own.x}" y1="${own.y + (below ? ring.radius : -ring.radius)}" x2="${x + span / 2}" `
-       + `y2="${below ? y - box.pad : y + span + box.pad}" stroke="${tones.pale}" `
-       + `stroke-width="${lead.width}" stroke-dasharray="${lead.dash}"/>`
-       + `<rect x="${x - box.pad}" y="${y - box.pad}" width="${side}" height="${side}" rx="${box.corner}" `
-       + `fill="${identity.IDENTITY.tones.dark.ground}" stroke="${tones.hue}" stroke-width="${box.stroke}"/>`
-       + spriteMarkup(section.badge.grid, { fills, size: pixel, x, y })
+  return (
+    `<circle cx="${own.x}" cy="${own.y}" r="${ring.radius}" fill="none" stroke="${tones.pale}" ` +
+    `stroke-width="${ring.stroke}"/>` +
+    `<circle cx="${own.x}" cy="${own.y}" r="${ring.dot}" fill="${tones.pale}"/>` +
+    `<line x1="${own.x}" y1="${own.y + (below ? ring.radius : -ring.radius)}" x2="${x + span / 2}" ` +
+    `y2="${below ? y - box.pad : y + span + box.pad}" stroke="${tones.pale}" ` +
+    `stroke-width="${lead.width}" stroke-dasharray="${lead.dash}"/>` +
+    `<rect x="${x - box.pad}" y="${y - box.pad}" width="${side}" height="${side}" rx="${box.corner}" ` +
+    `fill="${identity.IDENTITY.tones.dark.ground}" stroke="${tones.hue}" stroke-width="${box.stroke}"/>` +
+    spriteMarkup(section.badge.grid, { fills, size: pixel, x, y })
+  )
 }
 
 /**
@@ -165,22 +179,29 @@ function ringedBadge(section: Placed): string {
  */
 function sectionColumn(count: number, facts: cards.Edition, section: Placed, title: string): string {
   const { about, crumb, most, title: drop } = COLUMN
-  const { gap, inset, top }                 = cards.MARGIN
-  const { ink, quiet }                      = identity.IDENTITY.tones.dark
-  const { text }                            = badgeRampOf(section.hue)
+  const { gap, inset, top } = cards.MARGIN
+  const { ink, quiet } = identity.IDENTITY.tones.dark
+  const { text } = badgeRampOf(section.hue)
 
-  const cell  = cards.fitCell(title, most, MAP.room - inset - gap)
+  const cell = cards.fitCell(title, most, MAP.room - inset - gap)
   const first = top + about.drop + cards.CAPITAL * cell
   const lines = section.about.map((words, i) =>
-    cards.setLine(words, { fill: quiet, size: about.size, x: inset, y: first + i * about.lead }))
+    cards.setLine(words, { fill: quiet, size: about.size, x: inset, y: first + i * about.lead })
+  )
 
-  return `<rect x="${inset}" y="${top - crumb.rise}" width="${crumb.width}" height="${crumb.height}" `
-       + `fill="${text}"/>`
-       + cards.setCaps(`${section.name} · Section ${section.index + 1} of ${count}`,
-                       { fill: text, size: crumb.size, x: inset + crumb.gap, y: top })
-       + dotText(title, { cell, fill: ink, x: inset, y: top + drop + cards.CAPITAL * cell })
-       + lines.join('')
-       + cards.drawPlate(facts, 'dark')
+  return (
+    `<rect x="${inset}" y="${top - crumb.rise}" width="${crumb.width}" height="${crumb.height}" ` +
+    `fill="${text}"/>` +
+    cards.setCaps(`${section.name} · Section ${section.index + 1} of ${count}`, {
+      fill: text,
+      size: crumb.size,
+      x: inset + crumb.gap,
+      y: top
+    }) +
+    dotText(title, { cell, fill: ink, x: inset, y: top + drop + cards.CAPITAL * cell }) +
+    lines.join('') +
+    cards.drawPlate(facts, 'dark')
+  )
 }
 
 /**
@@ -197,10 +218,10 @@ function sectionColumn(count: number, facts: cards.Edition, section: Placed, tit
  *   sections : The sections the site carries, which the card counts and marks.
  */
 export function drawSectionCard(
-  facts    : cards.Edition,
-  section  : Placed,
-  title    : string,
-  sections : readonly Section[] = SECTIONS
+  facts: cards.Edition,
+  section: Placed,
+  title: string,
+  sections: readonly Section[] = SECTIONS
 ): string {
   const all = placed(sections)
   const art = kantoMap(all, section) + ringedBadge(section) + pageDots(all, section)

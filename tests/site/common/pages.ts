@@ -6,10 +6,12 @@
  * no such import.
  */
 export const PAGES: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(import.meta.glob<string>('./**/*.md', {
-    base   : '../../../docs/pages',
-    eager  : true,
-    import : 'default',
-    query  : '?raw'
-  })).map(([file, text]) => [file.slice('./'.length), text])
+  Object.entries(
+    import.meta.glob<string>('./**/*.md', {
+      base: '../../../docs/pages',
+      eager: true,
+      import: 'default',
+      query: '?raw'
+    })
+  ).map(([file, text]) => [file.slice('./'.length), text])
 )

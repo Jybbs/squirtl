@@ -1,8 +1,8 @@
 import { createMarkdownRenderer } from 'vitepress'
-import { describe, expect, it }   from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { STORY, frontPage } from '../../../../docs/.vitepress/lib/markdown/story.ts'
-import { freshRenderer }    from '../../common/markdown.ts'
+import { freshRenderer } from '../../common/markdown.ts'
 
 /**
  * A front page in the shape `docs/pages/index.md` keeps, a heading, a tagline,
@@ -64,7 +64,11 @@ describe('frontPage', () => {
   })
 
   it('tells the story in the order the front page reads it', () => {
-    expect(STORY.map(chapter => chapter.name))
-      .toStrictEqual(['StoryReward', 'StorySees', 'StoryLearning', 'StoryRace'])
+    expect(STORY.map((chapter) => chapter.name)).toStrictEqual([
+      'StoryReward',
+      'StorySees',
+      'StoryLearning',
+      'StoryRace'
+    ])
   })
 })

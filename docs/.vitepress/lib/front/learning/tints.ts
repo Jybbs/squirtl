@@ -6,7 +6,7 @@ import * as identity from '../../identity/identity.ts'
  */
 function mix(a: string, b: string, t: number): string {
   const channels = identity.mixRgb(identity.rgbOf(a), identity.rgbOf(b), t)
-  return `#${channels.map(channel => channel.toString(16).padStart(2, '0')).join('')}`
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
 }
 
 /**
@@ -23,9 +23,9 @@ export function blendsOf(fills: readonly (readonly string[])[], steps: number): 
     const members = fills.filter((__, n) => stack & (1 << n))
     if (members.length === 0) return []
     return Array.from({ length: steps }, (__, step) => {
-      const at   = step / steps * members.length
+      const at = (step / steps) * members.length
       const from = Math.floor(at)
-      const to   = members[(from + 1) % members.length]!
+      const to = members[(from + 1) % members.length]!
       return members[from]!.map((fill, shade) => mix(fill, to[shade]!, at - from))
     })
   })
@@ -47,7 +47,7 @@ export function fillsOf(hue: identity.Hue): string[] {
  * successor's in the identity's order, wrapping from its end to its start.
  */
 export function walkHuesOf(walks: number): identity.Hue[] {
-  const order  = identity.IDENTITY.order as identity.Hue[]
+  const order = identity.IDENTITY.order as identity.Hue[]
   const latest = order.indexOf(identity.roleHue('agent'))
   return Array.from({ length: walks }, (_, n) => order[(latest + walks - 1 - n) % order.length]!)
 }

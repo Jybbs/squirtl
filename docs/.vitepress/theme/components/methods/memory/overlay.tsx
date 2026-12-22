@@ -1,12 +1,12 @@
 import { useTransition } from '@vueuse/core'
 import { type PropType, computed, defineComponent, nextTick, ref, watch } from 'vue'
 
-import type * as rooms            from '../../../../lib/game/rooms.ts'
-import { IDENTITY }               from '../../../../lib/identity/identity.ts'
+import type * as rooms from '../../../../lib/game/rooms.ts'
+import { IDENTITY } from '../../../../lib/identity/identity.ts'
 import { FLAG_BITS, TRACE, byte } from '../../../../lib/methods/memory.ts'
-import * as marks                 from '../../../../lib/methods/memory/marks.ts'
-import type { Frame }             from '../../../../lib/methods/memory/play.ts'
-import { useMotion }              from '../../../../lib/widgets/motion.ts'
+import * as marks from '../../../../lib/methods/memory/marks.ts'
+import type { Frame } from '../../../../lib/methods/memory/play.ts'
+import { useMotion } from '../../../../lib/widgets/motion.ts'
 
 /**
  * The parts of the overlay the key's entries set back, each entry's list in
@@ -29,34 +29,34 @@ const BOLD: readonly (Part | null)[] = [null, null, 'milestone', 'goal', 'bytes'
  * rule running from the square to the map's edge.
  */
 const BYTE_LABEL = {
-  'class'     : 'fill-denim-mark font-code font-semibold tabular-nums',
-  'font-size' : '13'
+  class: 'fill-denim-mark font-code font-semibold tabular-nums',
+  'font-size': '13'
 } as const
 
-const BYTE_RULE = { 'class': 'stroke-denim-mark', 'stroke-dasharray': '3 3', 'stroke-width': '1.5' } as const
+const BYTE_RULE = { class: 'stroke-denim-mark', 'stroke-dasharray': '3 3', 'stroke-width': '1.5' } as const
 
 /**
  * The stroke and the fill of a flag's site in each term's hue.
  */
 const SITE_HUES = {
-  goal      : { fill: 'fill-amethyst-mark', stroke: 'stroke-amethyst-mark' },
-  milestone : { fill: 'fill-heath-mark', stroke: 'stroke-heath-mark' },
-  novelty   : { fill: 'fill-fern-mark', stroke: 'stroke-fern-mark' }
+  goal: { fill: 'fill-amethyst-mark', stroke: 'stroke-amethyst-mark' },
+  milestone: { fill: 'fill-heath-mark', stroke: 'stroke-heath-mark' },
+  novelty: { fill: 'fill-fern-mark', stroke: 'stroke-fern-mark' }
 } as const
 
 /**
  * Reads the rectangle a flag's site takes on the map fitted at `fit`, its
  * square inset a unit or its whole row.
  */
-function siteBox(site: marks.Site, fit: marks.Fit): { height: number, width: number, x: number, y: number } {
+function siteBox(site: marks.Site, fit: marks.Fit): { height: number; width: number; x: number; y: number } {
   if (site.row !== undefined) {
     return { height: fit.cell, width: fit.width, x: fit.left, y: fit.top + site.row * fit.cell }
   }
   return {
-    height : fit.cell - 2,
-    width  : fit.cell - 2,
-    x      : fit.left + site.at![0] * fit.cell + 1,
-    y      : fit.top + site.at![1] * fit.cell + 1
+    height: fit.cell - 2,
+    width: fit.cell - 2,
+    x: fit.left + site.at![0] * fit.cell + 1,
+    y: fit.top + site.at![1] * fit.cell + 1
   }
 }
 
@@ -82,11 +82,11 @@ const widthOf = (lit: number | null, part: Part, base: number) =>
  */
 function drawSites(frame: Frame, fit: marks.Fit, lit: number | null) {
   const { flags } = TRACE[frame.row]!
-  return marks.SITES.filter(site => site.place === frame.place).map(site => {
-    const { term } = FLAG_BITS.find(each => each.flag === site.flag)!
-    const hues     = SITE_HUES[term]
-    const on       = flags.has(site.flag)
-    const box      = siteBox(site, fit)
+  return marks.SITES.filter((site) => site.place === frame.place).map((site) => {
+    const { term } = FLAG_BITS.find((each) => each.flag === site.flag)!
+    const hues = SITE_HUES[term]
+    const on = flags.has(site.flag)
+    const box = siteBox(site, fit)
     return (
       <g class={dimOf(lit, term as Part)} key={site.flag}>
         <rect
@@ -130,9 +130,9 @@ function drawTicks(fit: marks.Fit, lit: number | null) {
  */
 function drawBytes(fit: marks.Fit, target: rooms.Square, at: readonly [number, number], lit: number | null) {
   const { cell, left, top } = fit
-  const [x, y]              = at
-  const cx                  = left + (x + 0.5) * cell
-  const cy                  = top + (y + 0.5) * cell
+  const [x, y] = at
+  const cx = left + (x + 0.5) * cell
+  const cy = top + (y + 0.5) * cell
   return (
     <g class={dimOf(lit, 'bytes')}>
       <line {...BYTE_RULE} x1={cx} x2={cx} y1={top - 6} y2={cy} />
@@ -145,8 +145,12 @@ function drawBytes(fit: marks.Fit, target: rooms.Square, at: readonly [number, n
         x={left + x * cell}
         y={top + y * cell}
       />
-      <text {...BYTE_LABEL} text-anchor="middle" x={cx} y={top - 9}>{byte(target[0])}</text>
-      <text {...BYTE_LABEL} text-anchor="end" x={left - 9} y={cy + 4}>{byte(target[1])}</text>
+      <text {...BYTE_LABEL} text-anchor="middle" x={cx} y={top - 9}>
+        {byte(target[0])}
+      </text>
+      <text {...BYTE_LABEL} text-anchor="end" x={left - 9} y={cy + 4}>
+        {byte(target[1])}
+      </text>
     </g>
   )
 }
@@ -163,25 +167,31 @@ export const MemoryOverlay = defineComponent({
   name: 'MemoryOverlay',
 
   props: {
-    fit    : { required: true, type: Object as PropType<marks.Fit> },
-    frame  : { required: true, type: Object as PropType<Frame> },
-    lit    : { default: null, type: Number as PropType<number | null> },
-    target : { required: true, type: Array as unknown as PropType<rooms.Square> }
+    fit: { required: true, type: Object as PropType<marks.Fit> },
+    frame: { required: true, type: Object as PropType<Frame> },
+    lit: { default: null, type: Number as PropType<number | null> },
+    target: { required: true, type: Array as unknown as PropType<rooms.Square> }
   },
 
-  setup: props => {
+  setup: (props) => {
     const motion = useMotion()
-    const jump   = ref(false)
-    const ring   = useTransition(() => [props.target[0], props.target[1]], {
-      disabled : computed(() => !motion.value || jump.value),
-      duration : marks.TIMING.glide,
-      easing   : [...IDENTITY.motion.curve] as [number, number, number, number]
+    const jump = ref(false)
+    const ring = useTransition(() => [props.target[0], props.target[1]], {
+      disabled: computed(() => !motion.value || jump.value),
+      duration: marks.TIMING.glide,
+      easing: [...IDENTITY.motion.curve] as [number, number, number, number]
     })
 
-    watch(() => props.frame.place, () => {
-      jump.value = true
-      void nextTick(() => { jump.value = false })
-    }, { flush: 'sync' })
+    watch(
+      () => props.frame.place,
+      () => {
+        jump.value = true
+        void nextTick(() => {
+          jump.value = false
+        })
+      },
+      { flush: 'sync' }
+    )
 
     return () => (
       <svg

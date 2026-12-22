@@ -1,4 +1,4 @@
-import WORLD      from '../art/world.json' with { type: 'json' }
+import WORLD from '../art/world.json' with { type: 'json' }
 import { SQUARE } from '../game/screen.ts'
 
 /**
@@ -7,9 +7,9 @@ import { SQUARE } from '../game/screen.ts'
  * squares as every view the game draws does.
  */
 export interface City {
-  columns : number
-  rows    : number
-  top     : number
+  columns: number
+  rows: number
+  top: number
 }
 
 /**
@@ -41,12 +41,12 @@ const CITY: City = { columns: 5, rows: 5, top: 0 }
  * kept once, in reading order from the top left of the map inside the pad.
  */
 export function blocksOf(image: Pick<ImageData, 'data' | 'width'>, room: Room = WORLD.pallet): Origin[] {
-  const pad    = room.pad * SQUARE
+  const pad = room.pad * SQUARE
   const blocks = new Map<string, Origin>()
   for (let row = 0; row < room.h / 2; row++) {
     for (let column = 0; column < room.w / 2; column++) {
       const origin: Origin = [pad + column * BLOCK, pad + row * BLOCK]
-      const key            = Array.from({ length: BLOCK }, (_, line) => {
+      const key = Array.from({ length: BLOCK }, (_, line) => {
         const start = ((origin[1] + line) * image.width + origin[0]) * 4
         return image.data.subarray(start, start + BLOCK * 4).join()
       }).join(';')
@@ -77,16 +77,16 @@ export function cityOf(address: string, count: number, city: City = CITY): numbe
  * image those blocks were found in.
  */
 export function paintCity(
-  context : Pick<CanvasRenderingContext2D, 'drawImage'>,
-  image   : CanvasImageSource,
-  address : string,
-  blocks  : readonly Origin[],
-  city    : City = CITY
+  context: Pick<CanvasRenderingContext2D, 'drawImage'>,
+  image: CanvasImageSource,
+  address: string,
+  blocks: readonly Origin[],
+  city: City = CITY
 ): void {
   for (const [at, block] of cityOf(address, blocks.length, city).entries()) {
     const [x, y] = blocks[block]!
-    const left   = (at % city.columns) * BLOCK
-    const top    = city.top + Math.floor(at / city.columns) * BLOCK
+    const left = (at % city.columns) * BLOCK
+    const top = city.top + Math.floor(at / city.columns) * BLOCK
     context.drawImage(image, x, y, BLOCK, BLOCK, left, top, BLOCK, BLOCK)
   }
 }

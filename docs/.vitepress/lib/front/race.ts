@@ -1,18 +1,18 @@
-import { EPISODE, Episode }              from '../game/episode.ts'
-import { autoPress }                     from '../game/player.ts'
+import { EPISODE, Episode } from '../game/episode.ts'
+import { autoPress } from '../game/player.ts'
 import { type Random, pickFrom, seeded } from '../game/random.ts'
-import * as rooms                        from '../game/rooms.ts'
-import SETTINGS                          from '../rendered/settings.json' with { type: 'json' }
-import type { ChipContent, KeyFigures }  from '../widgets/chips.ts'
-import { count, counted }                from '../widgets/numbers.ts'
+import * as rooms from '../game/rooms.ts'
+import SETTINGS from '../rendered/settings.json' with { type: 'json' }
+import type { ChipContent, KeyFigures } from '../widgets/chips.ts'
+import { count, counted } from '../widgets/numbers.ts'
 
 /**
  * What one episode reached, whether it chose the starter and the steps it
  * played.
  */
 export interface Ending {
-  reached : boolean
-  steps   : number
+  reached: boolean
+  steps: number
 }
 
 /**
@@ -22,10 +22,10 @@ export interface Ending {
  * steps, from the first step to the episode's limit.
  */
 export interface Evaluating {
-  episodes : number
-  epsilon  : number
-  first    : number
-  stops    : number
+  episodes: number
+  epsilon: number
+  first: number
+  stops: number
 }
 
 /**
@@ -66,10 +66,10 @@ export interface Score extends PlayerChip {
  * and twenty stops.
  */
 export const EVALUATING: Evaluating = {
-  episodes : SETTINGS.evaluation.episodes,
-  epsilon  : SETTINGS.evaluation.epsilon,
-  first    : 1000,
-  stops    : 120
+  episodes: SETTINGS.evaluation.episodes,
+  epsilon: SETTINGS.evaluation.epsilon,
+  first: 1000,
+  stops: 120
 }
 
 /**
@@ -93,15 +93,17 @@ export const RACERS = ['agent', 'random'] as const
  * Each player's chip, its name beside the role whose hue marks it, in the order
  * `RACERS` lists the players.
  */
-export const PLAYERS: readonly PlayerChip[] = RACERS.map(role => ({ name: PLAYER_NAMES[role], role }))
+export const PLAYERS: readonly PlayerChip[] = RACERS.map((role) => ({ name: PLAYER_NAMES[role], role }))
 
 /**
  * Makes the agent's stand-in at the chance `epsilon` of a random press, which
  * otherwise walks the shortest way to each room's goal and to Squirtle's Poké
  * Ball.
  */
-const agentAt = (epsilon: number): Presser => (episode, random) =>
-  random() < epsilon ? pickFrom(PRESSES, random) : autoPress(episode, random, 0)
+const agentAt =
+  (epsilon: number): Presser =>
+  (episode, random) =>
+    random() < epsilon ? pickFrom(PRESSES, random) : autoPress(episode, random, 0)
 
 /**
  * Plays one episode from `seed` to the starter or the episode's limit, each
@@ -109,7 +111,7 @@ const agentAt = (epsilon: number): Presser => (episode, random) =>
  */
 function play(press: Presser, seed: number): Ending {
   const episode = new Episode()
-  const random  = seeded(seed)
+  const random = seeded(seed)
   while (!episode.done) episode.press(press(episode, random))
   return { reached: episode.flags.has('starter'), steps: episode.steps }
 }
@@ -125,7 +127,7 @@ const pressAtRandom: Presser = (_, random) => pickFrom(PRESSES, random)
  * power of ten across the stops from the first step to the episode's limit.
  */
 export function clockAt(stop: number, evaluating: Evaluating = EVALUATING): number {
-  return Math.round(10 ** (stop / evaluating.stops * Math.log10(EPISODE.limit)))
+  return Math.round(10 ** ((stop / evaluating.stops) * Math.log10(EPISODE.limit)))
 }
 
 /**
@@ -135,9 +137,11 @@ export function clockAt(stop: number, evaluating: Evaluating = EVALUATING): numb
  */
 export function describeStop(race: Race, stop: number, evaluating: Evaluating = EVALUATING): string {
   const now = clockAt(stop, evaluating)
-  return `${counted(now, 'step')}: the agent has reached the starter in `
-       + `${reachedBy(race.agent, now)} of ${evaluating.episodes} episodes and random presses in `
-       + `${reachedBy(race.random, now)}`
+  return (
+    `${counted(now, 'step')}: the agent has reached the starter in ` +
+    `${reachedBy(race.agent, now)} of ${evaluating.episodes} episodes and random presses in ` +
+    `${reachedBy(race.random, now)}`
+  )
 }
 
 /**
@@ -148,8 +152,8 @@ export function raceOf(evaluating: Evaluating = EVALUATING): Race {
   const agent = agentAt(evaluating.epsilon)
   const seeds = Array.from({ length: evaluating.episodes }, (_, n) => evaluating.first + n)
   return {
-    agent  : seeds.map(seed => play(agent, seed)),
-    random : seeds.map(seed => play(pressAtRandom, seed))
+    agent: seeds.map((seed) => play(agent, seed)),
+    random: seeds.map((seed) => play(pressAtRandom, seed))
   }
 }
 
@@ -158,7 +162,7 @@ export function raceOf(evaluating: Evaluating = EVALUATING): Race {
  * `now`.
  */
 export function reachedBy(outcomes: readonly Ending[], now: number): number {
-  return outcomes.filter(outcome => outcome.reached && outcome.steps <= now).length
+  return outcomes.filter((outcome) => outcome.reached && outcome.steps <= now).length
 }
 
 /**
@@ -169,7 +173,7 @@ export function reachedBy(outcomes: readonly Ending[], now: number): number {
 export function scoresOf(now: number, race: Race): Score[] {
   return PLAYERS.map(({ name, role }) => {
     const endings = race[role]
-    const steps   = stepsTo(endings)
+    const steps = stepsTo(endings)
     const reached = `${reachedBy(endings, now)} of ${endings.length}`
     return { figures: [reached, steps === null ? 'None' : count(Math.round(steps))], name, role }
   })
@@ -183,6 +187,6 @@ export function scoresOf(now: number, race: Race): Score[] {
  *   The mean, or `null` where no episode reached the starter.
  */
 export function stepsTo(outcomes: readonly Ending[]): number | null {
-  const steps = outcomes.filter(outcome => outcome.reached).map(outcome => outcome.steps)
+  const steps = outcomes.filter((outcome) => outcome.reached).map((outcome) => outcome.steps)
   return steps.length > 0 ? steps.reduce((sum, each) => sum + each, 0) / steps.length : null
 }

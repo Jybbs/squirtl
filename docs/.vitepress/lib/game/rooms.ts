@@ -23,10 +23,10 @@ export type Place = keyof typeof WORLD
  * table.
  */
 export interface Rules {
-  blocked : readonly Square[]
-  warps   : readonly Warp[]
-  balls?  : readonly Square[]
-  exits?  : readonly Warp[]
+  blocked: readonly Square[]
+  warps: readonly Warp[]
+  balls?: readonly Square[]
+  exits?: readonly Warp[]
 }
 
 /**
@@ -38,8 +38,8 @@ export type Square = readonly [x: number, y: number]
  * Where someone stands, a room and a square in it.
  */
 export interface Standing {
-  at    : Square
-  place : Place
+  at: Square
+  place: Place
 }
 
 /**
@@ -48,9 +48,9 @@ export interface Standing {
  * Down on.
  */
 export interface Warp {
-  arrive : Square
-  at     : Square
-  to     : Place
+  arrive: Square
+  at: Square
+  to: Place
 }
 
 /**
@@ -64,7 +64,15 @@ export const DIRECTIONS = ['up', 'down', 'left', 'right'] as const
  * table.
  */
 export const LAB_ENTRY: readonly Square[] = [
-  [5, 11], [5, 10], [5, 9], [5, 8], [5, 7], [5, 6], [5, 5], [5, 4], [5, 3]
+  [5, 11],
+  [5, 10],
+  [5, 9],
+  [5, 8],
+  [5, 7],
+  [5, 6],
+  [5, 5],
+  [5, 4],
+  [5, 3]
 ]
 
 /**
@@ -72,10 +80,10 @@ export const LAB_ENTRY: readonly Square[] = [
  * them.
  */
 export const MOVES: Readonly<Record<Direction, Square>> = {
-  down  : [0, 1],
-  left  : [-1, 0],
-  right : [1, 0],
-  up    : [0, -1]
+  down: [0, 1],
+  left: [-1, 0],
+  right: [1, 0],
+  up: [0, -1]
 }
 
 /**
@@ -89,8 +97,22 @@ export const NORTH_EDGE = 1
  * the north edge to the lab's door.
  */
 export const OAK_LEADS = [
-  [10, 1], [10, 2], [10, 3], [10, 4], [10, 5], [10, 6], [10, 7], [9, 7], [9, 8], [9, 9], [9, 10], [9, 11],
-  [9, 12], [10, 12], [11, 12], [12, 12]
+  [10, 1],
+  [10, 2],
+  [10, 3],
+  [10, 4],
+  [10, 5],
+  [10, 6],
+  [10, 7],
+  [9, 7],
+  [9, 8],
+  [9, 9],
+  [9, 10],
+  [9, 11],
+  [9, 12],
+  [10, 12],
+  [11, 12],
+  [12, 12]
 ] as const satisfies readonly Square[]
 
 /**
@@ -102,13 +124,36 @@ export const OAK_LEADS = [
  * to 5, 6.
  */
 export const RULES = {
-  bedroom : { blocked: [], warps: [{ arrive: [7, 1], at: [7, 1], to: 'house' }] },
-  lab     : { balls: [[6, 3], [7, 3], [8, 3]], blocked: [[5, 2], [4, 3], [6, 3], [7, 3], [8, 3]], warps: [] },
-  pallet  : { blocked: [[12, 11], [13, 5]], warps: [{ arrive: [2, 7], at: [5, 5], to: 'house' }] },
-  house   : {
-    blocked : [[5, 4]],
-    exits   : [{ arrive: [5, 6], at: [2, 7], to: 'pallet' }, { arrive: [5, 6], at: [3, 7], to: 'pallet' }],
-    warps   : [{ arrive: [7, 1], at: [7, 1], to: 'bedroom' }]
+  bedroom: { blocked: [], warps: [{ arrive: [7, 1], at: [7, 1], to: 'house' }] },
+  lab: {
+    balls: [
+      [6, 3],
+      [7, 3],
+      [8, 3]
+    ],
+    blocked: [
+      [5, 2],
+      [4, 3],
+      [6, 3],
+      [7, 3],
+      [8, 3]
+    ],
+    warps: []
+  },
+  pallet: {
+    blocked: [
+      [12, 11],
+      [13, 5]
+    ],
+    warps: [{ arrive: [2, 7], at: [5, 5], to: 'house' }]
+  },
+  house: {
+    blocked: [[5, 4]],
+    exits: [
+      { arrive: [5, 6], at: [2, 7], to: 'pallet' },
+      { arrive: [5, 6], at: [3, 7], to: 'pallet' }
+    ],
+    warps: [{ arrive: [7, 1], at: [7, 1], to: 'bedroom' }]
   }
 } as const satisfies Readonly<Record<Place, Rules>>
 
@@ -123,9 +168,9 @@ export const BUTTONS = [...DIRECTIONS, 'a', 'b'] as const
  * there.
  */
 export function ballAhead(from: Standing, facing: Direction): Square | undefined {
-  const ahead        = neighbor(from.at, facing)
+  const ahead = neighbor(from.at, facing)
   const rules: Rules = RULES[from.place]
-  return rules.balls?.find(ball => same(ball, ahead))
+  return rules.balls?.find((ball) => same(ball, ahead))
 }
 
 /**
@@ -148,7 +193,7 @@ export function neighbor(at: Square, direction: Direction): Square {
  * grid marks walkable and nothing in the room blocks.
  */
 export function passable(at: Square, place: Place): boolean {
-  return WORLD[place].walk[at[1]]?.[at[0]] === '1' && !RULES[place].blocked.some(cell => same(cell, at))
+  return WORLD[place].walk[at[1]]?.[at[0]] === '1' && !RULES[place].blocked.some((cell) => same(cell, at))
 }
 
 /**
@@ -159,8 +204,8 @@ export function passable(at: Square, place: Place): boolean {
  */
 export function routeMoves(from: Standing, to: Square): Direction[] {
   const width = WORLD[from.place].w
-  const key   = ([x, y]: Square): number => y * width + x
-  const back  = new Map<number, readonly [Square, Direction] | null>([[key(from.at), null]])
+  const key = ([x, y]: Square): number => y * width + x
+  const back = new Map<number, readonly [Square, Direction] | null>([[key(from.at), null]])
   const queue = [from.at]
   // Reads each square the queue gains while the loop runs.
   for (const at of queue) {
@@ -191,7 +236,9 @@ export function same(a: Square, b: Square): boolean {
  */
 export function warpOf(from: Standing, direction: Direction): Warp | undefined {
   const rules: Rules = RULES[from.place]
-  const ahead        = neighbor(from.at, direction)
-  return (direction === 'down' ? rules.exits?.find(exit => same(exit.at, from.at)) : undefined)
-      ?? rules.warps.find(warp => same(warp.at, ahead))
+  const ahead = neighbor(from.at, direction)
+  return (
+    (direction === 'down' ? rules.exits?.find((exit) => same(exit.at, from.at)) : undefined) ??
+    rules.warps.find((warp) => same(warp.at, ahead))
+  )
 }

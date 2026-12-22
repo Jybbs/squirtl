@@ -1,5 +1,5 @@
 import { type MaybeElementRef, useElementSize } from '@vueuse/core'
-import { type ComputedRef, computed }           from 'vue'
+import { type ComputedRef, computed } from 'vue'
 
 import { IDENTITY } from '../identity/identity.ts'
 

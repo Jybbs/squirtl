@@ -1,9 +1,9 @@
-import * as sprites               from '../../drawing/sprites.ts'
-import { frameFor }               from '../../game/actors.ts'
-import { type Stance, stanceAt }  from '../../game/gait.ts'
+import * as sprites from '../../drawing/sprites.ts'
+import { frameFor } from '../../game/actors.ts'
+import { type Stance, stanceAt } from '../../game/gait.ts'
 import type { Direction, Square } from '../../game/rooms.ts'
-import * as screen                from '../../game/screen.ts'
-import type { Footing }           from '../learning.ts'
+import * as screen from '../../game/screen.ts'
+import type { Footing } from '../learning.ts'
 
 /**
  * A bubble Blue shows over his head, the question bubble while the coin chooses
@@ -18,16 +18,40 @@ export type Emote = keyof typeof EMOTES
  */
 export const EMOTES = {
   question: [
-    '0001111111111000', '0013333333333100', '0131111111111310', '1311333333331131',
-    '1313331111333131', '1313331111333131', '1311111333331131', '1311111331111131',
-    '1311111111111131', '1311111331111131', '1311111331111131', '0131111111111310',
-    '0013333333333100', '0001111133111000', '0000000131000000', '0000000110000000'
+    '0001111111111000',
+    '0013333333333100',
+    '0131111111111310',
+    '1311333333331131',
+    '1313331111333131',
+    '1313331111333131',
+    '1311111333331131',
+    '1311111331111131',
+    '1311111111111131',
+    '1311111331111131',
+    '1311111331111131',
+    '0131111111111310',
+    '0013333333333100',
+    '0001111133111000',
+    '0000000131000000',
+    '0000000110000000'
   ],
   shock: [
-    '0001111111111000', '0013333333333100', '0131111111111310', '1311111331111131',
-    '1311111331111131', '1311111331111131', '1311111331111131', '1311111331111131',
-    '1311111111111131', '1311111331111131', '1311111331111131', '0131111111111310',
-    '0013333333333100', '0001111133111000', '0000000131000000', '0000000110000000'
+    '0001111111111000',
+    '0013333333333100',
+    '0131111111111310',
+    '1311111331111131',
+    '1311111331111131',
+    '1311111331111131',
+    '1311111331111131',
+    '1311111331111131',
+    '1311111111111131',
+    '1311111331111131',
+    '1311111331111131',
+    '0131111111111310',
+    '0013333333333100',
+    '0001111133111000',
+    '0000000131000000',
+    '0000000110000000'
   ]
 } as const satisfies Record<string, sprites.Grid>
 
@@ -35,8 +59,8 @@ export const EMOTES = {
  * Each bubble split into the runs it draws, once as the module loads.
  */
 export const emoteRuns: Readonly<Record<Emote, readonly sprites.Run[]>> = {
-  question : sprites.runsOf(EMOTES.question),
-  shock    : sprites.runsOf(EMOTES.shock)
+  question: sprites.runsOf(EMOTES.question),
+  shock: sprites.runsOf(EMOTES.shock)
 }
 
 /**
@@ -44,18 +68,18 @@ export const emoteRuns: Readonly<Record<Emote, readonly sprites.Run[]>> = {
  * latest press took him to, beside the way he faces and the bubble over him.
  */
 export class Walker {
-  bubble : Emote | null = 'question'
-  facing : Direction    = 'down'
+  bubble: Emote | null = 'question'
+  facing: Direction = 'down'
 
-  readonly #from : [number, number]
-  readonly #to   : [number, number]
-  #span          = 0
-  #stances       : readonly Stance[] | null = null
-  #t             = 1
+  readonly #from: [number, number]
+  readonly #to: [number, number]
+  #span = 0
+  #stances: readonly Stance[] | null = null
+  #t = 1
 
   constructor(at: Square) {
     this.#from = [...at]
-    this.#to   = [...at]
+    this.#to = [...at]
   }
 
   /**
@@ -112,10 +136,10 @@ export class Walker {
     this.#from[0] = this.x
     this.#from[1] = this.y
     Object.assign(this.#to, footing.at)
-    this.#span    = span
+    this.#span = span
     this.#stances = span > 0 && !arrived ? stances : null
-    this.#t       = span > 0 ? 0 : 1
-    this.facing   = arrived ? 'down' : footing.facing
-    this.bubble   = arrived ? 'shock' : footing.sure ? null : 'question'
+    this.#t = span > 0 ? 0 : 1
+    this.facing = arrived ? 'down' : footing.facing
+    this.bubble = arrived ? 'shock' : footing.sure ? null : 'question'
   }
 }

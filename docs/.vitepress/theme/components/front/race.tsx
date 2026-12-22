@@ -1,17 +1,17 @@
 import { defineComponent, ref, useId } from 'vue'
 
 import { useRace, useRaceClock } from '../../../lib/front/race/chart.ts'
-import * as race                 from '../../../lib/front/race.ts'
-import { Key }                   from '../kit/key.tsx'
-import { OVER, Slider }          from '../kit/slider.tsx'
-import { drawRace }              from './race/chart.tsx'
+import * as race from '../../../lib/front/race.ts'
+import { Key } from '../kit/key.tsx'
+import { OVER, Slider } from '../kit/slider.tsx'
+import { drawRace } from './race/chart.tsx'
 
 /**
  * The words the widget sets, the key's label and the heads over its figures.
  */
 const WORDS = {
-  heads : ['Reached it', 'Steps to it'] as const,
-  key   : 'Episodes that have reached the starter'
+  heads: ['Reached it', 'Steps to it'] as const,
+  key: 'Episodes that have reached the starter'
 }
 
 /**
@@ -23,13 +23,13 @@ const WORDS = {
  * keys setting the step, and a mouse resting on it holding the clock.
  */
 export const StoryRace = defineComponent({
-  name  : 'StoryRace',
-  setup : () => {
-    const box   = ref<HTMLElement>()
-    const clip  = useId()
+  name: 'StoryRace',
+  setup: () => {
+    const box = ref<HTMLElement>()
+    const clip = useId()
     const drawn = race.raceOf()
-    const root  = ref<HTMLElement>()
-    const plot  = useRace(box, drawn)
+    const root = ref<HTMLElement>()
+    const plot = useRace(box, drawn)
     const clock = useRaceClock(drawn, root)
 
     return () => (

@@ -1,21 +1,21 @@
 import { defineComponent, ref, useId } from 'vue'
 
 import { type Curve, type Curves, PLOTTING, useCurves } from '../../../lib/results/curves.ts'
-import { CURVES }                                       from '../../../lib/results/legend.ts'
-import { SILHOUETTES, glyphOf }                         from '../../../lib/results/marks.ts'
-import * as results                                     from '../../../lib/results/results.ts'
-import { HUES, ROLES }                                  from '../kit/hues.ts'
-import { Key }                                          from '../kit/key.tsx'
-import * as plots                                       from '../kit/plots.tsx'
-import { LABEL }                                        from '../kit/widget.ts'
+import { CURVES } from '../../../lib/results/legend.ts'
+import { SILHOUETTES, glyphOf } from '../../../lib/results/marks.ts'
+import * as results from '../../../lib/results/results.ts'
+import { HUES, ROLES } from '../kit/hues.ts'
+import { Key } from '../kit/key.tsx'
+import * as plots from '../kit/plots.tsx'
+import { LABEL } from '../kit/widget.ts'
 
 /**
  * The words the widget sets, the heads over the key's figures and the label
  * over the toggles.
  */
 const WORDS = {
-  heads : ['Reached it', 'Beats random'] as const,
-  runs  : 'Runs, as many as you like'
+  heads: ['Reached it', 'Beats random'] as const,
+  runs: 'Runs, as many as you like'
 }
 
 /**
@@ -24,11 +24,11 @@ const WORDS = {
  * in its agent's hue while pressed.
  */
 const PARTS = {
-  group : 'results-toggles grid gap-2',
-  item  : 'results-toggle focus-ring grid items-center gap-2 rounded-2 py-2 pr-3 pl-2 text-left',
-  mark  : 'grid size-6 place-items-center *:size-4',
-  name  : 'font-code text-label leading-snug font-semibold tracking-caps whitespace-nowrap uppercase',
-  value : 'text-right font-code text-small leading-none font-medium tabular-nums'
+  group: 'results-toggles grid gap-2',
+  item: 'results-toggle focus-ring grid items-center gap-2 rounded-2 py-2 pr-3 pl-2 text-left',
+  mark: 'grid size-6 place-items-center *:size-4',
+  name: 'font-code text-label leading-snug font-semibold tracking-caps whitespace-nowrap uppercase',
+  value: 'text-right font-code text-small leading-none font-medium tabular-nums'
 }
 
 /**
@@ -88,38 +88,41 @@ function drawToggle(group: results.Group, props: object, pressed: boolean) {
  * under `docs/runs/`.
  */
 export const ResultsCurves = defineComponent({
-  name  : 'ResultsCurves',
-  setup : () => {
+  name: 'ResultsCurves',
+  setup: () => {
     const box = ref<HTMLElement>()
-    const id  = useId()
+    const id = useId()
     const { curves, groups, random, toggles, traces, width } = useCurves(box)
 
-    return () => groups.length === 0 || random === null ? null : (
-      <div class="@container grid gap-4">
-        <div class="grid gap-2">
-          <span class={LABEL}>{WORDS.runs}</span>
-          <div {...toggles.root.value} aria-label={WORDS.runs} class={PARTS.group}>
-            {groups.map(group =>
-              drawToggle(group, toggles.item(group.id), toggles.pressed.value.has(group.id)))}
+    return () =>
+      groups.length === 0 || random === null ? null : (
+        <div class="@container grid gap-4">
+          <div class="grid gap-2">
+            <span class={LABEL}>{WORDS.runs}</span>
+            <div {...toggles.root.value} aria-label={WORDS.runs} class={PARTS.group}>
+              {groups.map((group) =>
+                drawToggle(group, toggles.item(group.id), toggles.pressed.value.has(group.id))
+              )}
+            </div>
           </div>
+          <div class="relative h-results-plot" ref={box}>
+            <svg {...plots.SVG} viewBox={`0 0 ${width.value} ${PLOTTING.height}`}>
+              {plots.drawAxis(curves.value.grid)}
+              {curves.value.labels.map((label) => plots.drawLabel(label))}
+              {curves.value.titles.map((title) => plots.drawLabel(title, plots.TITLE))}
+              <path
+                class={['fill-none', ROLES.random.stroke]}
+                d={`M${curves.value.frame.x(0, 1)},${curves.value.baseline}H${curves.value.frame.end}`}
+                {...plots.CURVE}
+              />
+              {curves.value.lines.map((line, n) =>
+                drawCurve(line, curves.value, traces[n]!.value, `${id}-${n}`)
+              )}
+            </svg>
+          </div>
+          <Key entries={CURVES} />
+          <Key entries={results.figuresOf(groups, random, toggles.pressed.value)} heads={WORDS.heads} />
         </div>
-        <div class="relative h-results-plot" ref={box}>
-          <svg {...plots.SVG} viewBox={`0 0 ${width.value} ${PLOTTING.height}`}>
-            {plots.drawAxis(curves.value.grid)}
-            {curves.value.labels.map(label => plots.drawLabel(label))}
-            {curves.value.titles.map(title => plots.drawLabel(title, plots.TITLE))}
-            <path
-              class={['fill-none', ROLES.random.stroke]}
-              d={`M${curves.value.frame.x(0, 1)},${curves.value.baseline}H${curves.value.frame.end}`}
-              {...plots.CURVE}
-            />
-            {curves.value.lines.map((line, n) =>
-              drawCurve(line, curves.value, traces[n]!.value, `${id}-${n}`))}
-          </svg>
-        </div>
-        <Key entries={CURVES} />
-        <Key entries={results.figuresOf(groups, random, toggles.pressed.value)} heads={WORDS.heads} />
-      </div>
-    )
+      )
   }
 })

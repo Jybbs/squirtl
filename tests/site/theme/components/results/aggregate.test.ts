@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, enableAutoUnmount, mount }                        from '@vue/test-utils'
+import { type VueWrapper, enableAutoUnmount, mount } from '@vue/test-utils'
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSSRApp, h, nextTick }                                          from 'vue'
-import { renderToString }                                                     from 'vue/server-renderer'
+import { createSSRApp, h, nextTick } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 
 import * as browser from '../../../common/browser.ts'
 
@@ -12,20 +12,21 @@ import * as browser from '../../../common/browser.ts'
  */
 const held = vi.hoisted(() => ({ runs: true }))
 
-vi.mock('../../../../../docs/.vitepress/lib/results/results.ts', async original => {
+vi.mock('../../../../../docs/.vitepress/lib/results/results.ts', async (original) => {
   const module = await original<typeof import('../../../../../docs/.vitepress/lib/results/results.ts')>()
-  const none   = { comparisons: [], random: null, runs: [] }
-  const shown  = () => (held.runs ? module.COMMITTED : none) as typeof module.COMMITTED
+  const none = { comparisons: [], random: null, runs: [] }
+  const shown = () => (held.runs ? module.COMMITTED : none) as typeof module.COMMITTED
   return {
     ...module,
-    get COMMITTED() { return shown() },
+    get COMMITTED() {
+      return shown()
+    },
     groupsOf: (results = shown()) => module.groupsOf(results)
   }
 })
 
-const { ResultsAggregate } = await import(
-  '../../../../../docs/.vitepress/theme/components/results/aggregate.tsx'
-)
+const { ResultsAggregate } =
+  await import('../../../../../docs/.vitepress/theme/components/results/aggregate.tsx')
 
 enableAutoUnmount(afterEach)
 
@@ -34,8 +35,8 @@ enableAutoUnmount(afterEach)
  * animation an element plays.
  */
 interface Mounted {
-  played  : MockInstance<Element['animate']>
-  wrapper : VueWrapper
+  played: MockInstance<Element['animate']>
+  wrapper: VueWrapper
 }
 
 /**
@@ -44,9 +45,9 @@ interface Mounted {
  */
 async function mounted(width = 688): Promise<Mounted> {
   const animation = { cancel: () => {} } as unknown as Animation
-  const played    = vi.spyOn(Element.prototype, 'animate').mockReturnValue(animation)
-  const resize    = browser.stubSize()
-  const wrapper   = mount(ResultsAggregate, { attachTo: document.body })
+  const played = vi.spyOn(Element.prototype, 'animate').mockReturnValue(animation)
+  const resize = browser.stubSize()
+  const wrapper = mount(ResultsAggregate, { attachTo: document.body })
   await nextTick()
   resize(width, 240)
   await nextTick()
@@ -58,7 +59,7 @@ async function mounted(width = 688): Promise<Mounted> {
  * from.
  */
 const runGroupsOf = (wrapper: VueWrapper) =>
-  wrapper.findAll('svg g').filter(group => group.attributes('style')?.includes('transition-delay'))
+  wrapper.findAll('svg g').filter((group) => group.attributes('style')?.includes('transition-delay'))
 
 /**
  * Reads every switch of a seed.
@@ -68,10 +69,10 @@ const switchesOf = (wrapper: VueWrapper) => wrapper.findAll('ul[aria-label="Seed
 /**
  * Reads every line of text the drawing sets.
  */
-const textsOf = (wrapper: VueWrapper) => wrapper.findAll('svg text').map(text => text.text())
+const textsOf = (wrapper: VueWrapper) => wrapper.findAll('svg text').map((text) => text.text())
 
 beforeEach(() => {
-  held.runs                = true
+  held.runs = true
   browser.preference.value = 'reduce'
 })
 
@@ -82,8 +83,14 @@ describe('ResultsAggregate', () => {
   })
 
   it('draws each group’s name, start, and share, and random presses’ figures', async () => {
-    expect(textsOf((await mounted()).wrapper).slice(3, 9))
-      .toStrictEqual(['Random presses 21% [14, 31]', 'DQN', 'Bedroom', '0%', '[0, 0]', 'PPO'])
+    expect(textsOf((await mounted()).wrapper).slice(3, 9)).toStrictEqual([
+      'Random presses 21% [14, 31]',
+      'DQN',
+      'Bedroom',
+      '0%',
+      '[0, 0]',
+      'PPO'
+    ])
   })
 
   it.each([
@@ -94,10 +101,10 @@ describe('ResultsAggregate', () => {
   })
 
   it('takes over the markup the server renders, each figure in a node of its own', async () => {
-    const widget   = { render: () => h(ResultsAggregate) }
+    const widget = { render: () => h(ResultsAggregate) }
     const hydrated = createSSRApp(widget)
-    const root     = document.createElement('div')
-    const warned   = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const root = document.createElement('div')
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {})
     root.innerHTML = await renderToString(createSSRApp(widget))
     document.body.append(root)
     hydrated.mount(root)
@@ -111,7 +118,6 @@ describe('ResultsAggregate', () => {
       /^Deep Q-network \(DQN\), from the bedroom: interquartile mean 0%, 95% interval 0 to 0% over 5 runs, /u
     )
   })
-
 })
 
 describe('ResultsAggregate’s seeds', () => {
@@ -121,7 +127,7 @@ describe('ResultsAggregate’s seeds', () => {
     expect([
       wrapper.get('span').text(),
       textsOf(wrapper)[3],
-      runGroupsOf(wrapper).filter(run => run.find('.fill-quiet').exists()).length
+      runGroupsOf(wrapper).filter((run) => run.find('.fill-quiet').exists()).length
     ]).toStrictEqual(['Seeds kept, 4 runs each', 'Random presses 18% [13, 27]', 5])
   })
 
@@ -133,13 +139,15 @@ describe('ResultsAggregate’s seeds', () => {
     await three!.trigger('click')
     await four!.trigger('click')
     await five!.trigger('click')
-    expect([wrapper.get('span').text(), textsOf(wrapper)[3]])
-      .toStrictEqual(['Seeds kept, 1 run each', 'Random presses 20%'])
+    expect([wrapper.get('span').text(), textsOf(wrapper)[3]]).toStrictEqual([
+      'Seeds kept, 1 run each',
+      'Random presses 20%'
+    ])
   })
 
   it('leaves a seed out from a press on its run in a column, and keeps it again from a second', async () => {
     const { wrapper } = await mounted()
-    const pressed     = () => switchesOf(wrapper).map(each => each.attributes('aria-pressed'))
+    const pressed = () => switchesOf(wrapper).map((each) => each.attributes('aria-pressed'))
     await runGroupsOf(wrapper)[0]!.trigger('click')
     const once = pressed()
     await runGroupsOf(wrapper)[0]!.trigger('click')
@@ -157,14 +165,14 @@ describe('ResultsAggregate’s switch keys', () => {
     ['nowhere on the cross axis below it', 300, 'horizontal', 'ArrowDown', 0]
   ])('moves focus through the switches %s', async (_, width, orientation, key, focused) => {
     const { wrapper } = await mounted(width)
-    const switches    = switchesOf(wrapper)
-    const first       = switches[0]!.element as HTMLElement
+    const switches = switchesOf(wrapper)
+    const first = switches[0]!.element as HTMLElement
     first.focus()
     await switches[0]!.trigger('keydown', { key })
     await new Promise(requestAnimationFrame)
     expect([
       wrapper.get('ul[aria-label="Seeds kept"]').attributes('data-orientation'),
-      switches.findIndex(each => each.element === document.activeElement)
+      switches.findIndex((each) => each.element === document.activeElement)
     ]).toStrictEqual([orientation, focused])
   })
 })
@@ -179,10 +187,12 @@ describe('ResultsAggregate’s motion', () => {
     played.mockClear()
     await switchesOf(wrapper)[3]!.trigger('click')
     await nextTick()
-    expect(Map.groupBy(played.mock.contexts, each => (each as Element).tagName)).toStrictEqual(new Map([
-      ['BUTTON', [expect.anything()]],
-      ['g', Array.from({ length: 6 }, () => expect.anything())]
-    ]))
+    expect(Map.groupBy(played.mock.contexts, (each) => (each as Element).tagName)).toStrictEqual(
+      new Map([
+        ['BUTTON', [expect.anything()]],
+        ['g', Array.from({ length: 6 }, () => expect.anything())]
+      ])
+    )
   })
 
   it('settles random presses’ band two thirds of the way through its glide', async () => {
@@ -190,7 +200,7 @@ describe('ResultsAggregate’s motion', () => {
     played.mockClear()
     await switchesOf(wrapper)[3]!.trigger('click')
     await nextTick()
-    const band = played.mock.contexts.findIndex(each => (each as Element).classList.contains('text-random'))
+    const band = played.mock.contexts.findIndex((each) => (each as Element).classList.contains('text-random'))
     expect(played.mock.calls[band]![1]).toStrictEqual({ delay: 400, duration: 450, easing: 'ease-out' })
   })
 
@@ -203,7 +213,6 @@ describe('ResultsAggregate’s motion', () => {
     const hop = played.mock.calls.find((_, n) => (played.mock.contexts[n] as Element).tagName === 'BUTTON')
     expect((hop![0] as Keyframe[]).length).toBe(4)
   })
-
 })
 
 describe('ResultsAggregate’s switch presses', () => {
@@ -226,7 +235,7 @@ describe('ResultsAggregate’s switch presses', () => {
 
   it('springs a held switch back once it is let go, and a switch never held not at all', async () => {
     const { played, wrapper } = await mounted()
-    const [first, second]     = switchesOf(wrapper)
+    const [first, second] = switchesOf(wrapper)
     await first!.trigger('pointerdown', { button: 0 })
     await first!.trigger('pointerdown', { button: 0 })
     await first!.trigger('pointerup')
