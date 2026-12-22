@@ -1,10 +1,10 @@
 import type { MaybeElementRef } from '@vueuse/core'
-import { onMounted, ref }       from 'vue'
+import { onMounted, ref } from 'vue'
 
 import { type Canvas, useCanvasLoop } from '../../widgets/frames.ts'
-import { useMotion }                  from '../../widgets/motion.ts'
-import { type Playback, useScrub }    from '../../widgets/scrub.ts'
-import * as reward                    from '../reward.ts'
+import { useMotion } from '../../widgets/motion.ts'
+import { type Playback, useScrub } from '../../widgets/scrub.ts'
+import * as reward from '../reward.ts'
 
 /**
  * The name a screen reader reads for the climb the widget's slider runs along.
@@ -21,10 +21,10 @@ const SLIDER = 'The return across the episode, which shows the screen at any ste
  *   the reader asks for reduced motion.
  */
 function useScreen(canvas: Canvas, showing: reward.Showing): (span: number) => void {
-  const animate         = useMotion()
+  const animate = useMotion()
   const { paint, wake } = useCanvasLoop(canvas, {
-    advance : elapsed => showing.screen.advance(elapsed),
-    draw    : context => showing.screen.draw(context)
+    advance: (elapsed) => showing.screen.advance(elapsed),
+    draw: (context) => showing.screen.draw(context)
   })
 
   onMounted(() => {
@@ -32,7 +32,7 @@ function useScreen(canvas: Canvas, showing: reward.Showing): (span: number) => v
     showing.images.whenReady(paint)
   })
 
-  return span => {
+  return (span) => {
     if (!animate.value) {
       showing.screen.snap()
       paint()
@@ -50,8 +50,8 @@ function useScreen(canvas: Canvas, showing: reward.Showing): (span: number) => v
  * it points to.
  */
 export function useEpisode(canvas: Canvas, root: MaybeElementRef, showing: reward.Showing): Playback {
-  const at                = ref(0)
-  const glide             = useScreen(canvas, showing)
+  const at = ref(0)
+  const glide = useScreen(canvas, showing)
   const { player, trace } = showing
 
   const show = (span: number) => {
@@ -60,11 +60,11 @@ export function useEpisode(canvas: Canvas, root: MaybeElementRef, showing: rewar
   }
 
   const scrub = useScrub(root, reward.playingOf(player, show), {
-    at       : at,
-    count    : trace.length,
-    describe : step => reward.describeStep(trace, step),
-    label    : SLIDER,
-    seek     : step => {
+    at: at,
+    count: trace.length,
+    describe: (step) => reward.describeStep(trace, step),
+    label: SLIDER,
+    seek: (step) => {
       player.seek(step)
       show(0)
     }

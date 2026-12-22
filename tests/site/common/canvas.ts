@@ -4,23 +4,23 @@ import { vi } from 'vitest'
  * One circle a drawing filled, beside the fill and the opacity it took.
  */
 export interface Arc {
-  alpha  : number
-  fill   : string
-  radius : number
-  x      : number
-  y      : number
+  alpha: number
+  fill: string
+  radius: number
+  x: number
+  y: number
 }
 
 /**
  * One rectangle a drawing filled, beside the fill and the opacity it took.
  */
 export interface Mark {
-  alpha  : number
-  fill   : string
-  height : number
-  width  : number
-  x      : number
-  y      : number
+  alpha: number
+  fill: string
+  height: number
+  width: number
+  x: number
+  y: number
 }
 
 /**
@@ -30,14 +30,14 @@ export interface Mark {
  * and that reads every view back blank.
  */
 export class Recorder {
-  arcs                  : Arc[]                                 = []
-  fillStyle             : CanvasRenderingContext2D['fillStyle'] = ''
-  globalAlpha           = 1
+  arcs: Arc[] = []
+  fillStyle: CanvasRenderingContext2D['fillStyle'] = ''
+  globalAlpha = 1
   imageSmoothingEnabled = true
-  marks                 : Mark[]                                = []
+  marks: Mark[] = []
 
-  readonly images : unknown[][] = []
-  readonly views  : ImageData[] = []
+  readonly images: unknown[][] = []
+  readonly views: ImageData[] = []
 
   #path: Pick<Arc, 'radius' | 'x' | 'y'> | null = null
 
@@ -59,7 +59,7 @@ export class Recorder {
    * Empties the circles and the rectangles recorded so far.
    */
   clearRect(): void {
-    this.arcs  = []
+    this.arcs = []
     this.marks = []
   }
 

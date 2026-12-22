@@ -1,4 +1,4 @@
-import type { Place }                     from '../../../lib/game/rooms.ts'
+import type { Place } from '../../../lib/game/rooms.ts'
 import { type DrawsComparison, pressesText } from '../../../lib/results/draws.ts'
 import {
   ROOM_MODELS,
@@ -6,23 +6,23 @@ import {
   TOTAL_FOUR_ROOM_TILES,
   roomCountAt,
   roomPctAt
-}                                            from '../../../lib/results/draws-rooms.ts'
-import { Chip }                              from '../kit/chip.tsx'
+} from '../../../lib/results/draws-rooms.ts'
+import { Chip } from '../kit/chip.tsx'
 import { IconPause, IconPlay, RoomGridCanvas } from './draws-canvas.tsx'
 
 /**
  * Shared render state passed to each section builder of `ResultsDraws`.
  */
 export interface DeckState {
-  activeRoom   : Place
-  activeSeed   : number | null
-  clockPresses : number
-  comparison   : DrawsComparison
-  endSquares   : readonly [number, number]
-  playing      : boolean
-  roomTotals   : readonly [number, number]
-  scheme       : 'dark' | 'light'
-  sliderVal    : number
+  activeRoom: Place
+  activeSeed: number | null
+  clockPresses: number
+  comparison: DrawsComparison
+  endSquares: readonly [number, number]
+  playing: boolean
+  roomTotals: readonly [number, number]
+  scheme: 'dark' | 'light'
+  sliderVal: number
 }
 
 /**
@@ -57,9 +57,7 @@ function drawKpis(state: DeckState) {
         <dd class="results-draws-num text-ink">{data.verdict.p}</dd>
       </div>
       <div class="results-draws-kpi">
-        <dt class="results-draws-cap text-quiet">
-          {k === null ? 'MEDIAN SQ' : `S${data.seeds[k]} SQ`}
-        </dt>
+        <dt class="results-draws-cap text-quiet">{k === null ? 'MEDIAN SQ' : `S${data.seeds[k]} SQ`}</dt>
         <dd class="results-draws-num">
           <span class="text-denim-text">{dEnd}</span>
           <span class="text-quiet">/</span>
@@ -73,11 +71,7 @@ function drawKpis(state: DeckState) {
 /**
  * Draws the slim studio header with verdict chips, inline KPIs, and press clock.
  */
-export function drawHeader(
-  state      : DeckState,
-  togglePlay : () => void,
-  onScrub    : (ev: Event) => void
-) {
+export function drawHeader(state: DeckState, togglePlay: () => void, onScrub: (ev: Event) => void) {
   const { clockPresses, comparison: data, playing, sliderVal } = state
   const endLabel = pressesText(data.end)
   return (
@@ -119,10 +113,10 @@ export function drawHeader(
 function drawRoomTab(rm: RoomModel, state: DeckState, onSelect: (key: Place) => void) {
   const { activeRoom, activeSeed: k, clockPresses, comparison: data, scheme } = state
   const selected = activeRoom === rm.key
-  const dSq      = roomCountAt(rm, 0, clockPresses, k, data)
-  const rSq      = roomCountAt(rm, 1, clockPresses, k, data)
-  const dPct     = roomPctAt(rm, 0, clockPresses, k, data)
-  const rPct     = roomPctAt(rm, 1, clockPresses, k, data)
+  const dSq = roomCountAt(rm, 0, clockPresses, k, data)
+  const rSq = roomCountAt(rm, 1, clockPresses, k, data)
+  const dPct = roomPctAt(rm, 0, clockPresses, k, data)
+  const rPct = roomPctAt(rm, 1, clockPresses, k, data)
   return (
     <button
       aria-current={selected ? 'true' : undefined}
@@ -161,20 +155,20 @@ function drawRoomTab(rm: RoomModel, state: DeckState, onSelect: (key: Place) => 
 export function drawRoomStrip(state: DeckState, onSelect: (key: Place) => void) {
   return (
     <div aria-label="Select room to inspect side-by-side" class="results-draws-room-strip" role="group">
-      {ROOM_MODELS.map(rm => drawRoomTab(rm, state, onSelect))}
+      {ROOM_MODELS.map((rm) => drawRoomTab(rm, state, onSelect))}
     </div>
   )
 }
 
 function drawStageHalf(
-  room  : RoomModel,
-  mode  : 'draws' | 'reset',
-  count : number,
-  pct   : number,
-  state : DeckState
+  room: RoomModel,
+  mode: 'draws' | 'reset',
+  count: number,
+  pct: number,
+  state: DeckState
 ) {
   const isDraws = mode === 'draws'
-  const label   = isDraws
+  const label = isDraws
     ? `${room.label} under Draws by rarity: ${count} of ${room.total} squares (${pct}%)`
     : `${room.label} under Reset onto winner: ${count} of ${room.total} squares (${pct}%)`
   return (
@@ -183,7 +177,9 @@ function drawStageHalf(
         <span class={['results-draws-cap-strong', isDraws ? 'text-denim-text' : 'results-draws-heath']}>
           {isDraws ? 'DRAWS' : 'RESET'}
         </span>
-        <span class="results-draws-cap text-ink">{count}/{room.total} ({pct}%)</span>
+        <span class="results-draws-cap text-ink">
+          {count}/{room.total} ({pct}%)
+        </span>
       </div>
       <div
         class={['results-draws-canvas-box', isDraws && state.playing ? 'results-draws-live' : '']}
@@ -211,8 +207,8 @@ function drawStageHalf(
 export function drawRoomStage(room: RoomModel, state: DeckState) {
   const { activeSeed: k, clockPresses, comparison: data, roomTotals } = state
   const [dRoomTot, rRoomTot] = roomTotals
-  const rD    = roomCountAt(room, 0, clockPresses, k, data)
-  const rR    = roomCountAt(room, 1, clockPresses, k, data)
+  const rD = roomCountAt(room, 0, clockPresses, k, data)
+  const rR = roomCountAt(room, 1, clockPresses, k, data)
   const rDPct = roomPctAt(room, 0, clockPresses, k, data)
   const rRPct = roomPctAt(room, 1, clockPresses, k, data)
   return (

@@ -1,7 +1,7 @@
 import type { VNode } from 'vue'
 
 import type { PlotLabel } from '../../../lib/drawing/plot.ts'
-import { IDENTITY }       from '../../../lib/identity/identity.ts'
+import { IDENTITY } from '../../../lib/identity/identity.ts'
 
 /**
  * The attributes of a plot's curve, its joins rounded and its stroke the
@@ -13,7 +13,7 @@ export const CURVE = { 'stroke-linejoin': 'round', 'stroke-width': IDENTITY.leng
  * The attributes of a plot's SVG, which fills the box it sits in and is hidden
  * from a screen reader.
  */
-export const SVG = { 'aria-hidden': 'true', 'class': 'absolute size-full overflow-visible' } as const
+export const SVG = { 'aria-hidden': 'true', class: 'absolute size-full overflow-visible' } as const
 
 /**
  * The classes of a count, a value, or a step labeling a plot's axes.

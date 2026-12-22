@@ -1,18 +1,18 @@
 import { type Stance, stancesOf } from '../game/gait.ts'
-import { Learner }                from '../game/learner.ts'
-import { pickIndex, seeded }      from '../game/random.ts'
-import * as rooms                 from '../game/rooms.ts'
-import * as town                  from '../game/town.ts'
-import { counted, listed }        from '../widgets/numbers.ts'
+import { Learner } from '../game/learner.ts'
+import { pickIndex, seeded } from '../game/random.ts'
+import * as rooms from '../game/rooms.ts'
+import * as town from '../game/town.ts'
+import { counted, listed } from '../widgets/numbers.ts'
 
 /**
  * Blue's place after one press of a walk, the square he stands on, the way he
  * faces, and whether the table chooses his next press.
  */
 export interface Footing {
-  at     : rooms.Square
-  facing : rooms.Direction
-  sure   : boolean
+  at: rooms.Square
+  facing: rooms.Direction
+  sure: boolean
 }
 
 /**
@@ -22,11 +22,11 @@ export interface Footing {
  * through on each frame of each press.
  */
 export interface Moment {
-  episodes : number
-  presses  : number
-  reached  : boolean
-  stances  : readonly (readonly Stance[])[]
-  steps    : readonly Footing[]
+  episodes: number
+  presses: number
+  reached: boolean
+  stances: readonly (readonly Stance[])[]
+  steps: readonly Footing[]
 }
 
 /**
@@ -34,9 +34,9 @@ export interface Moment {
  * press `to`, the table's where `sure` is set and the coin's otherwise.
  */
 export interface Stretch {
-  from : number
-  sure : boolean
-  to   : number
+  from: number
+  sure: boolean
+  to: number
 }
 
 /**
@@ -45,9 +45,9 @@ export interface Stretch {
  * seed the table trains from.
  */
 export interface Walking {
-  coin    : number
-  moments : readonly number[]
-  seed    : number
+  coin: number
+  moments: readonly number[]
+  seed: number
 }
 
 /**
@@ -61,7 +61,7 @@ export const WALKING: Walking = { coin: 39, moments: [6, 30, 40, 50], seed: 3 }
  * sentence lists them.
  */
 function episodesOf(some: readonly Moment[]): string {
-  return listed(some.map(moment => moment.episodes))
+  return listed(some.map((moment) => moment.episodes))
 }
 
 /**
@@ -82,12 +82,15 @@ function phrase(many: string, one: string, some: readonly Moment[]): string {
  * have passed, a press other than the way he faces only turning him.
  */
 function walkFrom(cap: number, coin: number, episodes: number, q: Float32Array): Moment {
-  const walk  = town.playTown(cap, seeded(coin), (state, random) =>
-    favored(q, state) ?? pickIndex(rooms.DIRECTIONS.length, random))
+  const walk = town.playTown(
+    cap,
+    seeded(coin),
+    (state, random) => favored(q, state) ?? pickIndex(rooms.DIRECTIONS.length, random)
+  )
   const steps = walk.trail.map((state, press) => ({
-    at     : town.squareOf(state),
-    facing : walk.facings[press]!,
-    sure   : favored(q, state) !== undefined
+    at: town.squareOf(state),
+    facing: walk.facings[press]!,
+    sure: favored(q, state) !== undefined
   }))
   return { episodes, presses: walk.steps, reached: walk.reached, stances: stancesOf(steps), steps }
 }
@@ -98,11 +101,23 @@ function walkFrom(cap: number, coin: number, episodes: number, q: Float32Array):
  * of it, and those still under way.
  */
 export function clockText(moments: readonly Moment[], press: number): string {
-  const ended = moments.filter(moment => press >= moment.presses)
+  const ended = moments.filter((moment) => press >= moment.presses)
   const parts = [
-    phrase('have reached the north edge', 'has reached the north edge', ended.filter(walk => walk.reached)),
-    phrase('have stopped short of it', 'has stopped short of it', ended.filter(walk => !walk.reached)),
-    phrase('are still under way', 'is still under way', moments.filter(walk => press < walk.presses))
+    phrase(
+      'have reached the north edge',
+      'has reached the north edge',
+      ended.filter((walk) => walk.reached)
+    ),
+    phrase(
+      'have stopped short of it',
+      'has stopped short of it',
+      ended.filter((walk) => !walk.reached)
+    ),
+    phrase(
+      'are still under way',
+      'is still under way',
+      moments.filter((walk) => press < walk.presses)
+    )
   ]
   return `At ${counted(press, 'press', 'presses')}, ${parts.filter(Boolean).join(', while ')}`
 }
@@ -117,8 +132,8 @@ export function clockText(moments: readonly Moment[], press: number): string {
  */
 export function favored(q: Float32Array, state: number): number | undefined {
   const start = state * rooms.BUTTONS.length
-  const row   = q.subarray(start, start + rooms.DIRECTIONS.length)
-  const top   = Math.max(...row)
+  const row = q.subarray(start, start + rooms.DIRECTIONS.length)
+  const top = Math.max(...row)
   return top > 0 ? row.indexOf(top) : undefined
 }
 
@@ -127,7 +142,7 @@ export function favored(q: Float32Array, state: number): number | undefined {
  * ends.
  */
 export function longestOf(moments: readonly Moment[]): number {
-  return Math.max(...moments.map(moment => moment.presses))
+  return Math.max(...moments.map((moment) => moment.presses))
 }
 
 /**
@@ -135,8 +150,10 @@ export function longestOf(moments: readonly Moment[]): number {
  * moment's episodes.
  */
 export function sceneLabel(moments: readonly Moment[]): string {
-  return `Pallet Town’s north half, where Blue walks from his door after ${episodesOf(moments)} `
-       + 'episodes of training, every walk in its own hue on one clock of presses'
+  return (
+    `Pallet Town’s north half, where Blue walks from his door after ${episodesOf(moments)} ` +
+    'episodes of training, every walk in its own hue on one clock of presses'
+  )
 }
 
 /**
@@ -160,7 +177,7 @@ export function stretchesOf(moment: Moment): Stretch[] {
  */
 export function walksOf(walking: Walking = WALKING): Moment[] {
   const learner = new Learner({ seed: walking.seed })
-  return walking.moments.map(episodes => {
+  return walking.moments.map((episodes) => {
     while (learner.lengths.length < episodes) learner.step()
     return walkFrom(learner.settings.cap, walking.coin, episodes, learner.q)
   })

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi }          from 'vitest'
-import { nextTick, ref }                                            from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
 
 import {
   DEFAULT_DRAWS,
@@ -9,8 +9,8 @@ import {
   buildComparison
 } from '../../../../../docs/.vitepress/lib/results/draws.ts'
 import { clearRoomGrayCache } from '../../../../../docs/.vitepress/lib/results/draws-paint.ts'
-import * as browser           from '../../../common/browser.ts'
-import { Recorder }           from '../../../common/canvas.ts'
+import * as browser from '../../../common/browser.ts'
+import { Recorder } from '../../../common/canvas.ts'
 
 const dark = ref(false)
 
@@ -18,12 +18,10 @@ vi.mock('vitepress', () => ({
   useData: () => ({ isDark: dark })
 }))
 
-const { ResultsDraws } = await import(
-  '../../../../../docs/.vitepress/theme/components/results/draws.tsx'
-)
+const { ResultsDraws } = await import('../../../../../docs/.vitepress/theme/components/results/draws.tsx')
 
 class GridRecorder extends Recorder {
-  lineWidth   = 1
+  lineWidth = 1
   strokeStyle = ''
   strokeRect(): void {}
 }
@@ -34,18 +32,20 @@ let rafCallbacks: ((now: number) => void)[] = []
 let nextRafId = 1
 
 beforeEach(() => {
-  dark.value               = false
+  dark.value = false
   browser.preference.value = 'reduce'
   clearRoomGrayCache()
   rafCallbacks = []
-  nextRafId    = 1
+  nextRafId = 1
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(new GridRecorder() as never)
   vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue()
   vi.stubGlobal('requestAnimationFrame', (cb: (now: number) => void) => {
     rafCallbacks.push(cb)
     return nextRafId++
   })
-  vi.stubGlobal('cancelAnimationFrame', () => { rafCallbacks = [] })
+  vi.stubGlobal('cancelAnimationFrame', () => {
+    rafCallbacks = []
+  })
 })
 
 async function mounted(
@@ -53,7 +53,7 @@ async function mounted(
   props: Record<string, unknown> = {}
 ): Promise<VueWrapper> {
   browser.preference.value = preference
-  const wrapper            = mount(ResultsDraws, { attachTo: document.body, props })
+  const wrapper = mount(ResultsDraws, { attachTo: document.body, props })
   await flushPromises()
   await nextTick()
   return wrapper
@@ -79,7 +79,7 @@ describe('ResultsDraws structure and rooms', () => {
 
   it('switches rooms on tab click and updates the focused paired room stage', async () => {
     const wrapper = await mounted()
-    const tabs    = wrapper.findAll('.results-draws-room-tab')
+    const tabs = wrapper.findAll('.results-draws-room-tab')
 
     expect(wrapper.get('.results-draws-room-heading').text()).toBe('PALLET TOWN')
     await tabs[1]!.trigger('click')
@@ -94,7 +94,7 @@ describe('ResultsDraws structure and rooms', () => {
 describe('ResultsDraws seeds and flag snapping', () => {
   it('spotlights a seed across KPIs and flags, showing UNSET for censored seeds', async () => {
     const wrapper = await mounted()
-    const seeds   = wrapper.findAll('.results-draws-seed')
+    const seeds = wrapper.findAll('.results-draws-seed')
 
     await seeds[3]!.trigger('click')
     await nextTick()
@@ -115,7 +115,7 @@ describe('ResultsDraws seeds and flag snapping', () => {
 
   it('snaps the press clock when clicking a flag row and updates on slider scrub', async () => {
     const wrapper = await mounted()
-    const flags   = wrapper.findAll('.results-draws-flag')
+    const flags = wrapper.findAll('.results-draws-flag')
     const readout = () => wrapper.get('.results-draws-readout').text()
 
     await flags[0]!.trigger('click')
@@ -151,7 +151,7 @@ describe('ResultsDraws playback', () => {
   })
 
   it('autoplays and toggles pause/replay when motion is allowed, stopping on reduced motion', async () => {
-    const nowSpy  = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(1000)
     const wrapper = await mounted('no-preference')
     const playBtn = wrapper.get('.results-draws-play')
 

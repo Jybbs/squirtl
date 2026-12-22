@@ -1,5 +1,5 @@
 import { hexOf, spriteShades } from '../identity/identity.ts'
-import type { Painter }        from './screen.ts'
+import type { Painter } from './screen.ts'
 
 /**
  * The background palette with every color of a room keeping its own shade,
@@ -36,16 +36,16 @@ export function colorOf(packed: number): string {
  * the palette gives that color.
  */
 export function recolor(
-  palette : string,
-  shades  : readonly number[],
-  source  : Uint8ClampedArray,
-  target  : Uint8ClampedArray
+  palette: string,
+  shades: readonly number[],
+  source: Uint8ClampedArray,
+  target: Uint8ClampedArray
 ): void {
   const last = shades.length - 1
-  const to   = shades.map((_, color) => shades[Math.min(last, Number(palette[last - color]))]!)
+  const to = shades.map((_, color) => shades[Math.min(last, Number(palette[last - color]))]!)
   for (let at = 0; at < source.length; at += 4) {
-    const next     = to[Math.max(0, shades.indexOf(packedAt(source, at)))]!
-    target[at]     = next >> 16
+    const next = to[Math.max(0, shades.indexOf(packedAt(source, at)))]!
+    target[at] = next >> 16
     target[at + 1] = (next >> 8) & 255
     target[at + 2] = next & 255
     target[at + 3] = 255

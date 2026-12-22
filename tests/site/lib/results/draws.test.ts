@@ -35,9 +35,9 @@ import {
 import { Recorder } from '../../common/canvas.ts'
 
 class GridRecorder extends Recorder {
-  lineWidth   = 1
+  lineWidth = 1
   strokeStyle = ''
-  strokes     : { height: number, style: string, width: number, x: number, y: number }[] = []
+  strokes: { height: number; style: string; width: number; x: number; y: number }[] = []
 
   override clearRect(): void {
     super.clearRect()
@@ -56,8 +56,12 @@ afterEach(() => {
 describe('draws ordering and formatting', () => {
   it('orders uncensored and censored press times cleanly', () => {
     expect([
-      sooner(100, 200), sooner(200, 100), sooner(150, 150),
-      sooner(100, null), sooner(null, 100), sooner(null, null)
+      sooner(100, 200),
+      sooner(200, 100),
+      sooner(150, 150),
+      sooner(100, null),
+      sooner(null, 100),
+      sooner(null, null)
     ]).toStrictEqual([1, -1, 0, 1, -1, 0])
   })
 
@@ -71,14 +75,19 @@ describe('draws ordering and formatting', () => {
 
   it('formats press counts and maps slider positions symmetrically', () => {
     expect([
-      pressesText(null), pressesText(13_000), pressesText(800_000),
-      pressesText(1_080_000), pressesText(1_200_000)
+      pressesText(null),
+      pressesText(13_000),
+      pressesText(800_000),
+      pressesText(1_080_000),
+      pressesText(1_200_000)
     ]).toStrictEqual(['–', '13K', '800K', '1.08M', '1.20M'])
 
     const end = 1_200_000
     expect([
-      sliderToPresses(0, end), sliderToPresses(1000, end),
-      pressesToSlider(0, end), pressesToSlider(end, end)
+      sliderToPresses(0, end),
+      sliderToPresses(1000, end),
+      pressesToSlider(0, end),
+      pressesToSlider(end, end)
     ]).toStrictEqual([0, end, 0, 1000])
 
     const mid = sliderToPresses(500, end)
@@ -102,9 +111,9 @@ describe('draws comparison builder', () => {
   it('verdicts KEEP THE RESET when draws do not beat reset and falls back on unknown goal', () => {
     const flipped = buildComparison({
       ...EXAMPLE_DRAWS_INPUT,
-      alpha   : undefined,
-      goal    : 'UNKNOWN_EVENT',
-      presses : {
+      alpha: undefined,
+      goal: 'UNKNOWN_EVENT',
+      presses: {
         ...EXAMPLE_DRAWS_INPUT.presses,
         EVENT_GOT_POKEDEX: [
           [null, null, null, null, null],
@@ -121,33 +130,36 @@ describe('draws comparison builder', () => {
 
 describe('draws room topology', () => {
   it('builds all four opening rooms and computes monotonic coverage across presses and seeds', () => {
-    expect(ROOM_MODELS.map(r => r.key)).toStrictEqual(['pallet', 'lab', 'house', 'bedroom'])
+    expect(ROOM_MODELS.map((r) => r.key)).toStrictEqual(['pallet', 'lab', 'house', 'bedroom'])
     expect(TOTAL_FOUR_ROOM_TILES).toBe(ROOM_MODELS.reduce((sum, r) => sum + r.total, 0))
 
     const pallet = ROOM_MAP.pallet
-    const lab    = ROOM_MAP.lab
+    const lab = ROOM_MAP.lab
     expect(roomReachAt(pallet, 0, 0, 0, DEFAULT_DRAWS)).toBe(0)
     expect(tileReachedBySeed(pallet, pallet.tiles[0]!, 0, 0, 0, DEFAULT_DRAWS)).toBe(false)
     expect(roomCountAt(pallet, 0, 0, null, DEFAULT_DRAWS)).toBe(0)
-    expect(roomCountAt(pallet, 0, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS))
-      .toBeGreaterThan(roomCountAt(pallet, 1, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS))
-    expect(roomPctAt(pallet, 0, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS))
-      .toBeGreaterThan(roomPctAt(pallet, 1, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS))
+    expect(roomCountAt(pallet, 0, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS)).toBeGreaterThan(
+      roomCountAt(pallet, 1, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS)
+    )
+    expect(roomPctAt(pallet, 0, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS)).toBeGreaterThan(
+      roomPctAt(pallet, 1, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS)
+    )
     expect(roomCountAt(lab, 0, DEFAULT_DRAWS.end, 0, DEFAULT_DRAWS)).toBeGreaterThan(0)
     expect(roomTileSeeds(lab, lab.tiles[0]!, 0, DEFAULT_DRAWS.end, 0, DEFAULT_DRAWS)).toBe(5)
     expect(roomTileSeeds(lab, lab.tiles[0]!, 0, 0, 0, DEFAULT_DRAWS)).toBe(0)
-    expect(totalRoomSquaresAt(0, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS))
-      .toBeGreaterThan(totalRoomSquaresAt(1, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS))
+    expect(totalRoomSquaresAt(0, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS)).toBeGreaterThan(
+      totalRoomSquaresAt(1, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS)
+    )
   })
 })
 
-describe('draws room painting', () => {
+describe('draws room canvas cache', () => {
   it('caches grayscale room canvases, handles decode rejection, and handles null context', async () => {
     const recorder = new GridRecorder()
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(recorder as never)
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue()
 
-    const first  = await loadRoomGray('bedroom', 'light')
+    const first = await loadRoomGray('bedroom', 'light')
     const cached = await loadRoomGray('bedroom', 'light')
     expect(cached).toBe(first)
     expect(recorder.views.length).toBeGreaterThan(0)
@@ -161,18 +173,28 @@ describe('draws room painting', () => {
     const empty = await loadRoomGray('house', 'light')
     expect(empty.height).toBe(ROOM_MAP.house.h * TILE_SIDE)
   })
+})
 
+describe('draws room painting', () => {
   it('paints draws, reset, and wipe modes in light and dark schemes with live frontier', () => {
     const recorder = new GridRecorder()
-    const base     = document.createElement('canvas')
-    const canvas   = document.createElement('canvas')
-    canvas.width   = ROOM_MAP.bedroom.w * TILE_SIDE
-    canvas.height  = ROOM_MAP.bedroom.h * TILE_SIDE
+    const base = document.createElement('canvas')
+    const canvas = document.createElement('canvas')
+    canvas.width = ROOM_MAP.bedroom.w * TILE_SIDE
+    canvas.height = ROOM_MAP.bedroom.h * TILE_SIDE
 
     vi.spyOn(canvas, 'getContext').mockReturnValueOnce(null)
     paintRoomGrid({
-      base, canvas, comparison: DEFAULT_DRAWS, liveFrontier: false, mode: 'draws',
-      presses: DEFAULT_DRAWS.end, room: ROOM_MAP.bedroom, scheme: 'light', seed: null, splitPct: 50
+      base,
+      canvas,
+      comparison: DEFAULT_DRAWS,
+      liveFrontier: false,
+      mode: 'draws',
+      presses: DEFAULT_DRAWS.end,
+      room: ROOM_MAP.bedroom,
+      scheme: 'light',
+      seed: null,
+      splitPct: 50
     })
     expect(recorder.marks).toHaveLength(0)
 
@@ -183,8 +205,16 @@ describe('draws room painting', () => {
       ['wipe', 'light', DEFAULT_DRAWS.end, false]
     ] as const) {
       paintRoomGrid({
-        base, canvas, comparison: DEFAULT_DRAWS, liveFrontier, mode, presses,
-        room: ROOM_MAP.bedroom, scheme, seed: null, splitPct: 50
+        base,
+        canvas,
+        comparison: DEFAULT_DRAWS,
+        liveFrontier,
+        mode,
+        presses,
+        room: ROOM_MAP.bedroom,
+        scheme,
+        seed: null,
+        splitPct: 50
       })
       expect(recorder.marks.length).toBeGreaterThan(0)
       expect(recorder.strokes.length).toBeGreaterThan(ROOM_MAP.bedroom.total)

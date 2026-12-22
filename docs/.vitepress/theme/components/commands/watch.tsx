@@ -1,21 +1,21 @@
 import { defineComponent, ref } from 'vue'
 
-import * as watching                          from '../../../lib/commands/watch.ts'
-import { useWatchPlayback }                   from '../../../lib/commands/watch/playback.ts'
-import { useWatchScreen }                     from '../../../lib/commands/watch/screen.ts'
-import { SCREEN }                             from '../../../lib/game/screen.ts'
-import { count }                              from '../../../lib/widgets/numbers.ts'
-import { OVER, type Parts, Slider }           from '../kit/slider.tsx'
-import { DETAIL, GAME_VIEW, LABEL }           from '../kit/widget.ts'
+import * as watching from '../../../lib/commands/watch.ts'
+import { useWatchPlayback } from '../../../lib/commands/watch/playback.ts'
+import { useWatchScreen } from '../../../lib/commands/watch/screen.ts'
+import { SCREEN } from '../../../lib/game/screen.ts'
+import { count } from '../../../lib/widgets/numbers.ts'
+import { OVER, type Parts, Slider } from '../kit/slider.tsx'
+import { DETAIL, GAME_VIEW, LABEL } from '../kit/widget.ts'
 import { drawAfter, drawBefore, drawPresses } from './watch/parts.tsx'
 
 /**
  * The words the widget sets.
  */
 const WORDS = {
-  presses : 'The presses',
-  screen  : 'PyBoy’s window replaying the episode',
-  slider  : 'The recording’s presses, a press on one holding the playback there'
+  presses: 'The presses',
+  screen: 'PyBoy’s window replaying the episode',
+  slider: 'The recording’s presses, a press on one holding the playback there'
 }
 
 /**
@@ -23,9 +23,9 @@ const WORDS = {
  * its control, and the thumb laid over the band.
  */
 const PRESSES: Parts = {
-  control : 'watch-band grid select-none gap-1',
-  root    : 'relative',
-  thumb   : OVER.thumb
+  control: 'watch-band grid select-none gap-1',
+  root: 'relative',
+  thumb: OVER.thumb
 }
 
 /**
@@ -37,10 +37,10 @@ const PRESSES: Parts = {
  * the playback there.
  */
 export const CommandsWatch = defineComponent({
-  name  : 'CommandsWatch',
-  setup : () => {
-    const box                      = ref<HTMLElement>()
-    const canvas                   = ref<HTMLCanvasElement>()
+  name: 'CommandsWatch',
+  setup: () => {
+    const box = ref<HTMLElement>()
+    const canvas = ref<HTMLCanvasElement>()
     const { band, scrub, step, t } = useWatchPlayback(box, WORDS.slider)
     useWatchScreen(canvas, t, step)
 
@@ -71,7 +71,9 @@ export const CommandsWatch = defineComponent({
               </span>
             </p>
             <div ref={box}>
-              <Slider band={band} parts={PRESSES} scrub={scrub}>{drawPresses(step.value)}</Slider>
+              <Slider band={band} parts={PRESSES} scrub={scrub}>
+                {drawPresses(step.value)}
+              </Slider>
             </div>
           </div>
         </div>

@@ -1,62 +1,62 @@
-import EVENTS           from '../rendered/events.json' with { type: 'json' }
-import type { Sprite }  from '../game/actors.ts'
-import type { Hue }     from '../identity/identity.ts'
+import EVENTS from '../rendered/events.json' with { type: 'json' }
+import type { Sprite } from '../game/actors.ts'
+import type { Hue } from '../identity/identity.ts'
 import { count, fixed } from '../widgets/numbers.ts'
 
 export interface DrawSetting {
-  hue   : Hue
-  id    : 'draws' | 'reset'
-  name  : string
-  short : string
+  hue: Hue
+  id: 'draws' | 'reset'
+  name: string
+  short: string
 }
 
 interface SeedReach {
-  half    : number
-  squares : number
+  half: number
+  squares: number
 }
 
 export interface FlagComparison {
-  chance  : number
-  event   : string
-  medians : readonly [number | null, number | null]
-  p       : number
-  presses : readonly [readonly (number | null)[], readonly (number | null)[]]
-  set     : readonly [number, number]
-  short   : string
-  sprite  : Sprite
+  chance: number
+  event: string
+  medians: readonly [number | null, number | null]
+  p: number
+  presses: readonly [readonly (number | null)[], readonly (number | null)[]]
+  set: readonly [number, number]
+  short: string
+  sprite: Sprite
 }
 
 interface DrawsVerdict {
-  chance : string
-  p      : string
-  word   : string
+  chance: string
+  p: string
+  word: string
 }
 
 export interface DrawsInput {
-  alpha?  : number
-  end     : number
-  goal    : string
-  half    : readonly [readonly number[], readonly number[]]
-  presses : Readonly<Record<string, readonly [readonly (number | null)[], readonly (number | null)[]]>>
-  reached : readonly [readonly number[], readonly number[]]
-  seeds   : readonly number[]
-  spread  : readonly [readonly number[], readonly number[]]
+  alpha?: number
+  end: number
+  goal: string
+  half: readonly [readonly number[], readonly number[]]
+  presses: Readonly<Record<string, readonly [readonly (number | null)[], readonly (number | null)[]]>>
+  reached: readonly [readonly number[], readonly number[]]
+  seeds: readonly number[]
+  spread: readonly [readonly number[], readonly number[]]
 }
 
 export interface DrawsComparison {
-  alpha          : number
-  end            : number
-  flags          : readonly FlagComparison[]
-  goal           : FlagComparison
-  kept           : boolean
-  maxSeedSquares : number
-  reaches        : readonly [readonly SeedReach[], readonly SeedReach[]]
-  seeds          : readonly number[]
-  settings       : readonly [DrawSetting, DrawSetting]
-  spread         : readonly [readonly number[], readonly number[]]
-  squareMedians  : readonly [number, number]
-  squaresP       : number
-  verdict        : DrawsVerdict
+  alpha: number
+  end: number
+  flags: readonly FlagComparison[]
+  goal: FlagComparison
+  kept: boolean
+  maxSeedSquares: number
+  reaches: readonly [readonly SeedReach[], readonly SeedReach[]]
+  seeds: readonly number[]
+  settings: readonly [DrawSetting, DrawSetting]
+  spread: readonly [readonly number[], readonly number[]]
+  squareMedians: readonly [number, number]
+  squaresP: number
+  verdict: DrawsVerdict
 }
 
 export const SETTINGS: readonly [DrawSetting, DrawSetting] = [
@@ -67,35 +67,35 @@ export const SETTINGS: readonly [DrawSetting, DrawSetting] = [
 export const ALPHA = 0.05
 
 const SHORT: Readonly<Record<string, string>> = {
-  EVENT_BATTLED_RIVAL_IN_OAKS_LAB : 'RIVAL BATTLE',
-  EVENT_FOLLOWED_OAK_INTO_LAB     : 'INTO THE LAB',
-  EVENT_GOT_OAKS_PARCEL           : 'OAK’S PARCEL',
-  EVENT_GOT_POKEDEX               : 'POKéDEX',
-  EVENT_GOT_STARTER               : 'STARTER',
-  EVENT_OAK_APPEARED_IN_PALLET    : 'OAK APPEARS',
-  EVENT_OAK_ASKED_TO_CHOOSE_MON   : 'ASKED TO CHOOSE'
+  EVENT_BATTLED_RIVAL_IN_OAKS_LAB: 'RIVAL BATTLE',
+  EVENT_FOLLOWED_OAK_INTO_LAB: 'INTO THE LAB',
+  EVENT_GOT_OAKS_PARCEL: 'OAK’S PARCEL',
+  EVENT_GOT_POKEDEX: 'POKéDEX',
+  EVENT_GOT_STARTER: 'STARTER',
+  EVENT_OAK_APPEARED_IN_PALLET: 'OAK APPEARS',
+  EVENT_OAK_ASKED_TO_CHOOSE_MON: 'ASKED TO CHOOSE'
 }
 
 const SPRITE: Readonly<Record<string, Sprite>> = {
-  EVENT_BATTLED_RIVAL_IN_OAKS_LAB : 'rival',
-  EVENT_FOLLOWED_OAK_INTO_LAB     : 'oak',
-  EVENT_GOT_OAKS_PARCEL           : 'oak',
-  EVENT_GOT_POKEDEX               : 'oak',
-  EVENT_GOT_STARTER               : 'ball',
-  EVENT_OAK_APPEARED_IN_PALLET    : 'oak',
-  EVENT_OAK_ASKED_TO_CHOOSE_MON   : 'oak'
+  EVENT_BATTLED_RIVAL_IN_OAKS_LAB: 'rival',
+  EVENT_FOLLOWED_OAK_INTO_LAB: 'oak',
+  EVENT_GOT_OAKS_PARCEL: 'oak',
+  EVENT_GOT_POKEDEX: 'oak',
+  EVENT_GOT_STARTER: 'ball',
+  EVENT_OAK_APPEARED_IN_PALLET: 'oak',
+  EVENT_OAK_ASKED_TO_CHOOSE_MON: 'oak'
 }
 
 export const EXAMPLE_DRAWS_INPUT: DrawsInput = {
-  alpha   : ALPHA,
-  end     : 1_200_000,
-  goal    : 'EVENT_GOT_POKEDEX',
-  half    : [
+  alpha: ALPHA,
+  end: 1_200_000,
+  goal: 'EVENT_GOT_POKEDEX',
+  half: [
     [150_000, 170_000, 190_000, 160_000, 140_000],
     [260_000, 230_000, 300_000, 250_000, 280_000]
   ],
-  presses : {
-    EVENT_BATTLED_RIVAL_IN_OAKS_LAB : [
+  presses: {
+    EVENT_BATTLED_RIVAL_IN_OAKS_LAB: [
       [150_000, 210_000, 280_000, 220_000, 380_000],
       [210_000, 360_000, 490_000, 290_000, 660_000]
     ],
@@ -124,12 +124,12 @@ export const EXAMPLE_DRAWS_INPUT: DrawsInput = {
       [90_000, 120_000, 160_000, 110_000, 200_000]
     ]
   },
-  reached : [
+  reached: [
     [612, 655, 540, 630, 701],
     [402, 455, 380, 431, 396]
   ],
-  seeds   : [1, 2, 3, 4, 5],
-  spread  : [
+  seeds: [1, 2, 3, 4, 5],
+  spread: [
     [9, 12, 7, 11, 14],
     [2, 4, 1, 3, 2]
   ]
@@ -150,10 +150,7 @@ export function sooner(a: number | null, b: number | null): number {
  * Computes the Gehan score of `x` against `y` across every pair of seeds.
  */
 export function gehanScore(x: readonly (number | null)[], y: readonly (number | null)[]): number {
-  return x.reduce<number>(
-    (sum, a) => sum + y.reduce<number>((inner, b) => inner + sooner(a, b), 0),
-    0
-  )
+  return x.reduce<number>((sum, a) => sum + y.reduce<number>((inner, b) => inner + sooner(a, b), 0), 0)
 }
 
 function choices(n: number, k: number, from = 0): number[][] {
@@ -170,11 +167,11 @@ function choices(n: number, k: number, from = 0): number[][] {
  * the combined runs.
  */
 export function permutationP(x: readonly (number | null)[], y: readonly (number | null)[]): number {
-  const all     = [...x, ...y]
-  const seen    = Math.abs(gehanScore(x, y))
-  const labels  = choices(all.length, x.length)
-  const extreme = labels.filter(pick => {
-    const left  = pick.map(i => all[i]!)
+  const all = [...x, ...y]
+  const seen = Math.abs(gehanScore(x, y))
+  const labels = choices(all.length, x.length)
+  const extreme = labels.filter((pick) => {
+    const left = pick.map((i) => all[i]!)
     const right = all.filter((_, i) => !pick.includes(i))
     return Math.abs(gehanScore(left, right)) >= seen
   })
@@ -196,9 +193,7 @@ export function medianOf(values: readonly (number | null)[]): number | null {
  */
 export function pressesText(value: number | null): string {
   if (value === null) return '–'
-  return value >= 1_000_000
-    ? `${fixed(value / 1_000_000, 2)}M`
-    : `${count(Math.round(value / 1000))}K`
+  return value >= 1_000_000 ? `${fixed(value / 1_000_000, 2)}M` : `${count(Math.round(value / 1000))}K`
 }
 
 /**
@@ -207,7 +202,7 @@ export function pressesText(value: number | null): string {
 export function sliderToPresses(value: number, end: number): number {
   if (value <= 0) return 0
   if (value >= 1000) return end
-  return Math.round(end * ((value / 1000) ** 1.55))
+  return Math.round(end * (value / 1000) ** 1.55)
 }
 
 /**
@@ -216,29 +211,23 @@ export function sliderToPresses(value: number, end: number): number {
 export function pressesToSlider(presses: number, end: number): number {
   if (presses <= 0) return 0
   if (presses >= end) return 1000
-  return Math.round(1000 * ((presses / end) ** (1 / 1.55)))
+  return Math.round(1000 * (presses / end) ** (1 / 1.55))
 }
 
 function buildFlag(name: string, input: DrawsInput): FlagComparison {
   const [draws, reset] = input.presses[name]!
   const pairs = draws.length * reset.length
-  const wins  = draws.reduce<number>(
-    (sum, a) => sum + reset.filter(b => sooner(a, b) === 1).length,
-    0
-  )
-  const ties  = draws.reduce<number>(
-    (sum, a) => sum + reset.filter(b => sooner(a, b) === 0).length,
-    0
-  )
+  const wins = draws.reduce<number>((sum, a) => sum + reset.filter((b) => sooner(a, b) === 1).length, 0)
+  const ties = draws.reduce<number>((sum, a) => sum + reset.filter((b) => sooner(a, b) === 0).length, 0)
   return {
-    chance  : (wins + ties / 2) / pairs,
-    event   : name,
-    medians : [medianOf(draws), medianOf(reset)],
-    p       : permutationP(draws, reset),
-    presses : [draws, reset],
-    set     : [draws.filter(at => at !== null).length, reset.filter(at => at !== null).length],
-    short   : SHORT[name]!,
-    sprite  : SPRITE[name]!
+    chance: (wins + ties / 2) / pairs,
+    event: name,
+    medians: [medianOf(draws), medianOf(reset)],
+    p: permutationP(draws, reset),
+    presses: [draws, reset],
+    set: [draws.filter((at) => at !== null).length, reset.filter((at) => at !== null).length],
+    short: SHORT[name]!,
+    sprite: SPRITE[name]!
   }
 }
 
@@ -248,42 +237,42 @@ function buildFlag(name: string, input: DrawsInput): FlagComparison {
 export function buildComparison(input: DrawsInput): DrawsComparison {
   const alpha = input.alpha ?? ALPHA
   const flags = EVENTS.map(({ name }) => buildFlag(name, input))
-  const goal  = flags.find(flag => flag.event === input.goal) ?? flags.at(-1)!
+  const goal = flags.find((flag) => flag.event === input.goal) ?? flags.at(-1)!
   const reaches: readonly [readonly SeedReach[], readonly SeedReach[]] = [
     input.seeds.map((_, k) => ({ half: input.half[0][k]!, squares: input.reached[0][k]! })),
     input.seeds.map((_, k) => ({ half: input.half[1][k]!, squares: input.reached[1][k]! }))
   ]
   const squareMedians: readonly [number, number] = [
-    medianOf(reaches[0].map(each => each.squares))!,
-    medianOf(reaches[1].map(each => each.squares))!
+    medianOf(reaches[0].map((each) => each.squares))!,
+    medianOf(reaches[1].map((each) => each.squares))!
   ]
   const squaresP = permutationP(
-    reaches[0].map(each => -each.squares),
-    reaches[1].map(each => -each.squares)
+    reaches[0].map((each) => -each.squares),
+    reaches[1].map((each) => -each.squares)
   )
   const kept = goal.chance > 0.5 && goal.p <= alpha
   const maxSeedSquares = Math.max(
-    ...reaches[0].map(each => each.squares),
-    ...reaches[1].map(each => each.squares)
+    ...reaches[0].map((each) => each.squares),
+    ...reaches[1].map((each) => each.squares)
   )
 
   return {
     alpha,
-    end      : input.end,
+    end: input.end,
     flags,
     goal,
     kept,
     maxSeedSquares,
     reaches,
-    seeds    : input.seeds,
-    settings : SETTINGS,
-    spread   : input.spread,
+    seeds: input.seeds,
+    settings: SETTINGS,
+    spread: input.spread,
     squareMedians,
     squaresP,
-    verdict  : {
-      chance : `${fixed(goal.chance * 100, 0)}%`,
-      p      : fixed(goal.p, 3),
-      word   : kept ? 'KEEP THE DRAWS' : 'KEEP THE RESET'
+    verdict: {
+      chance: `${fixed(goal.chance * 100, 0)}%`,
+      p: fixed(goal.p, 3),
+      word: kept ? 'KEEP THE DRAWS' : 'KEEP THE RESET'
     }
   }
 }

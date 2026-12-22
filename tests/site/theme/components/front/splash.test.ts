@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, mount }                          from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { nextTick, ref }                                     from 'vue'
+import { nextTick, ref } from 'vue'
 
-import { TONES }              from '../../../../../docs/.vitepress/lib/front/sky.ts'
-import * as browser           from '../../../common/browser.ts'
+import { TONES } from '../../../../../docs/.vitepress/lib/front/sky.ts'
+import * as browser from '../../../common/browser.ts'
 import { Recorder, drawInto } from '../../../common/canvas.ts'
 
 const dark = ref(false)
@@ -18,9 +18,9 @@ const { Splash } = await import('../../../../../docs/.vitepress/theme/components
  * its canvas drawing into a recorder, and returns the recorder beside the sight
  * that shows the splash on screen.
  */
-async function splashed(): Promise<{ recorder: Recorder, sight: browser.Sight }> {
+async function splashed(): Promise<{ recorder: Recorder; sight: browser.Sight }> {
   const recorder = drawInto(new Recorder())
-  const sight    = browser.stubSight()
+  const sight = browser.stubSight()
   vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(2000)
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(840)
   document.body.innerHTML = '<div class="vp-doc"><p>Words.</p></div>'
@@ -30,7 +30,7 @@ async function splashed(): Promise<{ recorder: Recorder, sight: browser.Sight }>
 }
 
 beforeEach(() => {
-  dark.value               = false
+  dark.value = false
   browser.preference.value = 'reduce'
 })
 
@@ -45,7 +45,7 @@ describe('Splash', () => {
     const { recorder } = await splashed()
 
     expect(recorder.arcs.length).toBeGreaterThan(0)
-    expect(new Set(recorder.arcs.map(arc => arc.fill))).toStrictEqual(new Set([TONES.light.dot]))
+    expect(new Set(recorder.arcs.map((arc) => arc.fill))).toStrictEqual(new Set([TONES.light.dot]))
   })
 
   test('draws again in the dark tones when the reader switches the scheme', async () => {
@@ -54,12 +54,12 @@ describe('Splash', () => {
     dark.value = true
     await nextTick()
 
-    expect(new Set(recorder.arcs.map(arc => arc.fill))).toStrictEqual(new Set([TONES.dark.dot]))
+    expect(new Set(recorder.arcs.map((arc) => arc.fill))).toStrictEqual(new Set([TONES.dark.dot]))
   })
 
   test('draws again as the reader scrolls with motion off', async () => {
     const { recorder } = await splashed()
-    recorder.arcs      = []
+    recorder.arcs = []
 
     window.dispatchEvent(new Event('scroll'))
 
@@ -68,9 +68,9 @@ describe('Splash', () => {
 
   test('flickers the walk a frame at a time once the splash shows with motion playing', async () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'performance'] })
-    browser.preference.value  = 'no-preference'
+    browser.preference.value = 'no-preference'
     const { recorder, sight } = await splashed()
-    recorder.arcs             = []
+    recorder.arcs = []
 
     sight.show(true)
     window.dispatchEvent(new Event('scroll'))

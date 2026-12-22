@@ -1,8 +1,8 @@
 import { createMarkdownRenderer } from 'vitepress'
-import { describe, expect, it }   from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { scrollingTables } from '../../../../docs/.vitepress/lib/markdown/tables.ts'
-import { freshRenderer }   from '../../common/markdown.ts'
+import { freshRenderer } from '../../common/markdown.ts'
 
 freshRenderer()
 

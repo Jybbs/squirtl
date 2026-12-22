@@ -1,8 +1,8 @@
 import { clamp } from '@vueuse/core'
 
-import { multiplesOf }            from '../../drawing/plot.ts'
-import { IDENTITY, hexOf }        from '../../identity/identity.ts'
-import { fromMouse }              from '../../widgets/scrub.ts'
+import { multiplesOf } from '../../drawing/plot.ts'
+import { IDENTITY, hexOf } from '../../identity/identity.ts'
+import { fromMouse } from '../../widgets/scrub.ts'
 import { type Moment, longestOf } from '../learning.ts'
 
 /**
@@ -10,9 +10,9 @@ import { type Moment, longestOf } from '../learning.ts'
  * the baseline of its counts of presses, and its full height.
  */
 export interface Rows {
-  height : number
-  labels : number
-  pins   : number
+  height: number
+  labels: number
+  pins: number
 }
 
 /**
@@ -24,19 +24,19 @@ export interface Rows {
  * of a pin's tile, and the top of the first band.
  */
 export interface Strip {
-  axis     : number
-  band     : number
-  chip     : number
-  corner   : number
-  every    : number
-  hatch    : number
-  label    : number
-  least    : number
-  overhang : number
-  pin      : number
-  row      : number
-  tile     : number
-  top      : number
+  axis: number
+  band: number
+  chip: number
+  corner: number
+  every: number
+  hatch: number
+  label: number
+  least: number
+  overhang: number
+  pin: number
+  row: number
+  tile: number
+  top: number
 }
 
 /**
@@ -44,9 +44,9 @@ export interface Strip {
  * strip's own pixels, beside a bit set for each walk ended by that press.
  */
 export interface StripClock {
-  ended : number
-  left  : number
-  now   : number
+  ended: number
+  left: number
+  now: number
 }
 
 /**
@@ -54,19 +54,19 @@ export interface StripClock {
  * from the identity's lengths.
  */
 export const STRIP: Strip = {
-  axis     : IDENTITY.lengths.strokes.axis,
-  band     : 5,
-  chip     : 88,
-  corner   : IDENTITY.lengths.radii['1'],
-  every    : 50,
-  hatch    : 4,
-  label    : 16,
-  least    : 120,
-  overhang : 4,
-  pin      : 14,
-  row      : 8,
-  tile     : 18,
-  top      : 28
+  axis: IDENTITY.lengths.strokes.axis,
+  band: 5,
+  chip: 88,
+  corner: IDENTITY.lengths.radii['1'],
+  every: 50,
+  hatch: 4,
+  label: 16,
+  least: 120,
+  overhang: 4,
+  pin: 14,
+  row: 8,
+  tile: 18,
+  top: 28
 }
 
 /**
@@ -76,8 +76,10 @@ export const STRIP: Strip = {
  */
 export function hatchMarkup(fill: string, id: string, strip: Strip = STRIP): string {
   const side = strip.hatch
-  return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${side}" height="${side}" `
-       + `patternTransform="rotate(45)"><rect width="${side / 2}" height="${side}" fill="${fill}"/></pattern>`
+  return (
+    `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${side}" height="${side}" ` +
+    `patternTransform="rotate(45)"><rect width="${side / 2}" height="${side}" fill="${fill}"/></pattern>`
+  )
 }
 
 /**
@@ -86,7 +88,7 @@ export function hatchMarkup(fill: string, id: string, strip: Strip = STRIP): str
  * hatch taking the pattern named `id`.
  */
 export function keyMark(id: string, sure: boolean, strip: Strip = STRIP): string {
-  const ink  = hexOf('deep')
+  const ink = hexOf('deep')
   const fill = sure ? ink : `url(#${id})`
   const band = `<rect x="1" y="${8 - strip.band / 2}" width="14" height="${strip.band}" fill="${fill}"/>`
   const defs = sure ? '' : `<defs>${hatchMarkup(ink, id, strip)}</defs>`
@@ -113,16 +115,16 @@ export function rowAt(walks: number, y: number, strip: Strip = STRIP): number | 
  * that has ended by `at`.
  */
 export function stripClockAt(
-  at      : number,
-  moments : readonly Moment[],
-  wide    : number,
-  strip   : Strip = STRIP
+  at: number,
+  moments: readonly Moment[],
+  wide: number,
+  strip: Strip = STRIP
 ): StripClock {
-  const now = wide * at / longestOf(moments)
+  const now = (wide * at) / longestOf(moments)
   return {
-    ended : moments.reduce((mask, walk, n) => at < walk.presses ? mask : mask | 1 << n, 0),
-    left  : clamp(now - strip.chip / 2, 0, wide - strip.chip),
-    now   : now
+    ended: moments.reduce((mask, walk, n) => (at < walk.presses ? mask : mask | (1 << n)), 0),
+    left: clamp(now - strip.chip / 2, 0, wide - strip.chip),
+    now: now
   }
 }
 
@@ -131,7 +133,7 @@ export function stripClockAt(
  * below the last band and the counts of presses below the pins.
  */
 export function stripRows(walks: number, strip: Strip = STRIP): Rows {
-  const pins   = strip.top + strip.row * walks
+  const pins = strip.top + strip.row * walks
   const labels = pins + strip.tile + strip.label
   return { height: labels + strip.overhang, labels, pins }
 }

@@ -22,15 +22,18 @@ from pytest            import CaptureFixture, Config, MonkeyPatch, fixture, mark
 from pytest_subprocess import FakeProcess
 from runpy             import run_path
 from subprocess        import CompletedProcess, run
+from tomllib           import loads
 
 ADVISORIES = "mise run lock:advisories"
-BUN        = "bun install --config=.mise/bunfig.toml --dry-run --frozen-lockfile"
-CHECK      = "mise lock --check"
-DRY_RUN    = "mise lock --dry-run --json --quiet"
-INSTALL    = "mise install --dry-run --force"
-SCRIPT     = '# /// script\n# [tool.uv]\n# exclude-newer = "3 days"\n# ///\n'
-UV         = "uv lock --check"
-WINDOWS    = {
+AUDIT      = "uv audit --locked"
+BUN = "bun --no-orphans install --config=.mise/bunfig.toml --dry-run --frozen-lockfile"
+BUN_AUDIT = "bun --no-orphans audit"
+CHECK     = "mise lock --check --json"
+DRY_RUN   = "mise lock --dry-run --json --quiet"
+INSTALL   = "mise install --dry-run --force"
+SCRIPT    = '# /// script\n# [tool.uv]\n# exclude-newer = "3 days"\n# ///\n'
+UV        = "uv lock --check"
+WINDOWS   = {
     ".mise/bunfig.toml" : "[install]\nminimumReleaseAge = 259200\n",
     ".mise/config.toml" : '[settings]\nminimum_release_age = "3d"\n',
     "pyproject.toml"    : '[tool.uv]\nexclude-newer = "3 days"\n'
@@ -139,13 +142,19 @@ def stand_ins(
             id = "tool-missing-from-the-lockfile"
         ),
         param(
-            "bun install*",
+            "bun --no-orphans install*",
             [UV, CHECK, DRY_RUN, INSTALL, BUN],
             id = "lagging-bun-lockfile"
         ),
+        param(AUDIT, [UV, CHECK, DRY_RUN, INSTALL, BUN, AUDIT], id="python-advisory"),
+        param(
+            BUN_AUDIT,
+            [UV, CHECK, DRY_RUN, INSTALL, BUN, AUDIT, BUN_AUDIT],
+            id = "bun-advisory"
+        ),
         param(
             ADVISORIES,
-            [UV, CHECK, DRY_RUN, INSTALL, BUN, ADVISORIES],
+            [UV, CHECK, DRY_RUN, INSTALL, BUN, AUDIT, BUN_AUDIT, ADVISORIES],
             id = "advisory-against-a-pinned-tool"
         )
     ]
@@ -214,7 +223,25 @@ def test_a_line_with_no_release_stops_the_task(
 @mark.parametrize(
     ("failing", "code", "reached"),
     [
-        param("", 0, [CHECK, DRY_RUN, INSTALL, BUN, ADVISORIES], id="current"),
+        param(
+            "",
+            0,
+            [
+                CHECK, DRY_RUN, INSTALL, BUN, AUDIT,
+                f"{AUDIT} --script .mise/tasks/gha/brief.py",
+                BUN_AUDIT, ADVISORIES
+            ],
+            id = "current"
+        ),
+        param(
+            f"{AUDIT} --script*",
+            1,
+            [
+                CHECK, DRY_RUN, INSTALL, BUN, AUDIT,
+                f"{AUDIT} --script .mise/tasks/gha/brief.py"
+            ],
+            id = "script-advisory"
+        ),
         param(f"{UV} --script*", 1, [], id="stale")
     ]
 )
@@ -360,14 +387,14 @@ def test_a_lockfile_in_step_with_its_pins_passes(
     Pins that the task exits 0 once `uv lock --check` and `mise lock
     --check` pass, the dry run of `mise lock` lists no change, the dry-run
     install finds every tool the project pins, Bun finds `bun.lock` current,
-    and `lock:advisories` passes, running the six in that order and printing
-    what each step but the two runs of `mise lock` answers.
+    and `lock:advisories` passes, running the checks in that order and
+    printing what each step but the two runs of `mise lock` answers.
     """
     result = checked()
 
     assert result.returncode == 0
-    assert calls() == [UV, CHECK, DRY_RUN, INSTALL, BUN, ADVISORIES]
-    assert result.stdout.splitlines() == ["[]"] * 4
+    assert calls() == [UV, CHECK, DRY_RUN, INSTALL, BUN, AUDIT, BUN_AUDIT, ADVISORIES]
+    assert result.stdout.splitlines() == ["[]"] * 6
 
 
 def test_an_audit_error_beside_a_report_stops_the_task(
@@ -572,6 +599,23 @@ def test_each_advisory_in_one_report_is_judged_on_its_own(
     )
 
 
+@mark.parametrize("tool, version", [("node", "3.15.3"), ("python", "3.15.2")])
+def test_an_advisory_id_alone_cannot_confirm_the_newest_release(
+    audited : Callable,
+    tool    : str,
+    version : str
+):
+    """
+    Rejects the right advisory against the wrong tool or release.
+    """
+    assert audited(
+        advisory(),
+        ignored = "CVE-2026-0001",
+        newest  = "3.15.3",
+        carried = (advisory() | {"tool": tool, "version": version},)
+    )[0] != 0
+
+
 def test_each_unchecked_tool_prints_after_the_advisories(
     audited: Callable[..., tuple[int | str, str]]
 ):
@@ -593,25 +637,34 @@ def test_each_unchecked_tool_prints_after_the_advisories(
     )
 
 
-def test_relock_re_resolves_every_lockfile(
-    calls        : Callable[[], list[str]],
-    pytestconfig : Config,
-    scripts      : str,
-    tmp_path     : Path
+def test_failed_latest_with_output_cannot_clear_an_advisory(
+    audited : Callable,
+    fp      : FakeProcess
 ):
     """
-    Pins that `lock:sync` re-resolves `.mise/mise.lock`, then `uv.lock`,
-    then the lockfile beside each task script declaring its own
-    dependencies, the two uv calls lifting the `UV_LOCKED` the `[env]` block
-    sets, then `bun.lock`, which Bun writes without installing.
+    Refuses a version printed by a failing lookup.
     """
-    run([pytestconfig.rootpath / ".mise/tasks/lock/sync"], check=True, cwd=tmp_path)
+    fp.register(["mise", "latest", fp.any()], returncode=1, stdout="3.15.2")
+    assert audited(advisory(), ignored="CVE-2026-0001")[0] != 0
 
-    assert calls() == [
-        "mise lock", "uv lock --no-locked",
-        f"uv lock --no-locked --script {scripts}",
-        "bun install --config=.mise/bunfig.toml --lockfile-only"
-    ]
+
+def test_hk_covers_every_locked_platform_on_one_release(pytestconfig: Config):
+    """
+    Requires Cargo for Intel Macs and a published binary everywhere else.
+    """
+    root    = pytestconfig.rootpath
+    tools   = loads((root / ".mise/config.toml").read_text())["tools"]
+    locked  = loads((root / ".mise/mise.lock").read_text())["tools"]
+    version = tools["hk"]["version"]
+    assert tools["cargo:hk"] == {"version": version, "os": ["macos/x64"]}
+    assert set(tools["hk"]["os"]) == {"linux", "macos/arm64", "windows"}
+    assert locked["cargo:hk"][0]["version"] == locked["hk"][0]["version"] == version
+    platforms = {key for key in locked["taplo"][0] if key.startswith("platforms.")}
+    binaries  = {key for key in locked["hk"][0] if key.startswith("platforms.")}
+    assert platforms - binaries == {
+        "platforms.macos-x64", "platforms.macos-x64-baseline"
+    }
+    assert (root / "hk.pkl").read_text().count(f"/v{version}/hk@{version}#/") == 2
 
 
 @mark.parametrize(
@@ -685,6 +738,27 @@ def test_a_manifest_off_the_three_day_window_fails_the_task_before_any_step(
     assert not stand_ins.exists()
 
 
+def test_relock_re_resolves_every_lockfile(
+    calls        : Callable[[], list[str]],
+    pytestconfig : Config,
+    scripts      : str,
+    tmp_path     : Path
+):
+    """
+    Pins that `lock:sync` re-resolves `.mise/mise.lock`, then `uv.lock`,
+    then the lockfile beside each task script declaring its own
+    dependencies, the two uv calls lifting the `UV_LOCKED` the `[env]` block
+    sets, then `bun.lock`, which Bun writes without installing.
+    """
+    run([pytestconfig.rootpath / ".mise/tasks/lock/sync"], check=True, cwd=tmp_path)
+
+    assert calls() == [
+        "mise lock", "uv lock --no-locked",
+        f"uv lock --no-locked --script {scripts}",
+        "bun --no-orphans install --config=.mise/bunfig.toml --lockfile-only"
+    ]
+
+
 def test_the_audit_reads_only_the_tools_the_project_pins(
     audited : Callable[..., tuple[int | str, str]],
     fp      : FakeProcess
@@ -696,6 +770,32 @@ def test_the_audit_reads_only_the_tools_the_project_pins(
     """
     assert audited() == (0, "")
     assert list(fp.calls) == [["mise", "audit", "--json", "node", "python"]]
+
+
+@mark.parametrize(
+    "answer,code",
+    [
+        ("invalid", 0),
+        ("{}", 0),
+        ('{"vulnerabilities": {}, "unchecked": []}', 0),
+        ('{"vulnerabilities": [], "unchecked": null}', 0),
+        ('{"vulnerabilities": [{}], "unchecked": []}', 1),
+        ('{"vulnerabilities": [], "unchecked": []}', 1),
+        (dumps({"vulnerabilities": [advisory()], "unchecked": []}), 2),
+        (dumps({"vulnerabilities": [{**advisory(), "fixed": ""}], "unchecked": []}), 1)
+    ]
+)
+def test_a_malformed_or_failed_audit_never_passes(
+    answer  : str,
+    audited : Callable,
+    code    : int,
+    fp      : FakeProcess
+):
+    """
+    Rejects unusable reports and lookup failures even with a listed finding.
+    """
+    fp.register(["mise", "audit", fp.any()], returncode=code, stdout=answer)
+    assert audited(ignored="CVE-2026-0001")[0] != 0
 
 
 def test_the_audit_reads_past_a_reader_s_logging_settings(

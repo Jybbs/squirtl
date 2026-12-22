@@ -1,5 +1,5 @@
-import type { Term }                      from '../../game/episode.ts'
-import { count }                          from '../../widgets/numbers.ts'
+import type { Term } from '../../game/episode.ts'
+import { count } from '../../widgets/numbers.ts'
 import { type Copy, LAST, SEARCH, SIZES } from '../search.ts'
 
 /**
@@ -8,11 +8,11 @@ import { type Copy, LAST, SEARCH, SIZES } from '../search.ts'
  * copies have spent, and the tree's nodes and saved states.
  */
 export interface Figures {
-  demonstration : boolean
-  iteration     : string
-  nodes         : number
-  saved         : number
-  spent         : number
+  demonstration: boolean
+  iteration: string
+  nodes: number
+  saved: number
+  spent: number
 }
 
 /**
@@ -22,13 +22,13 @@ export interface Figures {
  * its uncertainty once its rollout ends.
  */
 export interface Shown {
-  copy        : Copy
-  from        : number
-  pressed     : number
-  state       : State
-  term        : Term | null
-  total       : number
-  uncertainty : number | null
+  copy: Copy
+  from: number
+  pressed: number
+  state: State
+  term: Term | null
+  total: number
+  uncertainty: number | null
 }
 
 /**
@@ -53,7 +53,7 @@ export const TIMING = { move: 500, press: 80, select: 900 } as const
 /**
  * The milliseconds the rollouts of one iteration take, and the whole of it.
  */
-export const ROLLING   = SIZES.presses * TIMING.press
+export const ROLLING = SIZES.presses * TIMING.press
 export const ITERATION = ROLLING + TIMING.select
 
 /**
@@ -87,13 +87,13 @@ export function describe(at: number): string {
  */
 export function figuresOf(at: number, moment: number): Figures {
   const ended = at === LAST ? LAST : at + Number(moment >= ENDED)
-  const done  = SEARCH.iterations[ended - 1]
+  const done = SEARCH.iterations[ended - 1]
   return {
-    demonstration : at === LAST,
-    iteration     : countOf(at),
-    nodes         : done?.nodes ?? 1,
-    saved         : done?.saved ?? 1,
-    spent         : done?.spent ?? 0
+    demonstration: at === LAST,
+    iteration: countOf(at),
+    nodes: done?.nodes ?? 1,
+    saved: done?.saved ?? 1,
+    spent: done?.spent ?? 0
   }
 }
 
@@ -117,33 +117,35 @@ export function momentOf(t: number): number {
  * the copy that chose a starter ringed.
  */
 export function shownOf(at: number, moment: number): Shown[][] {
-  const last       = at === LAST
-  const ended      = last || moment >= ENDED
-  const moved      = !last && moment >= MOVED
+  const last = at === LAST
+  const ended = last || moment >= ENDED
+  const moved = !last && moment >= MOVED
   const { groups } = SEARCH.iterations[last ? LAST - 1 : at]!
 
-  return groups.map((group, g) => group.copies.map((copy, slot): Shown => {
-    if (moved && copy.node !== group.next) {
-      return {
-        copy        : copy,
-        from        : group.next,
-        pressed     : 0,
-        state       : 'moved',
-        term        : null,
-        total       : SEARCH.nodes[group.next]!.total,
-        uncertainty : copy.uncertainty
+  return groups.map((group, g) =>
+    group.copies.map((copy, slot): Shown => {
+      if (moved && copy.node !== group.next) {
+        return {
+          copy: copy,
+          from: group.next,
+          pressed: 0,
+          state: 'moved',
+          term: null,
+          total: SEARCH.nodes[group.next]!.total,
+          uncertainty: copy.uncertainty
+        }
       }
-    }
-    const pressed = ended ? copy.presses.length : Math.min(moment, copy.presses.length)
-    const winner  = last ? SEARCH.found.group === g && SEARCH.found.slot === slot : group.winner === slot
-    return {
-      copy        : copy,
-      from        : copy.start,
-      pressed     : pressed,
-      state       : ended ? stateOf(copy, winner, last) : '',
-      term        : pressed === copy.presses.length ? copy.term : null,
-      total       : copy.totals[pressed]!,
-      uncertainty : ended ? copy.uncertainty : null
-    }
-  }))
+      const pressed = ended ? copy.presses.length : Math.min(moment, copy.presses.length)
+      const winner = last ? SEARCH.found.group === g && SEARCH.found.slot === slot : group.winner === slot
+      return {
+        copy: copy,
+        from: copy.start,
+        pressed: pressed,
+        state: ended ? stateOf(copy, winner, last) : '',
+        term: pressed === copy.presses.length ? copy.term : null,
+        total: copy.totals[pressed]!,
+        uncertainty: ended ? copy.uncertainty : null
+      }
+    })
+  )
 }

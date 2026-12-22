@@ -1,14 +1,14 @@
 import { onMounted, watch } from 'vue'
 
-import { frameFor }                                  from '../game/actors.ts'
-import { RoomImages }                                from '../game/images.ts'
-import { PLAIN, colorOf, recolor, shadesOf }         from '../game/palettes.ts'
-import * as screen                                   from '../game/screen.ts'
-import { paintBox, paintText }                       from '../game/text.ts'
+import { frameFor } from '../game/actors.ts'
+import { RoomImages } from '../game/images.ts'
+import { PLAIN, colorOf, recolor, shadesOf } from '../game/palettes.ts'
+import * as screen from '../game/screen.ts'
+import { paintBox, paintText } from '../game/text.ts'
 import { type Canvas, type Painting, useCanvasLoop } from '../widgets/frames.ts'
-import { useMotion }                                 from '../widgets/motion.ts'
-import * as city                                     from './city.ts'
-import * as warp                                     from './warp.ts'
+import { useMotion } from '../widgets/motion.ts'
+import * as city from './city.ts'
+import * as warp from './warp.ts'
 
 /**
  * The canvas members a Glitch City is drawn through and read back from in
@@ -32,10 +32,10 @@ export type WarpPainter = Pick<CanvasRenderingContext2D, 'fillRect' | 'fillStyle
  * lower than the area screen sets it so it clears Blue at the screen's middle.
  */
 const UNKNOWN = {
-  box  : { column: 1, columns: 17, row: 13, rows: 4 },
-  text : ' AREA UNKNOWN',
-  x    : 16,
-  y    : 120
+  box: { column: 1, columns: 17, row: 13, rows: 4 },
+  text: ' AREA UNKNOWN',
+  x: 16,
+  y: 120
 }
 
 /**
@@ -45,9 +45,9 @@ const UNKNOWN = {
  * screen shows its own shades.
  */
 export class GlitchScreen {
-  readonly #frames : readonly warp.WarpFrame[]
-  #elapsed         = 0
-  #palettes        : ReadonlyMap<string, ImageData> | null = null
+  readonly #frames: readonly warp.WarpFrame[]
+  #elapsed = 0
+  #palettes: ReadonlyMap<string, ImageData> | null = null
 
   constructor(frames: readonly warp.WarpFrame[] = warp.warpLoop) {
     this.#frames = frames
@@ -77,7 +77,7 @@ export class GlitchScreen {
    */
   draw(context: WarpPainter): void {
     const { facing, palette, y } = this.frame
-    const shaded                 = this.#palettes?.get(palette)
+    const shaded = this.#palettes?.get(palette)
     if (!shaded) return
     context.putImageData(shaded, 0, 0)
     if (palette === PLAIN && y > warp.Y.gone) {
@@ -95,15 +95,17 @@ export class GlitchScreen {
     const { height, width } = screen.SCREEN
     city.paintCity(reader, image, address, blocks)
     const shades = shadesOf(reader.getImageData(0, 0, width, height).data)
-    const inks   = shades.map(shade => colorOf(shade))
+    const inks = shades.map((shade) => colorOf(shade))
     paintBox(reader, UNKNOWN.box, inks)
     paintText(reader, UNKNOWN.text, UNKNOWN.x, UNKNOWN.y, inks)
-    const base     = reader.getImageData(0, 0, width, height)
-    this.#palettes = new Map(warp.FADE.map(palette => {
-      const shaded = reader.createImageData(width, height)
-      recolor(palette, shades, base.data, shaded.data)
-      return [palette, shaded] as const
-    }))
+    const base = reader.getImageData(0, 0, width, height)
+    this.#palettes = new Map(
+      warp.FADE.map((palette) => {
+        const shaded = reader.createImageData(width, height)
+        recolor(palette, shades, base.data, shaded.data)
+        return [palette, shaded] as const
+      })
+    )
   }
 
   /**
@@ -121,8 +123,9 @@ export class GlitchScreen {
  */
 function pixelsOf(image: HTMLImageElement): ImageData | null {
   const { naturalHeight: height, naturalWidth: width } = image
-  const context = Object.assign(document.createElement('canvas'), { height, width })
-    .getContext('2d', { willReadFrequently: true })
+  const context = Object.assign(document.createElement('canvas'), { height, width }).getContext('2d', {
+    willReadFrequently: true
+  })
   context?.drawImage(image, 0, 0)
   return context?.getImageData(0, 0, width, height) ?? null
 }
@@ -134,26 +137,28 @@ function pixelsOf(image: HTMLImageElement): ImageData | null {
  * nothing where the image fails to decode.
  */
 export function useGlitchCity(canvas: Canvas, address: () => string): Painting {
-  const images   = new RoomImages()
-  const glitch   = new GlitchScreen()
-  const animate  = useMotion()
+  const images = new RoomImages()
+  const glitch = new GlitchScreen()
+  const animate = useMotion()
   const painting = useCanvasLoop(canvas, glitch)
 
-  watch(animate, plays => {
+  watch(animate, (plays) => {
     if (plays) return
     glitch.reset()
     painting.paint()
   })
 
-  onMounted(() => images.whenReady(() => {
-    const context = canvas.value?.getContext('2d', { willReadFrequently: true })
-    const image   = images.image('pallet')
-    const pixels  = pixelsOf(image)
-    if (!context || !pixels) return
-    glitch.read(context, image, city.blocksOf(pixels), address())
-    painting.paint()
-    painting.wake()
-  }, ['pallet']))
+  onMounted(() =>
+    images.whenReady(() => {
+      const context = canvas.value?.getContext('2d', { willReadFrequently: true })
+      const image = images.image('pallet')
+      const pixels = pixelsOf(image)
+      if (!context || !pixels) return
+      glitch.read(context, image, city.blocksOf(pixels), address())
+      painting.paint()
+      painting.wake()
+    }, ['pallet'])
+  )
 
   return painting
 }

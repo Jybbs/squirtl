@@ -1,49 +1,34 @@
 import { type PropType, defineComponent, onMounted, ref, watch } from 'vue'
 
-import type { DrawsComparison }                from '../../../lib/results/draws.ts'
-import {
-  type GridPaintMode,
-  loadRoomGray,
-  paintRoomGrid
-} from '../../../lib/results/draws-paint.ts'
-import { type RoomModel, TILE_SIDE }           from '../../../lib/results/draws-rooms.ts'
+import type { DrawsComparison } from '../../../lib/results/draws.ts'
+import { type GridPaintMode, loadRoomGray, paintRoomGrid } from '../../../lib/results/draws-paint.ts'
+import { type RoomModel, TILE_SIDE } from '../../../lib/results/draws-rooms.ts'
 
 /**
  * Pixelated Game Boy room canvas component rendering Draws, Reset, or 50/50
  * split-wipe exploration coverage for one room.
  */
 export const RoomGridCanvas = defineComponent({
-  name  : 'RoomGridCanvas',
-  props : {
-    ariaLabel    : { required: true, type: String },
-    canvasClass  : { default: 'results-draws-canvas', type: String },
-    comparison   : { required: true, type: Object as PropType<DrawsComparison> },
-    liveFrontier : { default: false, type: Boolean },
-    mode         : { required: true, type: String as PropType<GridPaintMode> },
-    presses      : { required: true, type: Number },
-    room         : { required: true, type: Object as PropType<RoomModel> },
-    scheme       : { required: true, type: String as PropType<'dark' | 'light'> },
-    seed         : { default: null, type: Number as PropType<number | null> },
-    splitPct     : { default: 50, type: Number }
+  name: 'RoomGridCanvas',
+  props: {
+    ariaLabel: { required: true, type: String },
+    canvasClass: { default: 'results-draws-canvas', type: String },
+    comparison: { required: true, type: Object as PropType<DrawsComparison> },
+    liveFrontier: { default: false, type: Boolean },
+    mode: { required: true, type: String as PropType<GridPaintMode> },
+    presses: { required: true, type: Number },
+    room: { required: true, type: Object as PropType<RoomModel> },
+    scheme: { required: true, type: String as PropType<'dark' | 'light'> },
+    seed: { default: null, type: Number as PropType<number | null> },
+    splitPct: { default: 50, type: Number }
   },
-  setup: props => {
+  setup: (props) => {
     const el = ref<HTMLCanvasElement>()
     let base: HTMLCanvasElement | null = null
 
     const repaint = () => {
       if (!el.value || !base) return
-      paintRoomGrid({
-        base,
-        canvas       : el.value,
-        comparison   : props.comparison,
-        liveFrontier : props.liveFrontier,
-        mode         : props.mode,
-        presses      : props.presses,
-        room         : props.room,
-        scheme       : props.scheme,
-        seed         : props.seed,
-        splitPct     : props.splitPct
-      })
+      paintRoomGrid({ ...props, base, canvas: el.value })
     }
 
     const load = async () => {
@@ -51,12 +36,25 @@ export const RoomGridCanvas = defineComponent({
       repaint()
     }
 
-    onMounted(() => { void load() })
-    watch(() => [props.room.key, props.scheme] as const, () => { void load() })
+    onMounted(() => {
+      void load()
+    })
     watch(
-      () => [
-        props.presses, props.seed, props.mode, props.splitPct, props.liveFrontier, props.comparison
-      ] as const,
+      () => [props.room.key, props.scheme] as const,
+      () => {
+        void load()
+      }
+    )
+    watch(
+      () =>
+        [
+          props.presses,
+          props.seed,
+          props.mode,
+          props.splitPct,
+          props.liveFrontier,
+          props.comparison
+        ] as const,
       repaint
     )
 

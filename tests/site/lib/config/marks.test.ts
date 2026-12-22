@@ -2,7 +2,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { MARKS }   from '../../../../docs/.vitepress/lib/config/marks.ts'
+import { MARKS } from '../../../../docs/.vitepress/lib/config/marks.ts'
 import { docsDir } from '../../../../docs/.vitepress/lib/config/paths.ts'
 
 describe('MARKS', () => {
