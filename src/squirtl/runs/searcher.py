@@ -228,15 +228,15 @@ class Searcher(Driver):
         tree      = self.search.tree
         iteration = Iteration(
             demotions = self.search.demotions,
-            length    = len(self.search.demonstration.presses),
             firsts    = self.search.firsts,
+            length    = len(self.search.demonstration.presses),
             loss      = loss,
+            memory    = tree.nbytes,
             nodes     = len(tree),
             positions = len(winner.snapshot.tally.reached),
-            memory    = tree.nbytes,
             presses   = self.search.presses,
-            seconds   = perf_counter() - self.clock,
-            reward    = winner.reward
+            reward    = winner.reward,
+            seconds   = perf_counter() - self.clock
         )
 
         self.run.append(self.run.iterations, iteration)

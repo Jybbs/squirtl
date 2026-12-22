@@ -304,14 +304,20 @@ def test_an_iteration_ends_at_the_starter_on_the_particle_holding_it(
 ):
     """
     Asserts that the outer step setting the flag ends the iteration, however
-    many outer steps remain, with that particle the winner.
+    many outer steps remain, with that particle the winner, and that the
+    flag's count holds every press of the rollout setting it.
     """
     search = searching(
         rolled(
             [
                 ending(x=1),
                 ending(x=2),
-                ending(events=(Event.EVENT_GOT_STARTER,), reward=0.6, x=3),
+                ending(
+                    events  = (Event.EVENT_GOT_STARTER,),
+                    presses = b"\x01" * 4,
+                    reward  = 0.6,
+                    x       = 3
+                ),
                 ending(x=4)
             ]
         ),
@@ -321,7 +327,7 @@ def test_an_iteration_ends_at_the_starter_on_the_particle_holding_it(
     drive(search)
 
     assert search.reached and search.finished
-    assert search.firsts == {Event.EVENT_GOT_STARTER: 3}
+    assert search.firsts == {Event.EVENT_GOT_STARTER: 6}
 
 
 @mark.parametrize(

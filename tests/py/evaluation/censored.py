@@ -2,10 +2,13 @@
 Pins the estimates over the times seeds took to set a flag, covering:
 
 - The Kaplan-Meier curve and its median, from seeds all setting the flag,
-  from a seed censored at the run's end, and from seeds that never set it
+  from a seed censored at the run's end, from seeds that never set it, and
+  from ten seeds whose share is exactly half
 - The probability that one setting's seed sets the flag sooner and its exact
   one-sided p-value, where one setting wins 21 of the 25 pairs of five seeds
   and where it wins 20, and where censoring leaves each pair unordered
+- The pairs one seed of which was sooner and the seeds that set the flag
+- One seed, which has a curve and takes no comparison
 - A record whose seeds' counts and flags differ in number
 """
 
@@ -64,7 +67,18 @@ def times(*counts: int, unreached: int = 0) -> Times:
             2,
             id = "seeds-setting-it-at-one-count"
         ),
-        param(times(unreached=2), (), (), None, id="no-seed-sets-it")
+        param(times(unreached=2), (), (), None, id="no-seed-sets-it"),
+        param(
+            Times(
+                counts  = (1, 1, 2, 2, 3, 4, 4, 4, 4, 5),
+                reached = (*[True] * 8, False, False)
+            ),
+            (1, 2, 3, 4),
+            (0.2, 0.4, 0.5, 0.8),
+            3,
+            id = "half-exactly-under-rounding"
+        ),
+        param(times(7), (7,), (1.0,), 7, id="one-seed")
     ]
 )
 def test_the_curve_is_the_kaplan_meier_share_of_seeds_holding_the_flag(
@@ -191,6 +205,71 @@ def test_the_probability_counts_a_pair_censoring_leaves_unordered_as_a_tie(
 
 
 @mark.parametrize(
+    ("first", "second", "holders", "ordered"),
+    [
+        param(times(unreached=5), times(unreached=5), 0, 0, id="no-seed-sets-it"),
+        param(
+            times(1, 1, 1, 1, 1),
+            times(1, 1, 1, 1, 1),
+            10,
+            0,
+            id = "every-seed-tied"
+        ),
+        param(
+            times(1, 2, 3, 4, 9),
+            times(5, 6, 7, 8, 10),
+            10,
+            25,
+            id = "pairs-won-and-lost"
+        ),
+        param(times(1, 2, 3), times(3, 4), 5, 5, id="one-pair-tied"),
+        param(
+            Times(counts=(1, 1, 1, 1, 1), reached=(False,) * 5),
+            times(2, 3, 4, 5, 6),
+            5,
+            0,
+            id = "every-pair-left-unordered-by-censoring"
+        )
+    ]
+)
+def test_the_record_counts_the_seeds_holding_the_flag_and_the_pairs_ordered(
+    first   : Times,
+    holders : int,
+    ordered : int,
+    second  : Times
+):
+    """
+    Asserts that a comparison counts the seeds of both settings that set the
+    flag, telling a flag no seed set from one every seed set at one count,
+    and the pairs one seed of which set it sooner, whichever setting that
+    seed is of.
+    """
+    result = first.sooner(second)
+
+    assert (result.holders, result.ordered) == (holders, ordered)
+
+
+@mark.parametrize(
+    ("first", "second"),
+    [
+        param(times(1), times(2), id="one-and-one"),
+        param(times(1), times(1, 2), id="one-and-two"),
+        param(times(1, 2), times(1), id="two-and-one")
+    ]
+)
+def test_a_comparison_refuses_a_setting_of_one_seed(first: Times, second: Times):
+    """
+    Asserts that comparing a setting of one seed raises a `ValueError`
+    naming both settings' seeds, on either side of the comparison.
+    """
+    with raises(
+        ValueError,
+        match = f"not {len(first.counts)} and {len(second.counts)}"
+    ):
+        first.sooner(second)
+
+
+@mark.parametrize(
     ("p_value", "kept"),
     [param(0.05, True, id="at-0.05"), param(0.0501, False, id="past-0.05")]
 )
@@ -199,7 +278,14 @@ def test_a_setting_is_kept_at_a_p_value_of_0_05_or_less(kept: bool, p_value: flo
     Asserts that the first setting is kept at a p-value of 0.05 and not
     past it.
     """
-    assert Sooner(p_value=p_value, probability=1.0).keeps is kept
+    result = Sooner(
+        holders     = 10,
+        ordered     = 25,
+        p_value     = p_value,
+        probability = 1.0
+    )
+
+    assert result.keeps is kept
 
 
 def test_a_curve_with_no_count_has_no_median():

@@ -7,12 +7,14 @@ sets it:
   Kaplan-Meier curve and median
 - `Curve`, the share of seeds holding the flag by each count
 - `Sooner`, the probability that a seed of one setting sets the flag sooner
-  than a seed of another, beside its exact one-sided p-value
+  than a seed of another, beside its exact one-sided p-value, the pairs one
+  seed of which was sooner, and the seeds that set the flag
 """
 
 from collections.abc import Iterable
-from numpy           import arange, array, inf, ix_
-from pydantic        import Field, PositiveInt, model_validator
+from math            import isclose
+from numpy           import arange, array, count_nonzero, inf, ix_
+from pydantic        import Field, NonNegativeInt, PositiveInt, model_validator
 from scipy.stats     import CensoredData, ecdf, permutation_test
 from typing          import Annotated, Self
 
@@ -46,7 +48,11 @@ class Curve(Record):
         `None` where censoring leaves fewer than half to set it.
         """
         return next(
-            (count for count, share in zip(self.counts, self.shares) if share >= 0.5),
+            (
+                count
+                for count, share in zip(self.counts, self.shares)
+                if share >= 0.5 or isclose(share, 0.5)
+            ),
             None
         )
 
@@ -55,6 +61,17 @@ class Sooner(Record):
     """
     How often a seed of one setting sets a flag sooner than a seed of
     another, as Gehan orders censored pairs.
+    """
+
+    holders: NonNegativeInt
+    """
+    The seeds of both settings that set the flag, 0 where none did.
+    """
+
+    ordered: NonNegativeInt
+    """
+    The pairs of seeds, one of each setting, one of which set the flag
+    sooner, 0 where censoring and ties leave no pair ordered.
     """
 
     p_value: float
@@ -160,7 +177,17 @@ class Times(Record):
         the count at which the other's run ended without setting it, so two
         seeds setting the flag at one count and a pair whose earlier seed
         never set it count as ties.
+
+        Raises:
+            ValueError: Where either setting holds one seed, which scipy's
+                        permutation test cannot divide.
         """
+        if min(len(self.counts), len(other.counts)) < 2:
+            raise ValueError(
+                f"A comparison takes two seeds or more of each setting, not "
+                f"{len(self.counts):,} and {len(other.counts):,}"
+            )
+
         counts  = array(self.counts + other.counts)
         reached = array(self.reached + other.reached)
         ahead   = reached[:, None] & (counts[:, None] <= counts)
@@ -170,6 +197,8 @@ class Times(Record):
         pairs   = len(first) * len(second)
 
         return Sooner(
+            holders = count_nonzero(reached),
+            ordered = count_nonzero(margin[ix_(first, second)]),
             p_value = permutation_test(
                 (first, second),
                 lambda rows, columns: margin[ix_(rows, columns)].sum(),
