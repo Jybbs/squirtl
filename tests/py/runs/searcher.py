@@ -14,8 +14,9 @@ Pins the loop of one search, covering:
   interrupt ending it at once
 - A search stopped halfway and resumed ending as one that never stopped, and
   a checkpoint differing from the search refused with no directory left behind
-- A win stopped before its episode or its checkpoint landed, finished by a
-  resume into one episode with no further iteration
+- A win stopped before its iteration line, its episode, or its checkpoint
+  landed, finished by a resume into one episode with no further iteration,
+  and a resume beside the winning search leaving one episode
 - The pool of worker processes, spawned at the count the settings name, shut
   down whether or not the block raised, and a real one running a search
 """
@@ -24,16 +25,18 @@ from collections.abc  import Callable
 from common.processes import starts_processes
 from common.search    import PoolStandIn, assert_same_checkpoint, finish, iterations, lines, stop_at_thirty
 from common.search    import terminate_at_twenty
+from fcntl            import LOCK_EX, LOCK_NB, flock
 from itertools        import pairwise
 from math             import fsum
 from multiprocessing  import get_context
+from os               import O_RDONLY, close, open as os_open
 from pathlib          import Path
 from pytest           import MonkeyPatch, approx, mark, raises
 from re               import findall
 from signal           import SIGINT, SIGTERM, Signals, getsignal, raise_signal
 from unittest.mock    import Mock
 
-from squirtl.emulator.schemas  import Cartridge
+from squirtl.emulator.schemas  import Cartridge, Record
 from squirtl.reward.schemas    import RewardSettings
 from squirtl.runs.schemas      import Episode, Run
 from squirtl.runs.searcher     import Searcher
@@ -187,6 +190,100 @@ def test_a_failed_tree_allocation_leaves_no_search_pool(
     executor.assert_not_called()
 
 
+def test_a_live_search_appends_its_winning_episode_under_the_runs_lock(
+    monkeypatch : MonkeyPatch,
+    searcher    : Callable[..., Searcher]
+):
+    """
+    Asserts that the lock on the run's directory is held as the winning
+    search appends its episode, so a resume beside it waits.
+    """
+    built  = searcher(steps=100_000)
+    append = Run.append
+
+    def probing(run: Run, path: Path, /, *records: Record):
+        """
+        Tries the run's lock without waiting before each episode lands.
+        """
+        if path == run.episodes:
+            directory = os_open(run.directory, O_RDONLY)
+            try:
+                with raises(BlockingIOError):
+                    flock(directory, LOCK_EX | LOCK_NB)
+            finally:
+                close(directory)
+
+        append(run, path, *records)
+
+    monkeypatch.setattr(Run, "append", probing)
+    run = finish(built)
+
+    assert [row.recording for row in run.recorded] == [built.search.demonstration]
+
+
+def test_a_resume_before_a_winning_search_replays_leaves_one_episode(
+    monkeypatch : MonkeyPatch,
+    searcher    : Callable[..., Searcher]
+):
+    """
+    Asserts that a resume which finishes a saved win before the search that
+    won it replays leaves that search nothing to append.
+    """
+    built  = searcher(steps=100_000)
+    record = built.record
+
+    def resuming(loss: float | None):
+        """
+        Resumes the run to its end once the winning iteration is recorded.
+        """
+        record(loss)
+
+        if built.search.reached:
+            finish(searcher(resumes=built.run, steps=100_000))
+
+    monkeypatch.setattr(built, "record", resuming)
+    run = finish(built)
+
+    assert [row.recording for row in run.recorded] == [built.search.demonstration]
+
+
+@mark.parametrize("interval", [1, 100_000], ids=["checkpointed", "unchecked"])
+def test_a_resume_beside_a_complete_episode_reads_no_saved_winner(
+    interval    : int,
+    monkeypatch : MonkeyPatch,
+    searcher    : Callable[..., Searcher]
+):
+    """
+    Asserts that a search stopped before its winning checkpoint resumes on
+    its episode where the saved winner cannot be read.
+    """
+    built = searcher(checkpoint_steps=interval, steps=100_000)
+    save  = SearchCheckpoint.save
+
+    def interrupt(checkpoint: SearchCheckpoint, path: Path):
+        """
+        Stops the search as it saves the winning checkpoint.
+        """
+        if built.search.reached:
+            raise KeyboardInterrupt
+        save(checkpoint, path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(SearchCheckpoint, "save", interrupt)
+        with raises(KeyboardInterrupt):
+            finish(built)
+
+    previous = built.run
+    previous.winner.write_bytes(b"{")
+    recorded = previous.episodes.read_bytes()
+    assert previous.checkpoint.exists() is (interval == 1)
+    monkeypatch.setattr(Search, "iterate", None)
+    resumed = finish(searcher(resumes=previous, steps=100_000))
+
+    assert resumed.directory == previous.directory
+    assert recorded and resumed.episodes.read_bytes() == recorded
+
+
 def test_a_resume_refuses_another_search_and_leaves_no_directory(
     pools    : list[PoolStandIn],
     searcher : Callable[..., Searcher]
@@ -207,17 +304,23 @@ def test_a_resume_refuses_another_search_and_leaves_no_directory(
     assert pools[-1].shutdowns == [True]
 
 
-def test_a_saved_winner_recovers_one_episode_even_if_two_resumes_start(
+@mark.parametrize("saved", [True, False], ids=["winner", "checkpoint-alone"])
+def test_a_saved_win_recovers_one_episode_even_if_two_resumes_start(
     monkeypatch : MonkeyPatch,
+    saved       : bool,
     searcher    : Callable[..., Searcher]
 ):
     """
     Asserts that two resumes of a winning checkpoint beside a partial
-    episode line write one episode and leave the checkpoint as it was.
+    episode line, with or without a saved winner, write one episode and
+    leave the checkpoint as it was.
     """
     built    = searcher(steps=100_000)
     previous = finish(built)
     previous.episodes.write_bytes(b'{"cut":"\xc3')
+    if not saved:
+        previous.winner.unlink()
+
     original = previous.checkpoint.read_bytes()
     monkeypatch.setattr(Search, "iterate", None)
     first, second = [searcher(resumes=previous, steps=100_000) for _ in range(2)]
@@ -600,6 +703,43 @@ def test_a_win_syncs_the_episode_before_any_checkpoint_even_on_its_boundary(
     resumed = finish(searcher(resumes=previous, steps=100_000))
     assert resumed.directory == previous.directory
     assert recorded and resumed.episodes.read_bytes() == recorded
+    assert [row.recording for row in resumed.recorded] == [built.search.demonstration]
+
+
+@mark.parametrize("interval", [1, 100_000], ids=["checkpointed", "unchecked"])
+def test_a_win_stopped_before_its_iteration_line_is_finished_from_its_winner(
+    interval    : int,
+    monkeypatch : MonkeyPatch,
+    searcher    : Callable[..., Searcher]
+):
+    """
+    Asserts that a search stopped between saving its winner and writing
+    the winning iteration's line resumes into one episode without another
+    iteration, with or without an earlier checkpoint.
+    """
+    built  = searcher(checkpoint_steps=interval, steps=100_000)
+    append = Run.append
+
+    def interrupt(run: Run, path: Path, /, *records: Record):
+        """
+        Stops the search as it writes the winning iteration's line.
+        """
+        if built.search.reached and path == run.iterations:
+            raise KeyboardInterrupt
+        append(run, path, *records)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Run, "append", interrupt)
+        with raises(KeyboardInterrupt):
+            finish(built)
+
+    previous = built.run
+    assert len(iterations(previous)) == built.search.iterations - 1
+    assert previous.checkpoint.exists() is (interval == 1)
+    monkeypatch.setattr(Search, "iterate", None)
+    resumed = finish(searcher(resumes=previous, steps=100_000))
+
+    assert resumed.directory == previous.directory
     assert [row.recording for row in resumed.recorded] == [built.search.demonstration]
 
 

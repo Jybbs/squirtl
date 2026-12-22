@@ -166,8 +166,9 @@ class SearchHandover(Record):
             FileNotFoundError: Where neither a checkpoint, a saved winner,
                                nor a demonstration reached disk.
             ValueError: Where `previous` is a training run, its checkpoint
-                        or saved winner is damaged, the run finished with
-                        its demonstration or exhausted its steps, or its
+                        is damaged, its saved winner is damaged and no
+                        episode reached disk, the run finished with its
+                        demonstration or exhausted its steps, or its
                         iterations end short of it, as `Run.first` raises.
         """
         if not previous.searches:
@@ -180,8 +181,9 @@ class SearchHandover(Record):
             raise ValueError(f"{previous.episodes} holds no search winner")
 
         episode = previous.search_winner
-        saved   = previous.winning is not None
-        if (episode or saved) and not previous.checkpoint.exists():
+        # `winning` parses `winner`, so it is read only where no episode reached disk.
+        saved = episode is not None or previous.winning is not None
+        if saved and not previous.checkpoint.exists():
             return cls(
                 checkpoint = None,
                 iterations = [],
@@ -207,7 +209,7 @@ class SearchHandover(Record):
             checkpoint = checkpoint,
             iterations = previous.first(frontier.iterations, previous.iterations),
             previous   = previous,
-            recovering = won or saved or episode is not None
+            recovering = won or saved
         )
 
 

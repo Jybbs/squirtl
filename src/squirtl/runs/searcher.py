@@ -140,8 +140,10 @@ class Searcher(Driver):
         and records the path to the goal once a particle sets it. It writes
         a checkpoint at the first iteration end reaching each multiple of
         `checkpoint_steps` and once the loop ends, unless the run's own
-        checkpoint already holds the last press. A search resumed after its
-        win runs no iteration and writes only the episode it lacks.
+        checkpoint already holds the last press. A search resumed after
+        its win runs no iteration and writes only the episode it lacks, and
+        the winning search, like a resume, looks for that episode under the
+        run's lock before it writes one.
 
         Raises:
             ValueError: Where a resumed win has lost its path, beside each
@@ -170,7 +172,10 @@ class Searcher(Driver):
             self.record((yield from self.search.iterate()))
 
             if self.search.reached:
-                self.demonstrate(self.search.demonstration)
+                # `record` saved the winner, so a resume may have appended its episode.
+                with self.run.locked():
+                    if self.run.search_winner is None:
+                        self.demonstrate(self.search.demonstration)
                 break
 
             if self.due(self.run.settings.checkpoint_steps, self.saved):

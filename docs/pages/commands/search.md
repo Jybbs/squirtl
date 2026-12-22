@@ -12,7 +12,7 @@ Each of these exits 1 before any directory is made:
 
 - A `--resume` directory holding no checkpoint, saved winner, or demonstration
 - A `--resume` directory holding a training run
-- A search that ended at its steps or saved both the win and its episode
+- A search that ended at its steps, or whose checkpoint holds the win beside its episode
 - A checkpoint damaged or differing from the search the settings build
 - A console differing from the one the search recorded
 - An iteration log ending short of that checkpoint
