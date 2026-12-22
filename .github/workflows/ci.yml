@@ -11,66 +11,41 @@ on:
 
 concurrency:
   cancel-in-progress : ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft }}
-  group              : ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group              : ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
 
 jobs:
-  check:
-    name            : ${{ matrix.name }}
+  paths:
+    name            : Paths
     if              : ${{ !github.event.pull_request.draft }}
     runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15
-
-    outputs:
-      site-coverage : ${{ matrix.report.name == 'site-coverage' && steps.attach.outputs.artifact-url || '' }}
-
-    strategy:
-      fail-fast: false
-
-      matrix:
-        include:
-          - name   : 🪧 Audit
-            caches : uv
-            task   : repo:audit
-            tools  : &package python uv
-          - name  : 📦 Lockfile
-            task  : lock:check
-            token : true
-            tools : bun python uv
-          - name   : 🪻 Prose
-            caches : uv
-            task   : py:lint
-            tools  : *package
-          - name   : 🏟️ Suite · Snapshots
-            caches : uv
-            task   : py:snapshots
-            tools  : *package
-          - name  : 🗝️ Workflows
-            task  : gha:lint
-            tools : zizmor
-          - name   : ☂️ Coverage
-            report : { name: site-coverage, path: .cache/coverage/site }
-            task   : site:coverage
-            tools  : &site bun lychee node
-          - name  : 🍂 Cruft
-            task  : site:cruft
-            tools : *site
-          - name  : ⛓️ Links
-            task  : site:links
-            tools : *site
-          - name  : 🧶 Lint
-            task  : site:lint
-            tools : *site
-          - name  : 💾 Press
-            task  : site:press
-            tools : *site
-          - name  : 🎨 Proof
-            task  : site:proof
-            tools : *site
-          - name  : 🚩 Types
-            task  : site:typecheck
-            tools : *site
+    outputs         : { python: "${{ steps.diff.outputs.python }}", site: "${{ steps.diff.outputs.site }}" }
 
     steps:
+      - name : Check out the merge and its parents
+        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with : { fetch-depth: 2, persist-credentials: false }
+
+      - name : Select the suites
+        id   : diff
+        env  : { BASE: "${{ github.event.pull_request.base.sha }}" }
+        run  : .mise/tasks/gha/paths.py
+
+  lock:
+    name            : ${{ matrix.name }}
+    runs-on         : *runner
+    timeout-minutes : *timeout
+
+    strategy:
+      matrix:
+        include:
+          - name   : 📦 Lockfile
+            caches : bun uv
+            task   : lock:check
+            token  : true
+            tools  : bun python uv
+
+    steps: &checks
       - &checkout
         name : Check out the repository
         uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,17 +62,106 @@ jobs:
       - name : Attach the task report
         if   : ${{ !cancelled() }}
         uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with : { if-no-files-found: error, name: "report-check-${{ strategy.job-index }}", path: .cache/reports, retention-days: 1 }
+        with : { if-no-files-found: error, name: "report-${{ github.job }}-${{ strategy.job-index }}", path: .cache/reports, retention-days: 1 }
 
       - name : Attach the coverage report
         id   : attach
         if   : ${{ !cancelled() && matrix.report }}
         uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with : { name: "${{ matrix.report.name }}", path: "${{ matrix.report.path }}", retention-days: 14 }
+        with : { if-no-files-found: error, name: "${{ matrix.report.name }}", path: "${{ matrix.report.path }}", retention-days: 14 }
+
+  check:
+    name            : ${{ matrix.name }}
+    if              : ${{ !github.event.pull_request.draft }}
+    runs-on         : *runner
+    timeout-minutes : *timeout
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name   : 🪧 Audit
+            caches : uv
+            task   : repo:audit
+            tools  : &package python uv
+          - name  : 🗝️ Workflows
+            task  : gha:lint
+            tools : zizmor
+          - name  : TOML
+            task  : repo:toml
+            tools : taplo
+
+    steps: *checks
+
+  python:
+    name            : ${{ matrix.name }}
+    needs           : paths
+    if              : ${{ !github.event.pull_request.draft && needs.paths.outputs.python == 'true' }}
+    runs-on         : *runner
+    timeout-minutes : *timeout
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name   : 🪻 Prose
+            caches : uv
+            task   : py:lint
+            tools  : *package
+          - name   : 🏟️ Suite · Snapshots
+            caches : uv
+            task   : py:snapshots
+            tools  : *package
+
+    steps: *checks
+
+  site:
+    name            : ${{ matrix.name }}
+    needs           : paths
+    if              : ${{ !github.event.pull_request.draft && needs.paths.outputs.site == 'true' }}
+    runs-on         : *runner
+    timeout-minutes : *timeout
+
+    outputs:
+      site-coverage : ${{ matrix.report.name == 'site-coverage' && steps.attach.outputs.artifact-url || '' }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name   : ☂️ Coverage
+            report : { name: site-coverage, path: .cache/coverage/site }
+            caches : bun
+            task   : site:coverage
+            tools  : &site bun lychee node
+          - name   : 🍂 Cruft
+            caches : bun
+            task   : site:cruft
+            tools  : *site
+          - name   : ⛓️ Links
+            caches : bun
+            task   : site:links
+            tools  : *site
+          - name   : 🧶 Lint
+            caches : bun
+            task   : site:lint
+            tools  : *site
+          - name   : 🎨 Proof
+            caches : bun
+            task   : site:proof
+            tools  : *site
+          - name   : 🚩 Types
+            caches : bun
+            task   : site:typecheck
+            tools  : *site
+
+    steps: *checks
 
   suite:
     name            : 🏟️ Suite · ${{ matrix.group }}
-    if              : ${{ !github.event.pull_request.draft }}
+    needs           : paths
+    if              : ${{ !github.event.pull_request.draft && needs.paths.outputs.python == 'true' }}
+    outputs         : { splits: "${{ strategy.job-total }}" }
     runs-on         : *runner
     timeout-minutes : *timeout
 
@@ -130,7 +194,7 @@ jobs:
 
   combine:
     name            : 🏟️ Suite
-    if              : ${{ !cancelled() && !github.event.pull_request.draft }}
+    if              : ${{ !github.event.pull_request.draft && needs.suite.result == 'success' }}
     needs           : suite
     outputs         : { coverage: "${{ steps.attach.outputs.artifact-url }}" }
     runs-on         : *runner
@@ -141,14 +205,22 @@ jobs:
 
       - name : Provision the tools the combining script reads
         uses : $/.github/actions/provision
-        with : { tools: *package }
+        with : { caches: uv, tools: *package }
 
       - name : Download the coverage data of every machine
         uses : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with : { path: .cache/coverage/parts, pattern: coverage-data-* }
 
       - name : mise run py:combine
-        run  : mise run py:combine
+        id   : combine
+        env  : { SPLITS: "${{ needs.suite.outputs.splits }}" }
+        run  : |
+          mise run py:combine
+          echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+
+      - name : Save the complete report for Pages
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with : { if-no-files-found: error, name: "python-coverage-${{ steps.combine.outputs.tree }}", path: .cache/coverage/coverage.json, retention-days: 14 }
 
       - name : Attach the coverage report
         id   : attach
@@ -158,8 +230,8 @@ jobs:
 
   brief:
     name            : 🎒 Brief
-    if              : always() && !github.event.pull_request.draft
-    needs           : [check, combine, suite]
+    if              : always()
+    needs           : [check, combine, lock, paths, python, site, suite]
     runs-on         : *runner
     timeout-minutes : *timeout
 
@@ -168,12 +240,12 @@ jobs:
 
       - name : Provision the tools the summary reads
         uses : $/.github/actions/provision
-        with : { tools: *package }
+        with : { caches: uv, tools: *package }
 
       - name : Download the task report of every job
         uses : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with : { path: .cache/reports, pattern: report-* }
 
       - name : Write the summary and exit with the verdict
-        env  : { COMMIT: "${{ github.event.pull_request.head.sha }}", NEEDS: "${{ toJSON(needs) }}" }
+        env  : { DRAFT: "${{ github.event.pull_request.draft }}", COMMIT: "${{ github.event.pull_request.head.sha }}", NEEDS: "${{ toJSON(needs) }}" }
         run  : mise run gha:brief

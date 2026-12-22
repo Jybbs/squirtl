@@ -1,6 +1,6 @@
-import { termMark }      from '../../game/actors.ts'
+import { termMark } from '../../game/actors.ts'
 import type { KeyEntry } from '../../widgets/chips.ts'
-import type { Shown }    from './moments.ts'
+import type { Shown } from './moments.ts'
 
 /**
  * The marks the copies carry, in the order the key lists them: the ring round
@@ -12,8 +12,9 @@ const MARKED = ['win', 'dead', 'milestone'] as const
 /**
  * The cross drawn over a dead copy's screen.
  */
-export const CROSS = '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" '
-                   + 'stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
+export const CROSS =
+  '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" ' +
+  'stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'
 /**
  * The mark of a milestone, which the reward chips carry.
  */
@@ -23,22 +24,24 @@ export const MILESTONE = termMark('milestone')
  */
 export const KEY: readonly KeyEntry[] = [
   {
-    mark : '<svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" fill="none" '
-         + 'stroke="currentColor" stroke-width="2.5"/></svg>',
-    name : 'The winner',
-    note : 'The group’s winner, the copy whose lineage the reward pays most and then the one with the '
-         + 'highest uncertainty'
+    mark:
+      '<svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" fill="none" ' +
+      'stroke="currentColor" stroke-width="2.5"/></svg>',
+    name: 'The winner',
+    note:
+      'The group’s winner, the copy whose lineage the reward pays most and then the one with the ' +
+      'highest uncertainty'
   },
   {
-    mark : CROSS,
-    name : 'A dead copy',
-    note : 'Back on the screen and the square it began on, dimmed and crossed out'
+    mark: CROSS,
+    name: 'A dead copy',
+    note: 'Back on the screen and the square it began on, dimmed and crossed out'
   },
   {
-    mark : MILESTONE,
-    name : 'A milestone',
-    note : 'A milestone’s flag set in the rollout, which ends it',
-    role : 'milestone'
+    mark: MILESTONE,
+    name: 'A milestone',
+    note: 'A milestone’s flag set in the rollout, which ends it',
+    role: 'milestone'
   }
 ]
 

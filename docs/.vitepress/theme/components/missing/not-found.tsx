@@ -1,21 +1,22 @@
-import { useData, useRoute, withBase }      from 'vitepress'
+import { useData, useRoute, withBase } from 'vitepress'
 import { type VNode, defineComponent, ref } from 'vue'
 
-import type { Edition }   from '../../../lib/cards/cards.ts'
+import type { Edition } from '../../../lib/cards/cards.ts'
 import type { SiteTheme } from '../../../lib/config/navigation.ts'
-import { SCREEN }         from '../../../lib/game/screen.ts'
-import { NOT_FOUND }      from '../../../lib/missing/page.ts'
-import { useGlitchCity }  from '../../../lib/missing/screen.ts'
-import * as stops         from '../../../lib/missing/stops.ts'
-import { HUES }           from '../kit/hues.ts'
-import * as widget        from '../kit/widget.ts'
+import { SCREEN } from '../../../lib/game/screen.ts'
+import { NOT_FOUND } from '../../../lib/missing/page.ts'
+import { useGlitchCity } from '../../../lib/missing/screen.ts'
+import * as stops from '../../../lib/missing/stops.ts'
+import { HUES } from '../kit/hues.ts'
+import * as widget from '../kit/widget.ts'
 
 /**
  * The classes of a card's drawing, which scale the card to its column inside a
  * hairline in the rule that takes the card's hue under a pointer.
  */
-const ART = 'block overflow-hidden rounded-2 border-hairline border-rule group-hover:border-current '
-          + '*:block *:h-auto *:w-full'
+const ART =
+  'block overflow-hidden rounded-2 border-hairline border-rule group-hover:border-current ' +
+  '*:block *:h-auto *:w-full'
 
 /**
  * The classes of the round tile a section's badge sits in beside its label.
@@ -25,9 +26,10 @@ const BADGE = 'grid size-mark place-items-center rounded-full *:size-mark-art *:
 /**
  * What a screen reader reads for the drawing of the Glitch City.
  */
-const CITY_LABEL = 'Blue alone in a Glitch City built from Pallet Town’s own blocks in the wrong places, '
-                 + 'spinning in place and up off the screen as Teleport takes him, then spinning back down '
-                 + 'into the same place, the game’s text box at the foot reading AREA UNKNOWN'
+const CITY_LABEL =
+  'Blue alone in a Glitch City built from Pallet Town’s own blocks in the wrong places, ' +
+  'spinning in place and up off the screen as Teleport takes him, then spinning back down ' +
+  'into the same place, the game’s text box at the foot reading AREA UNKNOWN'
 
 /**
  * Draws the way back to `stop` as the card a shared link to its page shows, the
@@ -58,7 +60,7 @@ function cardOf(stop: stops.Stop, edition: Edition): VNode {
  */
 function markOf(stop: stops.Stop): VNode {
   const { section } = stop
-  const tile        = section ? [BADGE, HUES[section.hue].ground] : 'size-mark *:size-full'
+  const tile = section ? [BADGE, HUES[section.hue].ground] : 'size-mark *:size-full'
   return <span aria-hidden="true" class={tile} innerHTML={stops.markOf(stop)} />
 }
 
@@ -70,13 +72,13 @@ function markOf(stop: stops.Stop): VNode {
  * front page and for each section in its hue.
  */
 export const NotFound = defineComponent({
-  name  : 'NotFound',
-  setup : () => {
+  name: 'NotFound',
+  setup: () => {
     const { theme } = useData<SiteTheme>()
-    const route     = useRoute()
-    const canvas    = ref<HTMLCanvasElement>()
-    const address   = () => `${theme.value.edition.host}${route.path}`
-    const ways      = stops.stopsOf()
+    const route = useRoute()
+    const canvas = ref<HTMLCanvasElement>()
+    const address = () => `${theme.value.edition.host}${route.path}`
+    const ways = stops.stopsOf()
 
     useGlitchCity(canvas, address)
 
@@ -99,7 +101,7 @@ export const NotFound = defineComponent({
               <code class="font-code text-small wrap-anywhere">{address()}</code>
             </p>
             <ul class="m-0 mt-2 grid list-none grid-cols-2 gap-x-4 gap-y-5 p-0">
-              {ways.map(stop => cardOf(stop, theme.value.edition))}
+              {ways.map((stop) => cardOf(stop, theme.value.edition))}
             </ul>
           </div>
         </div>

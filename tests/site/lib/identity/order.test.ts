@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { IDENTITY, type Hue } from '../../../../docs/.vitepress/lib/identity/identity.ts'
-import * as order             from '../../../../docs/.vitepress/lib/identity/order.ts'
+import * as order from '../../../../docs/.vitepress/lib/identity/order.ts'
 
 /**
  * Every series hue, in the identity's order.
@@ -15,15 +15,19 @@ const MARGINS = { bottom: 10, left: 20, right: 10, top: 10 }
 
 describe('RUNS', () => {
   it('makes one run for each series hue in the order, each carrying its hue’s role', () => {
-    expect(order.RUNS.map(run => [run.hue, run.role, run.place]))
-      .toStrictEqual(HUES.map((hue, place) =>
-        [hue, Object.entries(IDENTITY.roles).find(([, each]) => each === hue)![0], place]))
+    expect(order.RUNS.map((run) => [run.hue, run.role, run.place])).toStrictEqual(
+      HUES.map((hue, place) => [
+        hue,
+        Object.entries(IDENTITY.roles).find(([, each]) => each === hue)![0],
+        place
+      ])
+    )
   })
 
   it('keeps every value of every run between 0 and 1 across every step', () => {
-    const values = order.RUNS.flatMap(run => run.values)
+    const values = order.RUNS.flatMap((run) => run.values)
 
-    expect(order.RUNS.map(run => run.values.length)).toStrictEqual(HUES.map(() => order.STEPS))
+    expect(order.RUNS.map((run) => run.values.length)).toStrictEqual(HUES.map(() => order.STEPS))
     expect(Math.min(...values)).toBeGreaterThanOrEqual(0)
     expect(Math.max(...values)).toBeLessThanOrEqual(1)
   })
@@ -36,11 +40,14 @@ describe('tagOf', () => {
 })
 
 describe('penOf', () => {
-  it.each([[true, 1], [false, 0]])('draws every line whole where whole is %s, as %d', (whole, drawn) => {
+  it.each([
+    [true, 1],
+    [false, 0]
+  ])('draws every line whole where whole is %s, as %d', (whole, drawn) => {
     expect(order.penOf(whole)).toStrictEqual({
-      active    : null,
-      drawn     : Object.fromEntries(HUES.map(hue => [hue, drawn])),
-      rewinding : false
+      active: null,
+      drawn: Object.fromEntries(HUES.map((hue) => [hue, drawn])),
+      rewinding: false
     })
   })
 })
@@ -68,15 +75,19 @@ describe('advance', () => {
   })
 
   it('rewinds the last line drawn first, then draws from the first once every line is rewound', () => {
-    const pen     = order.penOf(true)
+    const pen = order.penOf(true)
     pen.rewinding = true
     order.advance(pen, new Set(HUES), order.TEMPO.rewind)
-    const first   = [pen.active, pen.drawn[HUES.at(-1)!]]
+    const first = [pen.active, pen.drawn[HUES.at(-1)!]]
     for (const _ of HUES.slice(1)) order.advance(pen, new Set(HUES), order.TEMPO.rewind)
     order.advance(pen, new Set(HUES), order.TEMPO.draw / 4)
 
-    expect([first, pen.rewinding, pen.active, pen.drawn[HUES[0]!]])
-      .toStrictEqual([[HUES.at(-1), 0], false, HUES[0], 0.25])
+    expect([first, pen.rewinding, pen.active, pen.drawn[HUES[0]!]]).toStrictEqual([
+      [HUES.at(-1), 0],
+      false,
+      HUES[0],
+      0.25
+    ])
   })
 
   it('reports no move once every line shown is whole and every other none', () => {
@@ -92,9 +103,9 @@ describe('finish', () => {
     order.finish(pen, new Set([HUES[1]!]))
 
     expect(pen).toStrictEqual({
-      active    : null,
-      drawn     : Object.fromEntries(HUES.map(hue => [hue, Number(hue === HUES[1])])),
-      rewinding : false
+      active: null,
+      drawn: Object.fromEntries(HUES.map((hue) => [hue, Number(hue === HUES[1])])),
+      rewinding: false
     })
   })
 })
@@ -107,15 +118,41 @@ describe('pointAt', () => {
     [1, [10, 10]],
     [2, [10, 10]]
   ] as const)('finds the point %d of the way along the line by its length', (share, point) => {
-    expect(order.pointAt([[0, 0], [10, 0], [10, 10]], share)).toStrictEqual(point)
+    expect(
+      order.pointAt(
+        [
+          [0, 0],
+          [10, 0],
+          [10, 10]
+        ],
+        share
+      )
+    ).toStrictEqual(point)
   })
 
   it('passes over a stretch of no length', () => {
-    expect(order.pointAt([[0, 0], [0, 0], [4, 0]], 0.5)).toStrictEqual([2, 0])
+    expect(
+      order.pointAt(
+        [
+          [0, 0],
+          [0, 0],
+          [4, 0]
+        ],
+        0.5
+      )
+    ).toStrictEqual([2, 0])
   })
 
   it('reads a line folded onto one point as that point', () => {
-    expect(order.pointAt([[1, 1], [1, 1]], 0.5)).toStrictEqual([1, 1])
+    expect(
+      order.pointAt(
+        [
+          [1, 1],
+          [1, 1]
+        ],
+        0.5
+      )
+    ).toStrictEqual([1, 1])
   })
 
   it('reads a line of one point as that point', () => {
@@ -124,18 +161,30 @@ describe('pointAt', () => {
 })
 
 describe('pointsOf', () => {
-  it('lays the run’s first value at the left margin and its last at the right, each value up from the '
-   + 'bottom', () => {
-    const middle = Array.from({ length: order.STEPS - 2 }, () => 0.5)
-    const run    = { ...order.RUNS[0]!, values: [0, ...middle, 1] }
-    const points = order.pointsOf(run, 120, 60, MARGINS)
+  it(
+    'lays the run’s first value at the left margin and its last at the right, each value up from the ' +
+      'bottom',
+    () => {
+      const middle = Array.from({ length: order.STEPS - 2 }, () => 0.5)
+      const run = { ...order.RUNS[0]!, values: [0, ...middle, 1] }
+      const points = order.pointsOf(run, 120, 60, MARGINS)
 
-    expect([points[0], points.at(-1)]).toStrictEqual([[20, 50], [110, 10]])
-  })
+      expect([points[0], points.at(-1)]).toStrictEqual([
+        [20, 50],
+        [110, 10]
+      ])
+    }
+  )
 })
 
 describe('pathOf', () => {
   it('moves to the first point and draws a line through each other', () => {
-    expect(order.pathOf([[0, 0], [1.24, 2], [3, 4.5]])).toBe('M0.0,0.0L1.2,2.0L3.0,4.5')
+    expect(
+      order.pathOf([
+        [0, 0],
+        [1.24, 2],
+        [3, 4.5]
+      ])
+    ).toBe('M0.0,0.0L1.2,2.0L3.0,4.5')
   })
 })

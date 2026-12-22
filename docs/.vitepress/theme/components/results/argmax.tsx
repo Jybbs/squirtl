@@ -1,10 +1,10 @@
-import { defineComponent, ref } from 'vue'
+import { type Ref, defineComponent, ref } from 'vue'
 
-import * as argmax        from '../../../lib/results/argmax.ts'
-import { IDLE }           from '../../../lib/widgets/autoplay.ts'
-import { useScrub }       from '../../../lib/widgets/scrub.ts'
+import * as argmax from '../../../lib/results/argmax.ts'
+import { IDLE } from '../../../lib/widgets/autoplay.ts'
+import { useScrub } from '../../../lib/widgets/scrub.ts'
 import { AROUND, Slider } from '../kit/slider.tsx'
-import { DETAIL, LABEL }  from '../kit/widget.ts'
+import { DETAIL, LABEL } from '../kit/widget.ts'
 
 /**
  * The classes of the widget's parts: the takeaway as its heading and the
@@ -14,19 +14,19 @@ import { DETAIL, LABEL }  from '../kit/widget.ts'
  * the evaluation shows.
  */
 const PARTS = {
-  count   : 'grid justify-items-center gap-1 @sm:flex @sm:items-baseline',
-  figure  : 'font-code text-body leading-none font-medium tabular-nums text-ink @sm:text-figure',
-  head    : 'm-0 font-body text-say leading-snug font-semibold text-balance text-ink',
-  lane    : 'grid gap-2',
-  mark    : 'h-5 font-code text-label leading-snug font-semibold whitespace-nowrap tabular-nums',
-  named   : 'rounded-1 bg-critical px-1 text-athens-gray',
-  of      : 'font-code text-small leading-none text-quiet tabular-nums',
-  pick    : 'results-pick grid justify-items-center gap-1 rounded-1 bg-lift py-1',
-  picks   : 'grid gap-1',
-  says    : 'm-0 font-body text-small leading-normal text-quiet',
-  status  : 'm-0 min-h-7 font-body text-body leading-normal text-ink @sm:min-h-5',
-  tile    : 'results-seed grid justify-items-center gap-1 rounded-1 bg-lift px-1 py-2',
-  tiles   : 'grid grid-cols-5 gap-1'
+  count: 'grid justify-items-center gap-1 @sm:flex @sm:items-baseline',
+  figure: 'font-code text-body leading-none font-medium tabular-nums text-ink @sm:text-figure',
+  head: 'm-0 font-body text-say leading-snug font-semibold text-balance text-ink',
+  lane: 'grid gap-2',
+  mark: 'h-5 font-code text-label leading-snug font-semibold whitespace-nowrap tabular-nums',
+  named: 'rounded-1 bg-critical px-1 text-athens-gray',
+  of: 'font-code text-small leading-none text-quiet tabular-nums',
+  pick: 'results-pick grid justify-items-center gap-1 rounded-1 bg-lift py-1',
+  picks: 'grid gap-1',
+  says: 'm-0 font-body text-small leading-normal text-quiet',
+  status: 'm-0 min-h-7 font-body text-body leading-normal text-ink @sm:min-h-5',
+  tile: 'results-seed grid justify-items-center gap-1 rounded-1 bg-lift px-1 py-2',
+  tiles: 'grid grid-cols-5 gap-1'
 }
 
 /**
@@ -35,10 +35,10 @@ const PARTS = {
  * press's count beside it, and a tile's seed.
  */
 const WORDS = {
-  likeliest : 'Likeliest',
-  picks     : 'Seeds differing at each evaluation',
-  seed      : (seed: number) => `Seed ${seed}`,
-  slider    : 'The evaluation shown, each naming how many seeds differ'
+  likeliest: 'Likeliest',
+  picks: 'Seeds differing at each evaluation',
+  seed: (seed: number) => `Seed ${seed}`,
+  slider: 'The evaluation shown, each naming how many seeds differ'
 }
 
 /**
@@ -75,6 +75,23 @@ function drawTile(seeded: argmax.Seeded, episodes: number, n: number) {
 }
 
 /**
+ * Tracks the evaluation shown on the comparison slider.
+ */
+function useEvaluation(box: Ref<HTMLElement | undefined>, laid: argmax.Argmax) {
+  const at = ref(laid.steps.length - 1)
+  const scrub = useScrub(box, IDLE, {
+    at,
+    count: laid.steps.length,
+    describe: (n) => `${argmax.evaluationText(laid, n)}, ${argmax.differingText(laid, n)}`,
+    label: WORDS.slider,
+    seek: (n) => {
+      at.value = n
+    }
+  })
+  return { at, scrub }
+}
+
+/**
  * PPO's evaluations one at a time, under the takeaway every count gives as its
  * heading: each seed's tile in its start's lane holding the count of episodes
  * reaching the goal sampling its presses, marked in Brick Red with its count
@@ -85,20 +102,13 @@ function drawTile(seeded: argmax.Seeded, episodes: number, n: number) {
  * under `docs/runs/`.
  */
 export const ResultsArgmax = defineComponent({
-  name  : 'ResultsArgmax',
-  setup : () => {
-    const box  = ref<HTMLElement>()
+  name: 'ResultsArgmax',
+  setup: () => {
+    const box = ref<HTMLElement>()
     const laid = argmax.argmaxOf()
     if (laid === null) return () => null
 
-    const at    = ref(laid.steps.length - 1)
-    const scrub = useScrub(box, IDLE, {
-      at,
-      count    : laid.steps.length,
-      describe : n => `${argmax.evaluationText(laid, n)}, ${argmax.differingText(laid, n)}`,
-      label    : WORDS.slider,
-      seek     : n => { at.value = n }
-    })
+    const { at, scrub } = useEvaluation(box, laid)
 
     return () => (
       <div class="@container grid gap-4" ref={box}>
@@ -126,10 +136,10 @@ export const ResultsArgmax = defineComponent({
           <span class={LABEL}>{argmax.evaluationText(laid, at.value)}</span>
           <p class={PARTS.status}>{argmax.differingText(laid, at.value)}</p>
         </div>
-        {laid.lanes.map(lane => (
+        {laid.lanes.map((lane) => (
           <section class={PARTS.lane}>
             <span class={LABEL}>{lane.group.name}</span>
-            <div class={PARTS.tiles}>{lane.seeds.map(each => drawTile(each, laid.episodes, at.value))}</div>
+            <div class={PARTS.tiles}>{lane.seeds.map((each) => drawTile(each, laid.episodes, at.value))}</div>
           </section>
         ))}
       </div>

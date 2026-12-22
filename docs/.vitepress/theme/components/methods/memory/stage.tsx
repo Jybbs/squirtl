@@ -1,12 +1,12 @@
 import { type PropType, computed, defineComponent, ref, watch } from 'vue'
 
-import { useRoomFades }     from '../../../../lib/game/fades.ts'
-import type * as rooms      from '../../../../lib/game/rooms.ts'
-import { SQUARE }           from '../../../../lib/game/screen.ts'
-import * as marks           from '../../../../lib/methods/memory/marks.ts'
-import { paintMap }         from '../../../../lib/methods/memory/paint.ts'
+import { useRoomFades } from '../../../../lib/game/fades.ts'
+import type * as rooms from '../../../../lib/game/rooms.ts'
+import { SQUARE } from '../../../../lib/game/screen.ts'
+import * as marks from '../../../../lib/methods/memory/marks.ts'
+import { paintMap } from '../../../../lib/methods/memory/paint.ts'
 import { FADE, type Frame } from '../../../../lib/methods/memory/play.ts'
-import { MemoryOverlay }    from './overlay.tsx'
+import { MemoryOverlay } from './overlay.tsx'
 
 /**
  * Reads the square of the map fitted at `fit` under a pointer at `x` and `y`
@@ -14,8 +14,8 @@ import { MemoryOverlay }    from './overlay.tsx'
  */
 function squareAt(box: DOMRect, fit: marks.Fit, x: number, y: number): rooms.Square | null {
   const scale = marks.PLATE.width / box.width
-  const c     = Math.floor(((x - box.left) * scale - fit.left) / fit.cell)
-  const r     = Math.floor(((y - box.top) * scale - fit.top) / fit.cell)
+  const c = Math.floor(((x - box.left) * scale - fit.left) / fit.cell)
+  const r = Math.floor(((y - box.top) * scale - fit.top) / fit.cell)
   return c >= 0 && r >= 0 && c < fit.cols && r < fit.rows ? [c, r] : null
 }
 
@@ -26,20 +26,20 @@ function squareAt(box: DOMRect, fit: marks.Fit, x: number, y: number): rooms.Squ
  * the widget.
  */
 export const MemoryStage = defineComponent({
-  emits : ['point'],
-  name  : 'MemoryStage',
+  emits: ['point'],
+  name: 'MemoryStage',
 
   props: {
-    frame   : { required: true, type: Object as PropType<Frame> },
-    lit     : { default: null, type: Number as PropType<number | null> },
-    pointed : { default: null, type: Array as unknown as PropType<rooms.Square | null> }
+    frame: { required: true, type: Object as PropType<Frame> },
+    lit: { default: null, type: Number as PropType<number | null> },
+    pointed: { default: null, type: Array as unknown as PropType<rooms.Square | null> }
   },
 
   setup: (props, { emit }) => {
     const canvas = ref<HTMLCanvasElement>()
-    const stage  = ref<HTMLElement>()
-    const faded  = useRoomFades(FADE)
-    const fit    = computed(() => marks.fitOf(props.frame.place))
+    const stage = ref<HTMLElement>()
+    const faded = useRoomFades(FADE)
+    const fit = computed(() => marks.fitOf(props.frame.place))
 
     const paint = () => {
       const context = canvas.value?.getContext('2d')
@@ -68,10 +68,10 @@ export const MemoryStage = defineComponent({
             height={rows * SQUARE}
             ref={canvas}
             style={{
-              height : `${100 * height / marks.PLATE.height}%`,
-              left   : `${100 * left / marks.PLATE.width}%`,
-              top    : `${100 * top / marks.PLATE.height}%`,
-              width  : `${100 * width / marks.PLATE.width}%`
+              height: `${(100 * height) / marks.PLATE.height}%`,
+              left: `${(100 * left) / marks.PLATE.width}%`,
+              top: `${(100 * top) / marks.PLATE.height}%`,
+              width: `${(100 * width) / marks.PLATE.width}%`
             }}
             width={cols * SQUARE}
           />

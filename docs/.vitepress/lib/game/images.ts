@@ -1,4 +1,4 @@
-import WORLD          from '../art/world.json' with { type: 'json' }
+import WORLD from '../art/world.json' with { type: 'json' }
 import type { Place } from './rooms.ts'
 
 /**
@@ -12,9 +12,9 @@ export type Loader = (source: string) => HTMLImageElement
  */
 export class RoomImages {
   readonly #images = new Map<Place, HTMLImageElement>()
-  readonly #load   : Loader
+  readonly #load: Loader
 
-  constructor(load: Loader = source => Object.assign(new Image(), { src: source })) {
+  constructor(load: Loader = (source) => Object.assign(new Image(), { src: source })) {
     this.#load = load
   }
 
@@ -35,6 +35,6 @@ export class RoomImages {
    * uncalled where one fails to decode, a broken image `drawImage` throws on.
    */
   whenReady(then: () => void, places: readonly Place[] = Object.keys(WORLD) as Place[]): void {
-    void Promise.all(places.map(place => this.image(place).decode())).then(then, () => {})
+    void Promise.all(places.map((place) => this.image(place).decode())).then(then, () => {})
   }
 }

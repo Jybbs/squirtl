@@ -1,4 +1,4 @@
-import { type PlotLabel, round }                              from '../drawing/plot.ts'
+import { type PlotLabel, round } from '../drawing/plot.ts'
 import { type Estimate, type Group, type Verdict, verdictOf } from './results.ts'
 
 /**
@@ -18,9 +18,9 @@ export type Side = 'curves' | 'finals'
  * `from` to its own at `to` along the height `y`.
  */
 interface Bell {
-  from : number
-  to   : number
-  y    : number
+  from: number
+  to: number
+  y: number
 }
 
 /**
@@ -28,9 +28,9 @@ interface Bell {
  * reaching the goal, to 3, more than two thirds of them, and its span.
  */
 export interface Cell {
-  shade : 0 | 1 | 2 | 3
-  width : number
-  x     : number
+  shade: 0 | 1 | 2 | 3
+  width: number
+  x: number
 }
 
 /**
@@ -40,13 +40,13 @@ export interface Cell {
  * span of each side a reader widens, `null` where the figure stacks.
  */
 export interface Lanes {
-  folded : Readonly<Record<Side, number>>
-  height : number
-  lanes  : readonly Lane[]
-  opened : number
-  shares : Axis
-  sides  : Readonly<Record<Side, readonly [number, number]>> | null
-  steps  : Axis
+  folded: Readonly<Record<Side, number>>
+  height: number
+  lanes: readonly Lane[]
+  opened: number
+  shares: Axis
+  sides: Readonly<Record<Side, readonly [number, number]>> | null
+  steps: Axis
 }
 
 /**
@@ -55,14 +55,14 @@ export interface Lanes {
  * last evaluation folds to.
  */
 export interface Lane {
-  bells  : readonly Bell[]
-  finals : Finals
-  glyphs : readonly (readonly [number, number])[]
-  group  : Group
-  heads  : readonly PlotLabel[]
-  odds   : readonly OddsLine[]
-  rows   : readonly SeedRow[]
-  tab    : OddsLine
+  bells: readonly Bell[]
+  finals: Finals
+  glyphs: readonly (readonly [number, number])[]
+  group: Group
+  heads: readonly PlotLabel[]
+  odds: readonly OddsLine[]
+  rows: readonly SeedRow[]
+  tab: OddsLine
 }
 
 /**
@@ -72,12 +72,12 @@ export interface Lane {
  * interval.
  */
 export interface Odds {
-  at       : number
-  even     : number
-  interval : readonly [number, number] | null
-  wide     : number
-  x        : number
-  y        : number
+  at: number
+  even: number
+  interval: readonly [number, number] | null
+  wide: number
+  x: number
+  y: number
 }
 
 /**
@@ -85,10 +85,10 @@ export interface Odds {
  * the word set beside them.
  */
 export interface OddsLine {
-  label   : PlotLabel
-  odds    : Odds
-  verdict : Verdict
-  word    : PlotLabel
+  label: PlotLabel
+  odds: Odds
+  verdict: Verdict
+  word: PlotLabel
 }
 
 /**
@@ -96,20 +96,20 @@ export interface OddsLine {
  * clip it traces out through.
  */
 export interface SeedRow {
-  cells : readonly Cell[]
-  clip  : { width: number, x: number, y: number }
-  hatch : { width: number, x: number } | null
-  order : number
-  y     : number
+  cells: readonly Cell[]
+  clip: { width: number; x: number; y: number }
+  hatch: { width: number; x: number } | null
+  order: number
+  y: number
 }
 
 /**
  * One axis laid out, its gridlines, the labels along it, and its title.
  */
 export interface Axis {
-  grid   : string
-  labels : readonly PlotLabel[]
-  titles : readonly PlotLabel[]
+  grid: string
+  labels: readonly PlotLabel[]
+  titles: readonly PlotLabel[]
 }
 
 /**
@@ -119,10 +119,10 @@ export interface Axis {
  * the height the lane spans.
  */
 interface Finals {
-  interval : readonly [number, number]
-  mean     : number
-  random   : { interval: readonly [number, number], mean: number }
-  span     : readonly [number, number]
+  interval: readonly [number, number]
+  mean: number
+  random: { interval: readonly [number, number]; mean: number }
+  span: readonly [number, number]
 }
 
 /**
@@ -135,22 +135,22 @@ interface Finals {
  * last evaluation takes at rest, and the width over which a side folds.
  */
 export const LANES = {
-  drop    : 42,
-  facts   : 212,
-  factsAt : 12,
-  fold    : 160,
-  folding : 60,
-  foot    : 56,
-  gap     : 18,
-  head    : 16,
-  label   : 150,
-  lane    : 45,
-  laneGap : 14,
-  rest    : 0.46,
-  row     : 7,
-  rowGap  : 2.5,
-  tab     : 92,
-  wide    : 560
+  drop: 42,
+  facts: 212,
+  factsAt: 12,
+  fold: 160,
+  folding: 60,
+  foot: 56,
+  gap: 18,
+  head: 16,
+  label: 150,
+  lane: 45,
+  laneGap: 14,
+  rest: 0.46,
+  row: 7,
+  rowGap: 2.5,
+  tab: 92,
+  wide: 560
 } as const
 
 /**
@@ -158,8 +158,8 @@ export const LANES = {
  * bedroom.
  */
 export const WORDS: Readonly<Record<Against, Record<Verdict, string>>> = {
-  bedroom : { above: 'BETTER', below: 'WORSE', even: 'NOT CLEAR' },
-  random  : { above: 'BEATS', below: 'BELOW', even: 'NOT CLEAR' }
+  bedroom: { above: 'BETTER', below: 'WORSE', even: 'NOT CLEAR' },
+  random: { above: 'BEATS', below: 'BELOW', even: 'NOT CLEAR' }
 }
 
 /**
@@ -173,7 +173,7 @@ export const EDGES = [0, 1 / 3, 2 / 3] as const
  * goal, one shade for each of `EDGES` the share rises above.
  */
 export function shadeOf(share: number): Cell['shade'] {
-  return EDGES.filter(edge => share > edge).length as Cell['shade']
+  return EDGES.filter((edge) => share > edge).length as Cell['shade']
 }
 
 /**
@@ -194,10 +194,10 @@ export function finalsWidth(width: number, side: Side | null): number {
 export function oddsLine(estimate: Estimate, against: Against, x: number, y: number): OddsLine {
   const verdict = verdictOf(estimate)
   return {
-    label   : { anchor: 'start', text: `VS ${against.toUpperCase()}`, x, y: y + 4 },
-    odds    : oddsOf(estimate, x + 80, y, 52),
-    verdict : verdict,
-    word    : { anchor: 'start', text: WORDS[against][verdict], x: x + 140, y: y + 4 }
+    label: { anchor: 'start', text: `VS ${against.toUpperCase()}`, x, y: y + 4 },
+    odds: oddsOf(estimate, x + 80, y, 52),
+    verdict: verdict,
+    word: { anchor: 'start', text: WORDS[against][verdict], x: x + 140, y: y + 4 }
   }
 }
 
@@ -208,12 +208,12 @@ export function oddsLine(estimate: Estimate, against: Against, x: number, y: num
 export function oddsOf(estimate: Estimate, x: number, y: number, wide: number): Odds {
   const at = (share: number) => round(x + share * wide)
   return {
-    at       : at(estimate.value),
-    even     : at(0.5),
-    interval : estimate.interval?.map(at) as [number, number] | undefined ?? null,
-    wide     : wide,
-    x        : x,
-    y        : y
+    at: at(estimate.value),
+    even: at(0.5),
+    interval: (estimate.interval?.map(at) as [number, number] | undefined) ?? null,
+    wide: wide,
+    x: x,
+    y: y
   }
 }
 
@@ -222,6 +222,6 @@ export function oddsOf(estimate: Estimate, x: number, y: number, wide: number): 
  * need, whichever is taller.
  */
 export function laneHeight(groups: readonly Group[]): number {
-  const seeds = Math.max(...groups.map(group => group.runs.length))
+  const seeds = Math.max(...groups.map((group) => group.runs.length))
   return Math.max(LANES.lane, seeds * (LANES.row + LANES.rowGap) - LANES.rowGap)
 }

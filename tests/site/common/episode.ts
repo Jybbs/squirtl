@@ -1,4 +1,4 @@
-import { Episode }                       from '../../../docs/.vitepress/lib/game/episode.ts'
+import { Episode } from '../../../docs/.vitepress/lib/game/episode.ts'
 import type { Direction, Place, Square } from '../../../docs/.vitepress/lib/game/rooms.ts'
 
 /**
@@ -7,9 +7,9 @@ import type { Direction, Place, Square } from '../../../docs/.vitepress/lib/game
  */
 export function stand(at: Square, place: Place, facing?: Direction, game: Episode = new Episode()): Episode {
   game.place = place
-  game.at    = at
+  game.at = at
   if (facing) {
-    game.facing   = facing
+    game.facing = facing
     game.lastStop = facing
   }
   return game

@@ -1,5 +1,5 @@
-import { SCHEMES }                               from '../identity/palette.ts'
-import * as drawings                             from '../marks/drawings.ts'
+import { SCHEMES } from '../identity/palette.ts'
+import * as drawings from '../marks/drawings.ts'
 import { START_CARDS, drawStartCard, startPath } from '../readme/start.ts'
 
 /**
@@ -10,12 +10,15 @@ import { START_CARDS, drawStartCard, startPath } from '../readme/start.ts'
  * under `public/`.
  */
 export const MARKS: Readonly<Record<string, () => string>> = {
-  'assets/logo-dark.svg'  : () => drawings.drawLogo('dark'),
-  'assets/logo-light.svg' : () => drawings.drawLogo('light'),
-  'public/favicon.svg'    : drawings.drawFavicon,
-  'public/mark-dark.svg'  : () => drawings.drawIcon('dark'),
-  'public/mark-light.svg' : () => drawings.drawIcon('light'),
+  'assets/logo-dark.svg': () => drawings.drawLogo('dark'),
+  'assets/logo-light.svg': () => drawings.drawLogo('light'),
+  'public/favicon.svg': drawings.drawFavicon,
+  'public/mark-dark.svg': () => drawings.drawIcon('dark'),
+  'public/mark-light.svg': () => drawings.drawIcon('light'),
 
-  ...Object.fromEntries(START_CARDS.flatMap(card => SCHEMES.map(scheme =>
-    [startPath(card, scheme), () => drawStartCard(card, scheme)])))
+  ...Object.fromEntries(
+    START_CARDS.flatMap((card) =>
+      SCHEMES.map((scheme) => [startPath(card, scheme), () => drawStartCard(card, scheme)])
+    )
+  )
 }

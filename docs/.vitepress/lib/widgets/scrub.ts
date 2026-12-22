@@ -1,6 +1,6 @@
-import type { MaybeElementRef }                        from '@vueuse/core'
-import * as slider                                     from '@zag-js/slider'
-import { type PropTypes, normalizeProps, useMachine }  from '@zag-js/vue'
+import type { MaybeElementRef } from '@vueuse/core'
+import * as slider from '@zag-js/slider'
+import { type PropTypes, normalizeProps, useMachine } from '@zag-js/vue'
 import { type ComputedRef, type Ref, computed, useId } from 'vue'
 
 import { type Ticking, useAutoplay } from './autoplay.ts'
@@ -10,8 +10,8 @@ import { type Ticking, useAutoplay } from './autoplay.ts'
  * it.
  */
 export interface Playback {
-  at    : Ref<number>
-  scrub : Scrub
+  at: Ref<number>
+  scrub: Scrub
 }
 
 /**
@@ -24,10 +24,10 @@ type Props = ReturnType<slider.Api<PropTypes>['getRootProps']>
  * over it, beside the share of the slider's length a position stands at.
  */
 export interface Scrub {
-  control : ComputedRef<Props>
-  root    : ComputedRef<Props>
-  shareOf : (at: number) => number
-  thumb   : ComputedRef<Props>
+  control: ComputedRef<Props>
+  root: ComputedRef<Props>
+  shareOf: (at: number) => number
+  thumb: ComputedRef<Props>
 }
 
 /**
@@ -37,12 +37,12 @@ export interface Scrub {
  * it by, ten unless given another.
  */
 export interface Scrubbing {
-  at       : Ref<number>
-  count    : number
-  describe : (at: number) => string
-  label    : string
-  seek     : (at: number) => void
-  page?    : number
+  at: Ref<number>
+  count: number
+  describe: (at: number) => string
+  label: string
+  seek: (at: number) => void
+  page?: number
 }
 
 /**
@@ -61,30 +61,37 @@ export const fromMouse = (event: PointerEvent): boolean => event.pointerType ===
  */
 export function useScrub(target: MaybeElementRef, ticking: Ticking, scrubbing: Scrubbing): Scrub {
   const { at, count, describe, label, page, seek } = scrubbing
-  const { hold }                             = useAutoplay(target, ticking)
-  const id                                   = useId()
-  const service                              = useMachine(slider.machine, computed(() => ({
-    'aria-label'     : [label],
-    getAriaValueText : ({ value }: slider.ValueTextDetails) => describe(value),
-    id               : id,
-    largeStep        : page,
-    max              : count - 1,
-    min              : 0,
-    onFocusChange    : ({ focusedIndex }: slider.FocusChangeDetails) => hold('keys', focusedIndex !== -1),
-    onValueChange    : ({ value }: slider.ValueChangeDetails) => seek(value[0]!),
-    value            : [at.value]
-  })))
+  const { hold } = useAutoplay(target, ticking)
+  const id = useId()
+  const service = useMachine(
+    slider.machine,
+    computed(() => ({
+      'aria-label': [label],
+      getAriaValueText: ({ value }: slider.ValueTextDetails) => describe(value),
+      id: id,
+      largeStep: page,
+      max: count - 1,
+      min: 0,
+      onFocusChange: ({ focusedIndex }: slider.FocusChangeDetails) => hold('keys', focusedIndex !== -1),
+      onValueChange: ({ value }: slider.ValueChangeDetails) => seek(value[0]!),
+      value: [at.value]
+    }))
+  )
   const api = computed(() => slider.connect(service, normalizeProps))
 
   return {
-    root    : computed(() => ({ ...api.value.getRootProps(), style: undefined })),
-    shareOf : n => api.value.getValuePercent(n),
-    thumb   : computed(() => ({ ...api.value.getThumbProps({ index: 0 }), style: undefined })),
-    control : computed(() => ({
+    root: computed(() => ({ ...api.value.getRootProps(), style: undefined })),
+    shareOf: (n) => api.value.getValuePercent(n),
+    thumb: computed(() => ({ ...api.value.getThumbProps({ index: 0 }), style: undefined })),
+    control: computed(() => ({
       ...api.value.getControlProps(),
-      onPointerenter : (event: PointerEvent) => { if (fromMouse(event)) hold('pointer', true) },
-      onPointerleave : (event: PointerEvent) => { if (fromMouse(event)) hold('pointer', false) },
-      style          : undefined
+      onPointerenter: (event: PointerEvent) => {
+        if (fromMouse(event)) hold('pointer', true)
+      },
+      onPointerleave: (event: PointerEvent) => {
+        if (fromMouse(event)) hold('pointer', false)
+      },
+      style: undefined
     }))
   }
 }
