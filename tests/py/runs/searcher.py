@@ -212,8 +212,8 @@ def test_a_saved_winner_recovers_one_episode_even_if_two_resumes_start(
     searcher    : Callable[..., Searcher]
 ):
     """
-    Asserts that two resumes of a winning checkpoint beside a partial episode
-    line write one episode and leave the checkpoint as it was.
+    Asserts that two resumes of a winning checkpoint beside a partial
+    episode line write one episode and leave the checkpoint as it was.
     """
     built    = searcher(steps=100_000)
     previous = finish(built)

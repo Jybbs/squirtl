@@ -307,8 +307,8 @@ def test_a_save_leaves_another_writers_partial_file_alone(
     tmp_path    : Path
 ):
     """
-    Asserts that a second save publishes while a first still holds its partial
-    archive open, and that neither leaves a partial file behind.
+    Asserts that a second save publishes while a first still holds its
+    partial archive open, and that neither leaves a partial file behind.
     """
     path = tmp_path / "checkpoint.npz"
 

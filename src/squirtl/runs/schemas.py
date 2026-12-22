@@ -341,6 +341,16 @@ class Run(Record):
         return winner
 
     @property
+    def stop(self) -> Path:
+        """
+        Locates the file whose presence stops the run where its loop next
+        pauses, the end of an episode for the deep Q-network, the end of a
+        rollout's update for PQN and PPO, and the end of an iteration for a
+        search, which `squirtl stop` writes.
+        """
+        return self.directory / "stop"
+
+    @property
     def winner(self) -> Path:
         """
         Locates the JSON file holding the `Recording` of a search's winning
@@ -358,16 +368,6 @@ class Run(Record):
         return Recording.model_validate_json(
             self.winner.read_bytes()
         ) if self.winner.exists() else None
-
-    @property
-    def stop(self) -> Path:
-        """
-        Locates the file whose presence stops the run where its loop next
-        pauses, the end of an episode for the deep Q-network, the end of a
-        rollout's update for PQN and PPO, and the end of an iteration for a
-        search, which `squirtl stop` writes.
-        """
-        return self.directory / "stop"
 
     def append(self, path: Path, *records: Record):
         """

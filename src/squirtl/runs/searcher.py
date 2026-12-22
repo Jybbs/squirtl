@@ -33,10 +33,10 @@ class Searcher(Driver):
     The loop of one search, which runs `Search` over worker processes and
     writes each iteration to the run's `iterations`, and the path to the
     goal, once a particle sets it, first to its `winner` and then to its
-    `episodes` as an episode reaching it. It writes a checkpoint at the first iteration end reaching each
-    multiple of `checkpoint_steps` and at the search's end, and runs until
-    a particle sets the goal, the presses reach the run's `steps`, or it is
-    stopped at an iteration's end.
+    `episodes` as an episode reaching it. It writes a checkpoint at the
+    first iteration end reaching each multiple of `checkpoint_steps` and at
+    the search's end, and runs until a particle sets the goal, the presses
+    reach the run's `steps`, or it is stopped at an iteration's end.
     """
 
     pause = "iteration"
@@ -167,13 +167,7 @@ class Searcher(Driver):
 
         while not self.search.finished and not self.stopping:
             self.clock = perf_counter()
-            loss       = yield from self.search.iterate()
-
-            # Saved first, since replaying a long path can be stopped partway.
-            if self.search.reached:
-                self.run.save_winner(self.search.demonstration)
-
-            self.record(loss)
+            self.record((yield from self.search.iterate()))
 
             if self.search.reached:
                 self.demonstrate(self.search.demonstration)
@@ -208,10 +202,11 @@ class Searcher(Driver):
 
     def demonstrate(self, recording: Recording):
         """
-        Plays the winner's path `recording` holds from Blue's bedroom through
-        an environment whose `TimeLimit` lets it run to its end, and appends
-        the episode it plays to the run's `episodes`, so a curriculum takes it
-        as its demonstration and `squirtl watch` plays it.
+        Plays the winner's path `recording` holds from Blue's bedroom
+        through an environment whose `TimeLimit` lets it run to its end,
+        and appends the episode it plays to the run's `episodes`, so a
+        curriculum takes it as its demonstration and `squirtl watch` plays
+        it.
 
         Raises:
             ValueError: Where `recording` holds no presses, ends no episode,
@@ -276,10 +271,15 @@ class Searcher(Driver):
         """
         Appends the iteration just run to the run's `iterations` as one line
         of JSON, the time since `clock` its wall time, and logs its summary.
+        Where the iteration reached the goal, the winner's path is saved
+        first, so a stop partway through its replay leaves it on disk.
 
         Args:
             loss: The mean loss over the predictor's updates, if any.
         """
+        if self.search.reached:
+            self.run.save_winner(self.search.demonstration)
+
         winner    = self.search.winner
         tree      = self.search.tree
         iteration = Iteration(

@@ -491,7 +491,8 @@ def test_seeded_draws_match_the_sorted_held_slots_across_wraps_and_restore(
 ):
     """
     Pins each seeded batch to the draw a scan of the held flags makes across
-    resets, wraparound, and restores, where only a restore scans those flags.
+    resets, wraparound, and restores, where only a restore scans those
+    flags.
     """
     reference = default_rng(17)
     replay    = Replay(capacity, default_rng(17), tiny)

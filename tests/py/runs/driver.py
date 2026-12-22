@@ -91,8 +91,8 @@ def test_signal_handling_does_not_log_even_on_the_second_signal(
     run    : Run
 ):
     """
-    Asserts that the signal handler records the first signal and raises on the
-    second without logging either.
+    Asserts that the signal handler records the first signal and raises on
+    the second without logging either.
     """
     driver = Counting(run, 1)
     driver.interrupt(15, None)

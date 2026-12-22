@@ -46,10 +46,10 @@ def search(
     checkpoint and exits 0, and a second interrupt ends it at once on the
     last checkpoint and exits 130.
 
-    A search that wins saves the winner's presses as `winner.json` before it
-    replays them into the episode. If an interruption separates that win from
-    its episode or its checkpoint, `--resume` keeps the episode in the
-    original directory or replays the saved winner there once, without
+    A search that wins saves the winner's presses as `winner.json` before
+    it replays them into the episode. If an interruption separates that
+    win from its episode or its checkpoint, `--resume` keeps the episode in
+    the original directory or replays the saved winner there once, without
     another search iteration.
 
     Each of these exits 1 before any directory is made:

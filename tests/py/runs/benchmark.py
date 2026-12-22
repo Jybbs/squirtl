@@ -122,8 +122,9 @@ def test_overlapping_evaluations_publish_one_pair(
     monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that two writers that both finish playing before either publishes
-    return one pair, even where the wall times they measured differ.
+    Asserts that two writers that both finish playing before either
+    publishes return one pair, even where the wall times they measured
+    differ.
     """
     run     = Run.start("0", RunSettings(), datetime(2026, 10, 4, tzinfo=UTC))
     barrier = Barrier(2, timeout=30)

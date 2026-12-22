@@ -146,34 +146,6 @@ def test_a_run_groups_scores_by_protocol_and_orders_them_by_step(
     assert trained.last.step == 3
 
 
-def test_a_step_recorded_before_and_under_a_protocol_is_scored_once(
-    checkout: Callable[[Mapping[str, str]], None]
-):
-    """
-    Asserts that a step a run recorded before protocols and again under its
-    own protocol is scored once, from the row naming the protocol, while a
-    step only the older rows hold keeps its score.
-    """
-    folder = recorded(checkout, [0.75, 0.75], 1)
-    run    = Run.read(folder)
-    tagged = next(run.evaluated).model_copy(
-        update = {
-            "model_digest" : "1",
-            "outcomes"     : [outcome(0.25, terminated=False)],
-            "protocol"     : run.protocol
-        }
-    )
-    run.save_baseline(run.baselined.model_copy(update={"protocol": run.protocol}))
-    run.append(run.evaluations, tagged)
-
-    trained = Trained.read(folder)
-
-    assert [(score.step, score.reward) for score in trained.scores] == [
-        (1, 0.25),
-        (2, 0.75)
-    ]
-
-
 def test_a_run_groups_the_truncated_episodes_of_its_last_evaluation_alone(
     checkout: Callable[[Mapping[str, str]], None]
 ):
@@ -261,6 +233,31 @@ def test_a_search_is_left_out_of_the_results(
     checkout({f"docs/runs/{search.name}/run.json": search.model_dump_json()})
 
     assert [run.seed for run in Results.read().runs] == [1]
+
+
+def test_a_step_recorded_before_and_under_a_protocol_is_scored_once(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Asserts that a step a run recorded before protocols and again under its
+    own protocol is scored once, from the row naming the protocol, while a
+    step only the older rows hold keeps its score.
+    """
+    folder = recorded(checkout, [0.75, 0.75], 1)
+    run    = Run.read(folder)
+    tagged = next(run.evaluated).model_copy(
+        update = {
+            "model_digest" : "1",
+            "outcomes"     : [outcome(0.25, terminated=False)],
+            "protocol"     : run.protocol
+        }
+    )
+    run.save_baseline(run.baselined.model_copy(update={"protocol": run.protocol}))
+    run.append(run.evaluations, tagged)
+
+    assert [
+        (score.step, score.reward) for score in Trained.read(folder).scores
+    ] == [(1, 0.25), (2, 0.75)]
 
 
 def test_comparisons_follow_the_agents_name_and_then_the_curriculum(

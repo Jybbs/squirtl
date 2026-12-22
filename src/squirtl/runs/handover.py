@@ -166,8 +166,8 @@ class SearchHandover(Record):
             FileNotFoundError: Where neither a checkpoint, a saved winner,
                                nor a demonstration reached disk.
             ValueError: Where `previous` is a training run, its checkpoint
-                        or saved winner is damaged, the run finished with its
-                        demonstration or exhausted its steps, or its
+                        or saved winner is damaged, the run finished with
+                        its demonstration or exhausted its steps, or its
                         iterations end short of it, as `Run.first` raises.
         """
         if not previous.searches:
