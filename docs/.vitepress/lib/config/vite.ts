@@ -1,5 +1,5 @@
-import tailwindcss                 from '@tailwindcss/vite'
-import vueJsx                      from '@vitejs/plugin-vue-jsx'
+import tailwindcss from '@tailwindcss/vite'
+import vueJsx from '@vitejs/plugin-vue-jsx'
 import type { Plugin, UserConfig } from 'vite'
 
 import { publicDir } from './paths.ts'
@@ -16,9 +16,9 @@ export const THEME_SHEETS = /\/vitepress\/dist\/client\/theme-default\/styles\/.
  * the theme's document styles whatever their specificity.
  */
 export const layerDefaultTheme = (): Plugin => ({
-  enforce   : 'pre',
-  name      : 'squirtl:layer-default-theme',
-  transform : { filter: { id: THEME_SHEETS }, handler: layered }
+  enforce: 'pre',
+  name: 'squirtl:layer-default-theme',
+  transform: { filter: { id: THEME_SHEETS }, handler: layered }
 })
 
 /**
@@ -34,7 +34,7 @@ export const layered = (code: string): string => `@layer default-theme {\n${code
  * components through Tailwind and the JSX transform.
  */
 export const viteConfig = (metaUrl: string): UserConfig => ({
-  css       : { transformer: 'lightningcss' },
-  plugins   : [layerDefaultTheme(), tailwindcss(), vueJsx()],
-  publicDir : publicDir(metaUrl)
+  css: { transformer: 'lightningcss' },
+  plugins: [layerDefaultTheme(), tailwindcss(), vueJsx()],
+  publicDir: publicDir(metaUrl)
 })

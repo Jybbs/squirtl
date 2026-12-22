@@ -1,9 +1,9 @@
 import { type MaybeElementRef, useElementSize } from '@vueuse/core'
-import { type ComputedRef, computed }           from 'vue'
+import { type ComputedRef, computed } from 'vue'
 
-import * as plot        from '../../drawing/plot.ts'
-import { IDENTITY }     from '../../identity/identity.ts'
-import * as numbers     from '../../widgets/numbers.ts'
+import * as plot from '../../drawing/plot.ts'
+import { IDENTITY } from '../../identity/identity.ts'
+import * as numbers from '../../widgets/numbers.ts'
 import type * as reward from '../reward.ts'
 
 /**
@@ -28,23 +28,23 @@ import type * as reward from '../reward.ts'
  * - `top`, the return the climb's top stands for
  */
 export interface Climb {
-  box     : plot.Sides
-  dot     : number
-  every   : { narrow: number, wide: number }
-  halo    : number
-  head    : number
-  label   : plot.Labeling
-  least   : { height: number, width: number }
-  narrow  : number
-  reach   : number
-  rise    : number
-  rug     : number
-  strokes : plot.Strokes
-  tick    : number
-  ticks   : readonly number[]
-  tile    : { art: number, gap: number, radius: number, side: number }
-  title   : number
-  top     : number
+  box: plot.Sides
+  dot: number
+  every: { narrow: number; wide: number }
+  halo: number
+  head: number
+  label: plot.Labeling
+  least: { height: number; width: number }
+  narrow: number
+  reach: number
+  rise: number
+  rug: number
+  strokes: plot.Strokes
+  tick: number
+  ticks: readonly number[]
+  tile: { art: number; gap: number; radius: number; side: number }
+  title: number
+  top: number
 }
 
 /**
@@ -53,16 +53,16 @@ export interface Climb {
  * jump's mark, the tick of each new position, and its labels.
  */
 export interface ClimbPlot {
-  axis   : string
-  course : string
-  heads  : readonly ClimbPoint[]
-  height : number
-  jumps  : readonly JumpMark[]
-  rug    : string
-  steps  : readonly plot.PlotLabel[]
-  title  : plot.PlotLabel
-  values : readonly plot.PlotLabel[]
-  width  : number
+  axis: string
+  course: string
+  heads: readonly ClimbPoint[]
+  height: number
+  jumps: readonly JumpMark[]
+  rug: string
+  steps: readonly plot.PlotLabel[]
+  title: plot.PlotLabel
+  values: readonly plot.PlotLabel[]
+  width: number
 }
 
 /**
@@ -75,11 +75,11 @@ type ClimbPoint = readonly [x: number, y: number]
  * left of the tile beside it and of the mark on the tile.
  */
 export interface JumpMark {
-  at   : number
-  dot  : ClimbPoint
-  mark : ClimbPoint
-  term : reward.Jump['term']
-  tile : ClimbPoint
+  at: number
+  dot: ClimbPoint
+  mark: ClimbPoint
+  term: reward.Jump['term']
+  tile: ClimbPoint
 }
 
 /**
@@ -87,27 +87,27 @@ export interface JumpMark {
  * its marks on tiles the size of a chip's.
  */
 export const CLIMB: Climb = {
-  box     : { bottom: 0, left: IDENTITY.lengths.spacing['7'], right: IDENTITY.lengths.spacing['6'], top: 0 },
-  dot     : 5,
-  every   : { narrow: 50, wide: 25 },
-  halo    : 10,
-  head    : 5.5,
-  label   : plot.LABELING,
-  least   : { height: 120, width: 240 },
-  narrow  : 560,
-  reach   : 3,
-  rise    : 6,
-  rug     : 10,
-  strokes : IDENTITY.lengths.strokes,
-  tick    : 5,
-  ticks   : [0, 0.5, 1],
-  title   : 44,
-  top     : 1,
-  tile    : {
-    art    : IDENTITY.sprites.ball.frames[0]!.length,
-    gap    : IDENTITY.lengths.spacing['3'],
-    radius : IDENTITY.lengths.radii['1'],
-    side   : IDENTITY.lengths.sizes.mark
+  box: { bottom: 0, left: IDENTITY.lengths.spacing['7'], right: IDENTITY.lengths.spacing['6'], top: 0 },
+  dot: 5,
+  every: { narrow: 50, wide: 25 },
+  halo: 10,
+  head: 5.5,
+  label: plot.LABELING,
+  least: { height: 120, width: 240 },
+  narrow: 560,
+  reach: 3,
+  rise: 6,
+  rug: 10,
+  strokes: IDENTITY.lengths.strokes,
+  tick: 5,
+  ticks: [0, 0.5, 1],
+  title: 44,
+  top: 1,
+  tile: {
+    art: IDENTITY.sprites.ball.frames[0]!.length,
+    gap: IDENTITY.lengths.spacing['3'],
+    radius: IDENTITY.lengths.radii['1'],
+    side: IDENTITY.lengths.sizes.mark
   }
 }
 
@@ -115,7 +115,7 @@ export const CLIMB: Climb = {
  * Reports whether the step `traced` paid a new position.
  */
 function fresh(traced: reward.Traced): boolean {
-  return traced.paid.some(item => item.term === 'novelty')
+  return traced.paid.some((item) => item.term === 'novelty')
 }
 
 /**
@@ -125,51 +125,46 @@ function fresh(traced: reward.Traced): boolean {
  * step label left out where it would meet the axis's title.
  */
 export function climbOf(
-  trace  : readonly reward.Traced[],
-  width  : number,
-  height : number,
-  climb  : Climb = CLIMB
+  trace: readonly reward.Traced[],
+  width: number,
+  height: number,
+  climb: Climb = CLIMB
 ): ClimbPlot {
-  const { box, label, tile }      = climb
+  const { box, label, tile } = climb
   const { end, floor, x: across } = plot.frameOf(box, height, width)
-  const last                      = trace.length - 1
-  const x                         = (step: number) => across(step, last)
-  const y                         = (value: number) =>
-    plot.round(box.top + (floor - box.top) * (1 - value / climb.top))
-  const heads  = trace.map((each, step): ClimbPoint => [x(step), y(each.total)])
-  const every  = width < climb.narrow ? climb.every.narrow : climb.every.wide
-  const edge   = box.left - climb.strokes.axis / 2
-  const ticks  = climb.ticks.map(value => `M${box.left - climb.tick},${y(value)}H${box.left}`)
-  const marked = trace.flatMap((each, step) => fresh(each) ? [x(step)] : [])
+  const last = trace.length - 1
+  const x = (step: number) => across(step, last)
+  const y = (value: number) => plot.round(box.top + (floor - box.top) * (1 - value / climb.top))
+  const heads = trace.map((each, step): ClimbPoint => [x(step), y(each.total)])
+  const every = width < climb.narrow ? climb.every.narrow : climb.every.wide
+  const edge = box.left - climb.strokes.axis / 2
+  const ticks = climb.ticks.map((value) => `M${box.left - climb.tick},${y(value)}H${box.left}`)
+  const marked = trace.flatMap((each, step) => (fresh(each) ? [x(step)] : []))
 
   return {
-    axis   : `M${edge},${box.top - climb.rise}V${floor + climb.strokes.axis / 2}H${end}${ticks.join('')}`,
-    course : heads.map(([hx, hy], step) => step === 0 ? `M${hx},${hy}` : `H${hx}V${hy}`).join(''),
-    heads  : heads,
-    height : height,
-    rug    : marked.map(at => `M${at},${floor}V${floor - climb.rug}`).join(''),
-    title  : { anchor: 'end', text: 'Step', x: end, y: floor + label.drop },
-    width  : width,
+    axis: `M${edge},${box.top - climb.rise}V${floor + climb.strokes.axis / 2}H${end}${ticks.join('')}`,
+    course: heads.map(([hx, hy], step) => (step === 0 ? `M${hx},${hy}` : `H${hx}V${hy}`)).join(''),
+    heads: heads,
+    height: height,
+    rug: marked.map((at) => `M${at},${floor}V${floor - climb.rug}`).join(''),
+    title: { anchor: 'end', text: 'Step', x: end, y: floor + label.drop },
+    width: width,
 
-    jumps: trace.flatMap((each, step) => each.jumps.map((jump): JumpMark => {
-      const [jx, jy] = [x(step), y(jump.total)]
-      const beside   = jx - tile.gap - tile.side
-      return {
-        at   : step,
-        dot  : [jx, jy],
-        mark : [beside + (tile.side - tile.art) / 2, jy - tile.art / 2],
-        term : jump.term,
-        tile : [beside, jy - tile.side / 2]
-      }
-    })),
+    jumps: trace.flatMap((each, step) =>
+      each.jumps.map((jump) => jumpMark(step, x(step), y(jump.total), jump.term, tile))
+    ),
 
-    steps: plot.multiplesOf(every, last)
-      .filter(step => end - x(step) >= climb.title)
-      .map(step => ({ anchor: 'middle', text: numbers.count(step), x: x(step), y: floor + label.drop })),
+    steps: plot
+      .multiplesOf(every, last)
+      .filter((step) => end - x(step) >= climb.title)
+      .map((step) => ({ anchor: 'middle', text: numbers.count(step), x: x(step), y: floor + label.drop })),
 
-    values: climb.ticks.map(value => (
-      { anchor: 'end', text: numbers.fixed(value, 2), x: box.left - label.gap, y: y(value) + label.baseline }
-    ))
+    values: climb.ticks.map((value) => ({
+      anchor: 'end',
+      text: numbers.fixed(value, 2),
+      x: box.left - label.gap,
+      y: y(value) + label.baseline
+    }))
   }
 }
 
@@ -179,14 +174,28 @@ export function climbOf(
  * climb takes, drawing nothing before the box is measured.
  */
 export function useClimb(
-  box   : MaybeElementRef,
-  trace : readonly reward.Traced[],
-  climb : Climb = CLIMB
+  box: MaybeElementRef,
+  trace: readonly reward.Traced[],
+  climb: Climb = CLIMB
 ): ComputedRef<ClimbPlot | null> {
   const { height, width } = useElementSize(box)
-  const { least }         = climb
-  const measured          = computed(() => width.value > 0)
-  const tall              = computed(() => Math.max(least.height, Math.round(height.value)))
-  const wide              = computed(() => Math.max(least.width, Math.round(width.value)))
-  return computed(() => measured.value ? climbOf(trace, wide.value, tall.value, climb) : null)
+  const { least } = climb
+  const measured = computed(() => width.value > 0)
+  const tall = computed(() => Math.max(least.height, Math.round(height.value)))
+  const wide = computed(() => Math.max(least.width, Math.round(width.value)))
+  return computed(() => (measured.value ? climbOf(trace, wide.value, tall.value, climb) : null))
+}
+
+/**
+ * Places the sprite tile to the left of the jump's dot.
+ */
+function jumpMark(at: number, x: number, y: number, term: JumpMark['term'], tile: Climb['tile']): JumpMark {
+  const left = x - tile.gap - tile.side
+  return {
+    at,
+    dot: [x, y],
+    mark: [left + (tile.side - tile.art) / 2, y - tile.art / 2],
+    term,
+    tile: [left, y - tile.side / 2]
+  }
 }

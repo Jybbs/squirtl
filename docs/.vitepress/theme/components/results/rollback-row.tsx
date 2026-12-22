@@ -1,19 +1,26 @@
 import { type PropType, type VNode, defineComponent, ref } from 'vue'
 
 import {
-  PHONE, type RollbackCounts, type RollbackFlag, type RollbackLayout,
-  type RollbackSetting, TRACK, keptOf, pressesText, xOf
+  PHONE,
+  type RollbackCounts,
+  type RollbackFlag,
+  type RollbackLayout,
+  type RollbackSetting,
+  TRACK,
+  keptOf,
+  pressesText,
+  xOf
 } from '../../../lib/results/rollback.ts'
-import { markOf }        from '../../../lib/results/rollback-marks.ts'
-import { fixed }         from '../../../lib/widgets/numbers.ts'
+import { markOf } from '../../../lib/results/rollback-marks.ts'
+import { fixed } from '../../../lib/widgets/numbers.ts'
 import { useDrawnWidth } from '../../../lib/widgets/width.ts'
-import * as plots        from '../kit/plots.tsx'
+import * as plots from '../kit/plots.tsx'
 
 /**
  * Computes the CSS width style for one rollback or deepest-depth bar.
  */
 function barWidth(value: number, most: number): { inlineSize: string } {
-  return { inlineSize: most === 0 || value === 0 ? '0%' : `${Math.max(2, 100 * value / most)}%` }
+  return { inlineSize: most === 0 || value === 0 ? '0%' : `${Math.max(2, (100 * value) / most)}%` }
 }
 
 /**
@@ -23,12 +30,14 @@ function barWidth(value: number, most: number): { inlineSize: string } {
 function drawAxis(laid: RollbackLayout, top: number, width: number): VNode[] {
   return [
     plots.drawAxis(`M${TRACK.left},${top + 1}H${width - TRACK.right}`),
-    ...laid.ticks.map((tick, index) => plots.drawLabel({
-      anchor : index === 0 ? 'start' : 'middle',
-      text   : pressesText(tick),
-      x      : index === 0 ? TRACK.left : xOf(tick, width, laid.least, laid.end),
-      y      : top + 15
-    })),
+    ...laid.ticks.map((tick, index) =>
+      plots.drawLabel({
+        anchor: index === 0 ? 'start' : 'middle',
+        text: pressesText(tick),
+        x: index === 0 ? TRACK.left : xOf(tick, width, laid.least, laid.end),
+        y: top + 15
+      })
+    ),
     plots.drawLabel({ anchor: 'end', text: 'NOT SET', x: width, y: top + 15 })
   ]
 }
@@ -39,9 +48,7 @@ function drawAxis(laid: RollbackLayout, top: number, width: number): VNode[] {
  */
 export function drawSeed(laid: RollbackLayout, k: number, counts: RollbackCounts): VNode[] {
   return [
-    <span class="font-code text-label font-semibold tracking-caps text-ink">
-      {`SEED ${laid.seeds[k]}`}
-    </span>,
+    <span class="font-code text-label font-semibold tracking-caps text-ink">{`SEED ${laid.seeds[k]}`}</span>,
     ...(['ROLLBACKS', 'DEEPEST'] as const).map((part, index) => (
       <div class="grid gap-1">
         <span class="font-code text-label tracking-caps text-quiet">{part}</span>
@@ -53,9 +60,7 @@ export function drawSeed(laid: RollbackLayout, k: number, counts: RollbackCounts
                 style={barWidth(counts[s]![index]!, index ? laid.deepest : laid.most)}
               />
             </span>
-            <span class={['font-code text-label tabular-nums', setting.text]}>
-              {counts[s]![index]!}
-            </span>
+            <span class={['font-code text-label tabular-nums', setting.text]}>{counts[s]![index]!}</span>
           </span>
         ))}
       </div>
@@ -67,17 +72,19 @@ export function drawSeed(laid: RollbackLayout, k: number, counts: RollbackCounts
  * Draws one seed's paired dots and connecting line along a flag's track.
  */
 function drawSeedTrack(
-  flag   : RollbackFlag,
-  laid   : RollbackLayout,
-  k      : number,
-  geom   : { cursor: number, done: boolean, off: number, t: number, w: number, y: number }
+  flag: RollbackFlag,
+  laid: RollbackLayout,
+  k: number,
+  geom: { cursor: number; done: boolean; off: number; t: number; w: number; y: number }
 ): VNode {
   const { cursor, done, off, t, w, y } = geom
   const xs = laid.settings.map((_, s) => {
     const at = flag.presses[s]![k]!
     return at !== null && at <= t
       ? xOf(at, w, laid.least, laid.end)
-      : done ? xOf(null, w, laid.least, laid.end) : cursor
+      : done
+        ? xOf(null, w, laid.least, laid.end)
+        : cursor
   })
   return (
     <g>
@@ -118,11 +125,11 @@ function drawSeedTrack(
  * counts while racing or whenever any seed never set the flag.
  */
 function drawStats(
-  flag   : RollbackFlag,
-  laid   : RollbackLayout,
-  set    : readonly number[],
-  done   : boolean,
-  missed : boolean
+  flag: RollbackFlag,
+  laid: RollbackLayout,
+  set: readonly number[],
+  done: boolean,
+  missed: boolean
 ): VNode {
   return (
     <span class="results-rollback-stats font-code text-label tracking-caps tabular-nums text-quiet">
@@ -143,27 +150,22 @@ function drawStats(
 }
 
 interface TrackGeom {
-  cursor : number
-  done   : boolean
-  gap    : number
-  h      : number
-  missed : boolean
-  off    : number
-  t      : number
-  tall   : number
-  w      : number
+  cursor: number
+  done: boolean
+  gap: number
+  h: number
+  missed: boolean
+  off: number
+  t: number
+  tall: number
+  w: number
 }
 
 /**
  * Draws the SVG track of one flag row: optional `NOT SET` lane, live cursor
  * line, every seed's paired dots, and the bottom axis on the last row.
  */
-function drawTrackSvg(
-  flag : RollbackFlag,
-  laid : RollbackLayout,
-  last : boolean,
-  geom : TrackGeom
-): VNode {
+function drawTrackSvg(flag: RollbackFlag, laid: RollbackLayout, last: boolean, geom: TrackGeom): VNode {
   const { cursor, done, gap, h, missed, off, t, tall, w } = geom
   return (
     <svg {...plots.SVG} viewBox={`0 0 ${w} ${h}`}>
@@ -187,7 +189,8 @@ function drawTrackSvg(
         />
       )}
       {laid.seeds.map((_, k) =>
-        drawSeedTrack(flag, laid, k, { cursor, done, off, t, w, y: TRACK.top + gap * k }))}
+        drawSeedTrack(flag, laid, k, { cursor, done, off, t, w, y: TRACK.top + gap * k })
+      )}
       {last ? drawAxis(laid, tall, w) : null}
     </svg>
   )
@@ -198,31 +201,30 @@ function drawTrackSvg(
  * sets the flag, then landing as a solid dot in its range's ink.
  */
 export const RollbackFlagRow = defineComponent({
-  name  : 'RollbackFlagRow',
-  props : {
-    flag : { required: true, type: Object as PropType<RollbackFlag> },
-    laid : { required: true, type: Object as PropType<RollbackLayout> },
-    last : { default: false, type: Boolean },
-    t    : { required: true, type: Number }
+  name: 'RollbackFlagRow',
+  props: {
+    flag: { required: true, type: Object as PropType<RollbackFlag> },
+    laid: { required: true, type: Object as PropType<RollbackLayout> },
+    last: { default: false, type: Boolean },
+    t: { required: true, type: Number }
   },
-  setup : props => {
-    const box   = ref<HTMLElement>()
+  setup: (props) => {
+    const box = ref<HTMLElement>()
     const width = useDrawnWidth(box, 200)
 
     return () => {
       const { flag, laid, last, t } = props
-      const w      = width.value
-      const phone  = w < PHONE.under
-      const gap    = phone ? PHONE.gap : TRACK.gap
-      const off    = phone ? PHONE.off : 0
-      const tall   = TRACK.top * 2 + gap * (laid.seeds.length - 1)
-      const h      = tall + (last ? 20 : 0)
-      const done   = t >= laid.end
+      const w = width.value
+      const phone = w < PHONE.under
+      const gap = phone ? PHONE.gap : TRACK.gap
+      const off = phone ? PHONE.off : 0
+      const tall = TRACK.top * 2 + gap * (laid.seeds.length - 1)
+      const h = tall + (last ? 20 : 0)
+      const done = t >= laid.end
       const cursor = xOf(Math.min(t, laid.end), w, laid.least, laid.end)
-      const set    = laid.settings.map((_, s) =>
-        flag.presses[s]!.filter(at => at !== null && at <= t).length)
+      const set = laid.settings.map((_, s) => flag.presses[s]!.filter((at) => at !== null && at <= t).length)
       const missed = flag.set[0] + flag.set[1] < laid.seeds.length * 2
-      const wake   = set[0]! + set[1]! > 0 ? 'results-rollback-woke' : 'results-rollback-asleep'
+      const wake = set[0]! + set[1]! > 0 ? 'results-rollback-woke' : 'results-rollback-asleep'
 
       return (
         <li class={['results-rollback-flag', flag === laid.goal ? 'results-rollback-goal' : null]}>

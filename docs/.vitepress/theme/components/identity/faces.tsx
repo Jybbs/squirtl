@@ -1,6 +1,6 @@
 import { type VNode, defineComponent } from 'vue'
 
-import * as faces   from '../../../lib/identity/faces.ts'
+import * as faces from '../../../lib/identity/faces.ts'
 import { IDENTITY } from '../../../lib/identity/identity.ts'
 
 /**
@@ -8,13 +8,15 @@ import { IDENTITY } from '../../../lib/identity/identity.ts'
  * naming it, its swatches and one swatch, and the parts it sets.
  */
 const PARTS = {
-  group    : 'grid gap-3',
-  parts    : 'grid gap-4 px-4',
-  strip    : 'identity-strip flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2 bg-lift '
-           + 'py-2 pr-2 pl-4',
-  swatch   : 'identity-face focus-ring grid cursor-pointer justify-items-center gap-0 rounded-1 bg-ground '
-           + 'pt-1 pb-1 text-ink disabled:cursor-default',
-  swatches : 'flex flex-wrap gap-1'
+  group: 'grid gap-3',
+  parts: 'grid gap-4 px-4',
+  strip:
+    'identity-strip flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2 bg-lift ' +
+    'py-2 pr-2 pl-4',
+  swatch:
+    'identity-face focus-ring grid cursor-pointer justify-items-center gap-0 rounded-1 bg-ground ' +
+    'pt-1 pb-1 text-ink disabled:cursor-default',
+  swatches: 'flex flex-wrap gap-1'
 }
 
 /**
@@ -27,9 +29,9 @@ type Faces = ReturnType<typeof faces.useFaces>
  */
 function styleOf(role: faces.Role, weight: faces.Weight) {
   return {
-    fontFamily : IDENTITY.faces[role].stack,
-    fontStyle  : weight.italic ? 'italic' : 'normal',
-    fontWeight : weight.weight
+    fontFamily: IDENTITY.faces[role].stack,
+    fontStyle: weight.italic ? 'italic' : 'normal',
+    fontWeight: weight.weight
   }
 }
 
@@ -55,17 +57,26 @@ function drawInline(at: number) {
  */
 function drawPart(role: faces.Role, weight: faces.Weight, code: number): VNode {
   const style = styleOf(role, weight)
-  if (role === 'display') return <div class="text-title leading-tight" style={style}>{faces.WORDS.head}</div>
+  if (role === 'display')
+    return (
+      <div class="text-title leading-tight" style={style}>
+        {faces.WORDS.head}
+      </div>
+    )
   if (role === 'body') {
     return (
       <div class="text-body leading-normal" style={style}>
-        {faces.WORDS.lead}{drawInline(code)}{faces.WORDS.tail}
+        {faces.WORDS.lead}
+        {drawInline(code)}
+        {faces.WORDS.tail}
       </div>
     )
   }
   return (
     <div class="flex flex-wrap gap-x-5 text-figure tabular-nums" style={style}>
-      {faces.WORDS.figures.map(each => <span>{each}</span>)}
+      {faces.WORDS.figures.map((each) => (
+        <span>{each}</span>
+      ))}
     </div>
   )
 }
@@ -77,11 +88,13 @@ function drawPart(role: faces.Role, weight: faces.Weight, code: number): VNode {
  * and every other change crossfading.
  */
 function drawStack({ at }: Faces, role: faces.Role) {
-  const heaviest = faces.WEIGHTS[role].reduce((most, each) => each.weight > most.weight ? each : most)
+  const heaviest = faces.WEIGHTS[role].reduce((most, each) => (each.weight > most.weight ? each : most))
 
   return (
     <div class="identity-stack grid min-w-0">
-      <div aria-hidden="true" class="invisible">{drawPart(role, heaviest, at.code)}</div>
+      <div aria-hidden="true" class="invisible">
+        {drawPart(role, heaviest, at.code)}
+      </div>
       {faces.copiesOf(role, at[role]).map(({ shown, weight }) => (
         <div aria-hidden={!shown} class="identity-copy" data-shown={shown}>
           {drawPart(role, weight, at.code)}
@@ -96,7 +109,7 @@ function drawStack({ at }: Faces, role: faces.Role) {
  * and its weights as swatches setting Ag in each.
  */
 function drawStrip({ choices }: Faces, role: faces.Role) {
-  const face   = IDENTITY.faces[role]
+  const face = IDENTITY.faces[role]
   const choice = choices[role]
 
   return (
@@ -108,7 +121,7 @@ function drawStrip({ choices }: Faces, role: faces.Role) {
         <span class="font-body text-small text-quiet">{face.purpose}</span>
       </div>
       <div {...choice.root.value} aria-label={`${face.family}’s weights`} class={PARTS.swatches}>
-        {faces.WEIGHTS[role].map(weight => (
+        {faces.WEIGHTS[role].map((weight) => (
           <button
             {...choice.item(weight.label)}
             aria-label={`${face.family}, ${weight.italic ? 'italic' : `weight ${weight.label}`}`}
@@ -116,7 +129,9 @@ function drawStrip({ choices }: Faces, role: faces.Role) {
             disabled={faces.WEIGHTS[role].length === 1}
             type="button"
           >
-            <span aria-hidden="true" class="text-say leading-tight" style={styleOf(role, weight)}>Ag</span>
+            <span aria-hidden="true" class="text-say leading-tight" style={styleOf(role, weight)}>
+              Ag
+            </span>
             <span class="identity-weight font-code text-label font-medium text-quiet tabular-nums">
               {weight.label}
             </span>
@@ -136,12 +151,12 @@ function drawStrip({ choices }: Faces, role: faces.Role) {
  * crossfading otherwise.
  */
 export const IdentityFaces = defineComponent({
-  name  : 'IdentityFaces',
-  setup : () => {
+  name: 'IdentityFaces',
+  setup: () => {
     const state = faces.useFaces()
     return () => (
       <div class="grid gap-5">
-        {faces.ROLES.map(role => (
+        {faces.ROLES.map((role) => (
           <section class={PARTS.group}>
             {drawStrip(state, role)}
             <div class={PARTS.parts}>{drawStack(state, role)}</div>

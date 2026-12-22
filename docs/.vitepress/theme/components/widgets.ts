@@ -1,8 +1,8 @@
 import { COMMANDS } from './commands.ts'
-import { FRONT }    from './front.ts'
+import { FRONT } from './front.ts'
 import { IDENTITY } from './identity.ts'
-import { METHODS }  from './methods.ts'
-import { RESULTS }  from './results.ts'
+import { METHODS } from './methods.ts'
+import { RESULTS } from './results.ts'
 
 /**
  * Every widget the theme registers by its name, the front page's story, each

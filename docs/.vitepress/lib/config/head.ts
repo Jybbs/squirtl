@@ -1,10 +1,10 @@
 import type { HeadConfig, SiteData, TransformContext } from 'vitepress'
 
 import { CARD, type CardPage, cardPath } from '../cards/cards.ts'
-import { IDENTITY }                      from '../identity/identity.ts'
-import type { ProjectFacts }             from './manifest.ts'
-import { isFrontPage }                   from './pages.ts'
-import { sectionOf }                     from './sections.ts'
+import { IDENTITY } from '../identity/identity.ts'
+import type { ProjectFacts } from './manifest.ts'
+import { isFrontPage } from './pages.ts'
+import { sectionOf } from './sections.ts'
 
 /**
  * Writes the text a card's image is described by, the site's name and tagline
@@ -13,16 +13,18 @@ import { sectionOf }                     from './sections.ts'
 function cardAlt(page: CardPage): string {
   const section = sectionOf(page)
   return section
-       ? `${page.title}, a page of the ${section.name} section of ${IDENTITY.name}`
-       : `${IDENTITY.name}, ${IDENTITY.tagline.charAt(0).toLowerCase()}${IDENTITY.tagline.slice(1)}`
+    ? `${page.title}, a page of the ${section.name} section of ${IDENTITY.name}`
+    : `${IDENTITY.name}, ${IDENTITY.tagline.charAt(0).toLowerCase()}${IDENTITY.tagline.slice(1)}`
 }
 
 /**
  * Writes `name` and `content` as a `<meta>` entry, under `property` for an Open
  * Graph name and under `name` for every other.
  */
-const meta = (name: string, content: string | number): HeadConfig =>
-  ['meta', { [name.startsWith('og:') ? 'property' : 'name']: name, content: String(content) }]
+const meta = (name: string, content: string | number): HeadConfig => [
+  'meta',
+  { [name.startsWith('og:') ? 'property' : 'name']: name, content: String(content) }
+]
 
 /**
  * Writes the entries a page's head carries for a shared link, meaning its
@@ -31,33 +33,33 @@ const meta = (name: string, content: string | number): HeadConfig =>
  * and every other page as an article on it.
  */
 export function pageHead(
-  context : Pick<TransformContext, 'description' | 'pageData'> & { siteData: Pick<SiteData, 'lang'> },
-  facts   : ProjectFacts
+  context: Pick<TransformContext, 'description' | 'pageData'> & { siteData: Pick<SiteData, 'lang'> },
+  facts: ProjectFacts
 ): HeadConfig[] {
   const { description, pageData, siteData } = context
 
   const front = isFrontPage(pageData.relativePath)
   const title = front ? IDENTITY.name : pageData.title
-  const url   = pageUrl(facts.homepage, pageData.relativePath)
+  const url = pageUrl(facts.homepage, pageData.relativePath)
   const image = new URL(cardPath(pageData), facts.homepage).href
-  const alt   = cardAlt(pageData)
-  const site  = { '@type': 'WebSite', 'name': IDENTITY.name, 'url': facts.homepage }
+  const alt = cardAlt(pageData)
+  const site = { '@type': 'WebSite', name: IDENTITY.name, url: facts.homepage }
   const graph = front
-              ? {
-                  ...site,
-                  '@context'    : 'https://schema.org',
-                  'description' : description,
-                  'inLanguage'  : siteData.lang
-                }
-              : {
-                  '@context'    : 'https://schema.org',
-                  '@type'       : 'TechArticle',
-                  'description' : description,
-                  'headline'    : title,
-                  'inLanguage'  : siteData.lang,
-                  'isPartOf'    : site,
-                  'url'         : url
-                }
+    ? {
+        ...site,
+        '@context': 'https://schema.org',
+        description: description,
+        inLanguage: siteData.lang
+      }
+    : {
+        '@context': 'https://schema.org',
+        '@type': 'TechArticle',
+        description: description,
+        headline: title,
+        inLanguage: siteData.lang,
+        isPartOf: site,
+        url: url
+      }
 
   return [
     ['link', { href: url, rel: 'canonical' }],
@@ -94,7 +96,7 @@ export function pageUrl(homepage: string, relativePath: string): string {
  */
 export function siteHead(facts: ProjectFacts): HeadConfig[] {
   const families = Object.values(IDENTITY.faces)
-    .map(face => `family=${face.query}`)
+    .map((face) => `family=${face.query}`)
     .join('&')
 
   return [

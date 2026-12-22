@@ -1,20 +1,20 @@
 import { type Leader, type Term, squareKey } from '../game/episode.ts'
-import { type Flag, eventFlags }             from '../game/flags.ts'
-import { Player }      from '../game/player.ts'
+import { type Flag, eventFlags } from '../game/flags.ts'
+import { Player } from '../game/player.ts'
 import type * as rooms from '../game/rooms.ts'
-import SYMBOLS         from '../rendered/symbols.json' with { type: 'json' }
-import { count }       from '../widgets/numbers.ts'
+import SYMBOLS from '../rendered/symbols.json' with { type: 'json' }
+import { count } from '../widgets/numbers.ts'
 
 /**
  * One flag the reward reads, beside the byte of the game's memory holding it
  * and its bit in that byte.
  */
 export interface FlagBit {
-  address : number
-  bit     : number
-  flag    : Flag
-  name    : string
-  term    : Term
+  address: number
+  bit: number
+  flag: Flag
+  name: string
+  term: Term
 }
 
 /**
@@ -24,27 +24,27 @@ export interface FlagBit {
  * walked Blue rather than the press, and the bytes the reward reads.
  */
 export interface Row {
-  at       : rooms.Square
-  bytes    : ReadonlyMap<number, number>
-  chosen   : rooms.Square | null
-  facing   : rooms.Direction
-  flags    : ReadonlySet<Flag>
-  leader   : Leader | null
-  pay      : Readonly<Record<Term, number>>
-  place    : rooms.Place
-  press    : rooms.Button | null
-  scripted : boolean
-  turned   : boolean
+  at: rooms.Square
+  bytes: ReadonlyMap<number, number>
+  chosen: rooms.Square | null
+  facing: rooms.Direction
+  flags: ReadonlySet<Flag>
+  leader: Leader | null
+  pay: Readonly<Record<Term, number>>
+  place: rooms.Place
+  press: rooms.Button | null
+  scripted: boolean
+  turned: boolean
 }
 
 /**
  * The addresses of the bytes the reward reads, as `Symbol` declares them.
  */
 export const ADDRESS = {
-  flags : SYMBOLS.W_EVENT_FLAGS,
-  map   : SYMBOLS.W_CUR_MAP,
-  x     : SYMBOLS.W_X_COORD,
-  y     : SYMBOLS.W_Y_COORD
+  flags: SYMBOLS.W_EVENT_FLAGS,
+  map: SYMBOLS.W_CUR_MAP,
+  x: SYMBOLS.W_X_COORD,
+  y: SYMBOLS.W_Y_COORD
 } as const
 
 /**
@@ -52,25 +52,26 @@ export const ADDRESS = {
  * an episode crosses, and the words naming each room.
  */
 export const MAPS: Readonly<Record<rooms.Place, number>> = {
-  bedroom : 0x26,
-  house   : 0x25,
-  lab     : 0x28,
-  pallet  : 0x00
+  bedroom: 0x26,
+  house: 0x25,
+  lab: 0x28,
+  pallet: 0x00
 }
 
 export const ROOMS: Readonly<Record<rooms.Place, string>> = {
-  bedroom : 'the bedroom',
-  house   : 'downstairs',
-  lab     : 'Oak’s lab',
-  pallet  : 'Pallet Town'
+  bedroom: 'the bedroom',
+  house: 'downstairs',
+  lab: 'Oak’s lab',
+  pallet: 'Pallet Town'
 }
 
 /**
  * Each flag the reward reads at bit `index % 8` of the byte `index // 8` past
  * `wEventFlags`, as pret/pokered's `CheckEvent` reads it.
  */
-export const FLAG_BITS: readonly FlagBit[] = eventFlags.map(each =>
-  Object.assign({ address: ADDRESS.flags + (each.index >> 3), bit: each.index & 7 }, each))
+export const FLAG_BITS: readonly FlagBit[] = eventFlags.map((each) =>
+  Object.assign({ address: ADDRESS.flags + (each.index >> 3), bit: each.index & 7 }, each)
+)
 
 /**
  * The second byte of `wEventFlags` the widget shows, which holds every flag
@@ -94,11 +95,14 @@ export const address = (value: number): string => value.toString(16).toUpperCase
  */
 export function bytesOf(place: rooms.Place, at: rooms.Square, flags: ReadonlySet<Flag>): Map<number, number> {
   const bytes = new Map([
-    [ADDRESS.map, MAPS[place]], [ADDRESS.y, at[1]], [ADDRESS.x, at[0]], [ADDRESS.flags, 0],
+    [ADDRESS.map, MAPS[place]],
+    [ADDRESS.y, at[1]],
+    [ADDRESS.x, at[0]],
+    [ADDRESS.flags, 0],
     [SECOND, flags.has('followed') ? 1 : 0]
   ])
   for (const each of FLAG_BITS) {
-    if (flags.has(each.flag)) bytes.set(each.address, bytes.get(each.address)! | 1 << each.bit)
+    if (flags.has(each.flag)) bytes.set(each.address, bytes.get(each.address)! | (1 << each.bit))
   }
   return bytes
 }
@@ -109,13 +113,22 @@ export function bytesOf(place: rooms.Place, at: rooms.Square, flags: ReadonlySet
  */
 export function traceOf(player = new Player()): Row[] {
   const rows: Row[] = []
-  const snap = (paid: readonly { pay: number, term: Term }[], scripted: boolean) => {
+  const snap = (paid: readonly { pay: number; term: Term }[], scripted: boolean) => {
     const { at, chosen, facing, flags, leader, place, turned } = player.episode
     const pay = { goal: 0, milestone: 0, novelty: 0 }
     for (const each of paid) pay[each.term] += each.pay
     rows.push({
-      at, bytes: bytesOf(place, at, flags), chosen, facing, flags: new Set(flags),
-      leader: leader && { ...leader }, pay, place, press: player.button, scripted, turned
+      at,
+      bytes: bytesOf(place, at, flags),
+      chosen,
+      facing,
+      flags: new Set(flags),
+      leader: leader && { ...leader },
+      pay,
+      place,
+      press: player.button,
+      scripted,
+      turned
     })
   }
   snap([], false)
@@ -135,9 +148,8 @@ export const LAST = TRACE.length - 1
  * episode keys a square.
  */
 export const FIRST: ReadonlyMap<string, number> = TRACE.reduce(
-  (first, row, n) => first.has(squareKey(row.place, row.at))
-    ? first
-    : first.set(squareKey(row.place, row.at), n),
+  (first, row, n) =>
+    first.has(squareKey(row.place, row.at)) ? first : first.set(squareKey(row.place, row.at), n),
   new Map<string, number>()
 )
 

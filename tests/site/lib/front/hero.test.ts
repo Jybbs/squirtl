@@ -18,7 +18,7 @@ const parts = (transform: string): number[] => transform.match(/-?[\d.]+(?=px|\)
  * whose edge sits at `origin`, falls on the screen.
  */
 const onScreen = (units: number, origin: number): number =>
-  (units - origin) * NAME.box.width / NAME.view.width
+  ((units - origin) * NAME.box.width) / NAME.view.width
 
 describe('flightTo', () => {
   it('carries a letter onto a drawing of its own size at the same place unmoved', () => {
@@ -29,8 +29,11 @@ describe('flightTo', () => {
     const art: hero.Drawn = { box: { left: 200, top: 100, width: 255 }, view: { width: 1020, x: -10, y: 90 } }
     const [x, y, scale] = parts(hero.flightTo(NAME, art, 3300, 600))
 
-    expect([scale, onScreen(3300 * scale! + x!, NAME.view.x), onScreen(90 * scale! + y!, NAME.view.y)])
-      .toStrictEqual([0.5, 200 + (600 - art.view.x) / 4, 100])
+    expect([
+      scale,
+      onScreen(3300 * scale! + x!, NAME.view.x),
+      onScreen(90 * scale! + y!, NAME.view.y)
+    ]).toStrictEqual([0.5, 200 + (600 - art.view.x) / 4, 100])
   })
 })
 

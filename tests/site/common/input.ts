@@ -1,5 +1,5 @@
 import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
-import { vi }                          from 'vitest'
+import { vi } from 'vitest'
 
 /**
  * An element a case moves a pointer across or presses keys on, the events it
@@ -39,7 +39,7 @@ export async function press(control: Pick<Control, 'trigger'>, clientX: number):
  */
 export async function pressKeys(control: Pick<Control, 'trigger'>, ...keys: string[]): Promise<void> {
   await control.trigger('focusin')
-  await Promise.all(keys.map(key => control.trigger('keydown', { key })))
+  await Promise.all(keys.map((key) => control.trigger('keydown', { key })))
 }
 
 /**
@@ -57,5 +57,7 @@ export function sliderState(wrapper: VueWrapper): [string | undefined, string | 
  */
 export async function sweep(control: Pick<Control, 'trigger'>, points: readonly number[]): Promise<void> {
   await control.trigger('pointerenter', { pointerType: 'mouse' })
-  await Promise.all(points.map(clientX => control.trigger('pointermove', { clientX, pointerType: 'mouse' })))
+  await Promise.all(
+    points.map((clientX) => control.trigger('pointermove', { clientX, pointerType: 'mouse' }))
+  )
 }

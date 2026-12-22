@@ -7,10 +7,10 @@ import * as identity from '../identity/identity.ts'
  * that folder, and the gym badge its place among the sections gives it.
  */
 export interface Placed extends Section {
-  badge  : identity.Badge
-  folder : identity.Folder
-  hue    : identity.Hue
-  index  : number
+  badge: identity.Badge
+  folder: identity.Folder
+  hue: identity.Hue
+  index: number
 }
 
 /**
@@ -19,8 +19,8 @@ export interface Placed extends Section {
  * label in the navigation bar, and its heading.
  */
 export interface Section {
-  about : readonly [string, string]
-  name  : Capitalize<identity.Folder>
+  about: readonly [string, string]
+  name: Capitalize<identity.Folder>
 }
 
 /**
@@ -64,10 +64,10 @@ export function placed(sections: readonly Section[] = SECTIONS): Placed[] {
 
     return {
       ...section,
-      badge  : identity.IDENTITY.badges[index % identity.IDENTITY.badges.length]!,
-      folder : folder,
-      hue    : identity.sectionHue(folder),
-      index  : index
+      badge: identity.IDENTITY.badges[index % identity.IDENTITY.badges.length]!,
+      folder: folder,
+      hue: identity.sectionHue(folder),
+      index: index
     }
   })
 }
@@ -78,10 +78,10 @@ export function placed(sections: readonly Section[] = SECTIONS): Placed[] {
  * meets at a missing address.
  */
 export function sectionOf(
-  page     : Pick<PageData, 'isNotFound' | 'relativePath'>,
-  sections : readonly Section[] = SECTIONS
+  page: Pick<PageData, 'isNotFound' | 'relativePath'>,
+  sections: readonly Section[] = SECTIONS
 ): Placed | undefined {
   if (page.isNotFound) return undefined
   const folder = page.relativePath.split('/', 1)[0]
-  return placed(sections).find(section => section.folder === folder)
+  return placed(sections).find((section) => section.folder === folder)
 }

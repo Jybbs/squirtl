@@ -1,28 +1,28 @@
 import { count, fixed } from '../widgets/numbers.ts'
-import { labelOf }      from './rollback-marks.ts'
+import { labelOf } from './rollback-marks.ts'
 
 /**
  * One rollback event recorded during a search run.
  */
 interface RollbackEvent {
-  at    : number
-  depth : number
+  at: number
+  depth: number
 }
 
 /**
  * One seed's search run under one rollback range.
  */
 export interface RollbackRun {
-  deepest   : number
-  rollbacks : readonly RollbackEvent[]
+  deepest: number
+  rollbacks: readonly RollbackEvent[]
 }
 
 /**
  * One flag's raw press counts across the two rollback ranges, doubling first.
  */
 interface RollbackFlagInput {
-  event   : string
-  presses : readonly [readonly (number | null)[], readonly (number | null)[]]
+  event: string
+  presses: readonly [readonly (number | null)[], readonly (number | null)[]]
 }
 
 /**
@@ -30,45 +30,45 @@ interface RollbackFlagInput {
  * `--search.rollback` fixed over the same seeds.
  */
 export interface RollbackComparison {
-  end   : number
-  flags : readonly RollbackFlagInput[]
-  goal  : string
-  range : readonly [number, number]
-  runs  : readonly [readonly RollbackRun[], readonly RollbackRun[]]
-  seeds : readonly number[]
+  end: number
+  flags: readonly RollbackFlagInput[]
+  goal: string
+  range: readonly [number, number]
+  runs: readonly [readonly RollbackRun[], readonly RollbackRun[]]
+  seeds: readonly number[]
 }
 
 /**
  * One rollback range shown side by side beside its theme classes.
  */
 export interface RollbackSetting {
-  id    : 'doubling' | 'fixed'
-  ink   : string
-  short : string
-  text  : string
+  id: 'doubling' | 'fixed'
+  ink: string
+  short: string
+  text: string
 }
 
 /**
  * One laid flag beside its Gehan probability of sooner and exact p-value.
  */
 export interface RollbackFlag {
-  chance  : number
-  event   : string
-  p       : number
-  presses : readonly [readonly (number | null)[], readonly (number | null)[]]
-  set     : readonly [number, number]
-  short   : string
+  chance: number
+  event: string
+  p: number
+  presses: readonly [readonly (number | null)[], readonly (number | null)[]]
+  set: readonly [number, number]
+  short: string
 }
 
 /**
  * The verdict on the comparison's goal flag.
  */
 interface RollbackVerdict {
-  chance : string
-  died   : boolean
-  kept   : boolean
-  p      : string
-  title  : string
+  chance: string
+  died: boolean
+  kept: boolean
+  p: string
+  title: string
 }
 
 /**
@@ -80,17 +80,17 @@ export type RollbackCounts = readonly [readonly [number, number], readonly [numb
  * Everything the rollback race widget draws for one comparison.
  */
 export interface RollbackLayout {
-  deepest  : number
-  end      : number
-  flags    : readonly RollbackFlag[]
-  goal     : RollbackFlag
-  least    : number
-  most     : number
-  runs     : readonly [readonly RollbackRun[], readonly RollbackRun[]]
-  seeds    : readonly number[]
-  settings : readonly [RollbackSetting, RollbackSetting]
-  ticks    : readonly number[]
-  verdict  : RollbackVerdict
+  deepest: number
+  end: number
+  flags: readonly RollbackFlag[]
+  goal: RollbackFlag
+  least: number
+  most: number
+  runs: readonly [readonly RollbackRun[], readonly RollbackRun[]]
+  seeds: readonly number[]
+  settings: readonly [RollbackSetting, RollbackSetting]
+  ticks: readonly number[]
+  verdict: RollbackVerdict
 }
 
 const ALPHA = 0.05
@@ -98,7 +98,7 @@ const ALPHA = 0.05
 /**
  * Scrub steps along the log scale of presses and full play duration in ms.
  */
-export const RACE  = { length: 9000, steps: 600 } as const
+export const RACE = { length: 9000, steps: 600 } as const
 export const TRACK = { gap: 13, left: 30, right: 34, top: 8 } as const
 export const PHONE = { gap: 20, off: 4, under: 480 } as const
 
@@ -125,14 +125,14 @@ function choices(n: number, k: number, from = 0): number[][] {
 }
 
 function exactP(x: readonly (number | null)[], y: readonly (number | null)[]): number {
-  const all    = [...x, ...y]
-  const seen   = Math.abs(gehanScore(x, y))
+  const all = [...x, ...y]
+  const seen = Math.abs(gehanScore(x, y))
   const labels = choices(all.length, x.length)
-  let extreme  = 0
+  let extreme = 0
   for (const pick of labels) {
     const picked = new Set(pick)
-    const left   = pick.map(i => all[i]!)
-    const right  = all.filter((_, i) => !picked.has(i))
+    const left = pick.map((i) => all[i]!)
+    const right = all.filter((_, i) => !picked.has(i))
     if (Math.abs(gehanScore(left, right)) >= seen) extreme += 1
   }
   return extreme / labels.length
@@ -186,12 +186,12 @@ export const keptOf = (flag: RollbackFlag): boolean => flag.chance > 0.5 && flag
  * at or before `upTo` presses.
  */
 export function countsOf(
-  runs : readonly [readonly RollbackRun[], readonly RollbackRun[]],
-  k    : number,
-  upTo : number = Infinity
+  runs: readonly [readonly RollbackRun[], readonly RollbackRun[]],
+  k: number,
+  upTo: number = Infinity
 ): RollbackCounts {
-  return [0, 1].map(s => {
-    const seen    = runs[s]![k]!.rollbacks.filter(each => each.at <= upTo)
+  return [0, 1].map((s) => {
+    const seen = runs[s]![k]!.rollbacks.filter((each) => each.at <= upTo)
     const deepest = seen.reduce((most, each) => Math.max(most, each.depth), 0)
     return [seen.length, deepest] as const
   }) as unknown as RollbackCounts
@@ -202,9 +202,9 @@ export function countsOf(
  */
 function flagOf({ event, presses }: RollbackFlagInput): RollbackFlag {
   const [doubling, fixedRange] = presses
-  const pairs                  = doubling.length * fixedRange.length
-  let wins                     = 0
-  let ties                     = 0
+  const pairs = doubling.length * fixedRange.length
+  let wins = 0
+  let ties = 0
   for (const a of doubling) {
     for (const b of fixedRange) {
       const cmp = sooner(a, b)
@@ -213,32 +213,25 @@ function flagOf({ event, presses }: RollbackFlagInput): RollbackFlag {
     }
   }
   return {
-    chance  : (wins + ties / 2) / pairs,
-    event   : event,
-    p       : exactP(doubling, fixedRange),
-    presses : presses,
-    set     : [
-      doubling.filter(at => at !== null).length,
-      fixedRange.filter(at => at !== null).length
-    ],
-    short   : labelOf(event).short
+    chance: (wins + ties / 2) / pairs,
+    event: event,
+    p: exactP(doubling, fixedRange),
+    presses: presses,
+    set: [doubling.filter((at) => at !== null).length, fixedRange.filter((at) => at !== null).length],
+    short: labelOf(event).short
   }
 }
 
 /**
  * Summarizes the keep-or-not verdict on `goal` given whether any group died.
  */
-function verdictOf(
-  goal  : RollbackFlag,
-  died  : boolean,
-  range : readonly [number, number]
-): RollbackVerdict {
+function verdictOf(goal: RollbackFlag, died: boolean, range: readonly [number, number]): RollbackVerdict {
   const [low, high] = range
-  const kept        = died && keptOf(goal)
-  const chance      = `${fixed(goal.chance * 100, 0)}%`
-  const p           = fixed(goal.p, 3)
-  const decision    = kept ? 'Keep the doubling' : `Keep ${low} to ${high}`
-  const title       = died
+  const kept = died && keptOf(goal)
+  const chance = `${fixed(goal.chance * 100, 0)}%`
+  const p = fixed(goal.p, 3)
+  const decision = kept ? 'Keep the doubling' : `Keep ${low} to ${high}`
+  const title = died
     ? `${labelOf(goal.event).title} sooner ${chance}, p\u00A0${p}: ${decision}`
     : `No group died: ${decision}`
   return { chance, died, kept, p, title }
@@ -259,31 +252,31 @@ export function rollbackOf(comparison: RollbackComparison | null): RollbackLayou
   if (comparison === null || comparison.flags.length === 0 || comparison.seeds.length === 0) return null
 
   const [low, high] = comparison.range
-  const flags       = comparison.flags.map(flag => flagOf(flag))
-  const goal        = flags.find(flag => flag.event === comparison.goal) ?? flags.at(-1)!
-  const allRuns     = [...comparison.runs[0], ...comparison.runs[1]]
-  const most        = allRuns.reduce((best, run) => Math.max(best, run.rollbacks.length), 0)
-  const deepest     = allRuns.reduce((best, run) => Math.max(best, run.deepest), 0)
-  const earliest    = flags
-    .flatMap(flag => [...flag.presses[0], ...flag.presses[1]])
+  const flags = comparison.flags.map((flag) => flagOf(flag))
+  const goal = flags.find((flag) => flag.event === comparison.goal) ?? flags.at(-1)!
+  const allRuns = [...comparison.runs[0], ...comparison.runs[1]]
+  const most = allRuns.reduce((best, run) => Math.max(best, run.rollbacks.length), 0)
+  const deepest = allRuns.reduce((best, run) => Math.max(best, run.deepest), 0)
+  const earliest = flags
+    .flatMap((flag) => [...flag.presses[0], ...flag.presses[1]])
     .filter((at): at is number => at !== null && at > 0)
     .reduce((best, at) => Math.min(best, at), 10_000)
-  const least       = Math.min(10_000, Math.max(100, Math.floor(earliest / 1000) * 1000 || 100))
+  const least = Math.min(10_000, Math.max(100, Math.floor(earliest / 1000) * 1000 || 100))
 
   return {
-    deepest  : deepest,
-    end      : comparison.end,
-    flags    : flags,
-    goal     : goal,
-    least    : least,
-    most     : most,
-    runs     : comparison.runs,
-    seeds    : comparison.seeds,
-    settings : [
+    deepest: deepest,
+    end: comparison.end,
+    flags: flags,
+    goal: goal,
+    least: least,
+    most: most,
+    runs: comparison.runs,
+    seeds: comparison.seeds,
+    settings: [
       { id: 'doubling', ink: 'text-denim-mark', short: 'DOUBLING', text: 'text-denim-text' },
       { id: 'fixed', ink: 'text-quiet', short: `FIXED ${low}–${high}`, text: 'text-quiet' }
     ],
-    ticks    : ticksOf(least, comparison.end),
-    verdict  : verdictOf(goal, most > 0, comparison.range)
+    ticks: ticksOf(least, comparison.end),
+    verdict: verdictOf(goal, most > 0, comparison.range)
   }
 }
