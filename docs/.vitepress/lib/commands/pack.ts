@@ -1,6 +1,6 @@
 import { clamp } from '@vueuse/core'
 
-import { count }                                       from '../widgets/numbers.ts'
+import { count } from '../widgets/numbers.ts'
 import { DEMONSTRATIONS, RECOMMENDED, RUNS, type Tar } from './release.ts'
 
 /**
@@ -8,8 +8,8 @@ import { DEMONSTRATIONS, RECOMMENDED, RUNS, type Tar } from './release.ts'
  * tar's, and the tar whose digest it records.
  */
 export interface Line {
-  text : string
-  tar? : Tar
+  text: string
+  tar?: Tar
 }
 
 /**
@@ -90,7 +90,7 @@ export class Packing {
    */
   get first(): number {
     const { current } = this
-    const focus       = current === null ? 0 : LINES.findIndex(line => line.tar?.name === current.name)
+    const focus = current === null ? 0 : LINES.findIndex((line) => line.tar?.name === current.name)
 
     return clamp(focus - WINDOW / 2, 0, LINES.length - WINDOW)
   }
@@ -125,15 +125,16 @@ export class Packing {
 
     return this.done
       ? `Wrote manifest.json beside ${count(ORDER.length)} tars, and squirtl pack prints dist/runs`
-      : current === null ? 'Reading the runs docs/runs/ lists'
-      : `Wrote dist/runs/${current.asset}`
+      : current === null
+        ? 'Reading the runs docs/runs/ lists'
+        : `Wrote dist/runs/${current.asset}`
   }
 
   /**
    * Whether the tar of `tar` is written.
    */
   packed(tar: Tar): boolean {
-    return ORDER.findIndex(each => each.name === tar.name) < this.at
+    return ORDER.findIndex((each) => each.name === tar.name) < this.at
   }
 
   /**

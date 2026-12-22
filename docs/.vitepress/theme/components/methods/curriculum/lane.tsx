@@ -1,11 +1,11 @@
 import { type PropType, defineComponent } from 'vue'
 
-import { termMark }            from '../../../../lib/game/actors.ts'
-import type { RoomImages }     from '../../../../lib/game/images.ts'
+import { termMark } from '../../../../lib/game/actors.ts'
+import type { RoomImages } from '../../../../lib/game/images.ts'
 import { type Segment, along } from '../../../../lib/methods/curriculum.ts'
 import { type Parts, useLane } from '../../../../lib/methods/curriculum/lanes.ts'
-import { LENS, type Lane }     from '../../../../lib/methods/curriculum/screens.ts'
-import { LABEL }               from '../../kit/widget.ts'
+import { LENS, type Lane } from '../../../../lib/methods/curriculum/screens.ts'
+import { LABEL } from '../../kit/widget.ts'
 
 /**
  * Draws the goal's mark and words at the head of a lane.
@@ -18,9 +18,7 @@ function drawGoal(segment: Segment) {
         class="grid size-mark flex-none place-items-center *:size-full"
         innerHTML={termMark(segment.term)}
       />
-      <span class="min-w-0 text-small leading-snug font-medium text-ink @max-sm:hidden">
-        {segment.tag}
-      </span>
+      <span class="min-w-0 text-small leading-snug font-medium text-ink @max-sm:hidden">{segment.tag}</span>
     </div>
   )
 }
@@ -73,14 +71,14 @@ export const CurriculumLane = defineComponent({
   name: 'CurriculumLane',
 
   props: {
-    far     : { required: true, type: String },
-    images  : { required: true, type: Object as PropType<RoomImages> },
-    lane    : { required: true, type: Object as PropType<Lane> },
-    segment : { required: true, type: Object as PropType<Segment> },
-    start   : { required: true, type: Number }
+    far: { required: true, type: String },
+    images: { required: true, type: Object as PropType<RoomImages> },
+    lane: { required: true, type: Object as PropType<Lane> },
+    segment: { required: true, type: Object as PropType<Segment> },
+    start: { required: true, type: Number }
   },
 
-  setup: props => {
+  setup: (props) => {
     const { after, before, canvas, far, screen, track } = useLane(props)
 
     return () => (

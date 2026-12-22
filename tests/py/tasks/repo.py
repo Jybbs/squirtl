@@ -296,6 +296,34 @@ def test_lift_parses_its_flags_under_its_alias_through_the_real_mise(
     ]
 
 
+def test_taplo_reads_the_mise_lockfile_on_standard_input(
+    clone        : Path,
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config
+):
+    """
+    Checks that the hook and repository task send Taplo the lockfile
+    contents.
+    """
+    (clone / ".mise").mkdir()
+    (clone / ".mise/mise.lock").write_text("invalid = [")
+    (clone / ".mise/config.toml").touch()
+    taplo = clone / "taplo"
+    taplo.write_text('#!/bin/sh\nif [ "$*" = "check -" ]; then cat; exit 1; fi\n')
+    taplo.chmod(0o755)
+    monkeypatch.setenv("PATH", str(clone), prepend=":")
+    result = run(
+        [pytestconfig.rootpath / ".mise/tasks/repo/toml"],
+        capture_output = True,
+        text           = True
+    )
+    assert result.returncode == 1
+    assert result.stdout == "invalid = ["
+    hook = (pytestconfig.rootpath / "hk.pkl").read_text()
+    assert 'glob = ".mise/mise.lock"' in hook
+    assert 'check = "taplo check - < .mise/mise.lock"' in hook
+
+
 @mark.parametrize(
     ("variables", "held", "trying", "writing"),
     [

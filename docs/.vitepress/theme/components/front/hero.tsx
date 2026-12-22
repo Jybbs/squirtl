@@ -1,7 +1,7 @@
-import { useData }                 from 'vitepress'
+import { useData } from 'vitepress'
 import { defineComponent, inject } from 'vue'
 
-import { stageKey }    from '../../../lib/front/hero.ts'
+import { stageKey } from '../../../lib/front/hero.ts'
 import { logoLetters } from '../../../lib/marks/logo.ts'
 
 /**
@@ -10,9 +10,9 @@ import { logoLetters } from '../../../lib/marks/logo.ts'
  * link color, each character a part the mark's flight sets its dots on.
  */
 export const HeroName = defineComponent({
-  name  : 'HeroName',
-  setup : () => {
-    const stage           = inject(stageKey, null)
+  name: 'HeroName',
+  setup: () => {
+    const stage = inject(stageKey, null)
     const { frontmatter } = useData()
 
     return () => {
@@ -25,14 +25,20 @@ export const HeroName = defineComponent({
               <span class="visually-hidden">{name}</span>
               <span aria-hidden="true">
                 <span class="inline-block size-0" data-start />
-                {Array.from(name, char => (
-                  <span class={logoLetters.includes(char) ? 'text-link' : undefined} data-glyph>{char}</span>
+                {Array.from(name, (char) => (
+                  <span class={logoLetters.includes(char) ? 'text-link' : undefined} data-glyph>
+                    {char}
+                  </span>
                 ))}
               </span>
             </span>
-            <span class="font-display text-title leading-tight font-medium text-ink" data-rise>{text}</span>
+            <span class="font-display text-title leading-tight font-medium text-ink" data-rise>
+              {text}
+            </span>
           </h1>
-          <span class="text-say text-quiet" data-rise>{tagline}</span>
+          <span class="text-say text-quiet" data-rise>
+            {tagline}
+          </span>
         </div>
       )
     }

@@ -1,20 +1,20 @@
 import { type PropType, defineComponent, ref, useId } from 'vue'
 
-import { useComparison }                             from '../../../lib/results/fold.ts'
-import { LANES }                                     from '../../../lib/results/lanes.ts'
+import { useComparison } from '../../../lib/results/fold.ts'
+import { LANES } from '../../../lib/results/lanes.ts'
 import type { Lane, Lanes, OddsLine, SeedRow, Side } from '../../../lib/results/lanes.ts'
-import { SILHOUETTES }                               from '../../../lib/results/marks.ts'
-import { COMMITTED, type Results }                   from '../../../lib/results/results.ts'
-import { HUES, ROLES }                               from '../kit/hues.ts'
-import * as plots                                    from '../kit/plots.tsx'
-import { ResultsLegend }                             from './legend.tsx'
+import { SILHOUETTES } from '../../../lib/results/marks.ts'
+import { COMMITTED, type Results } from '../../../lib/results/results.ts'
+import { HUES, ROLES } from '../kit/hues.ts'
+import * as plots from '../kit/plots.tsx'
+import { ResultsLegend } from './legend.tsx'
 
 /**
  * What a screen reader reads for each side a reader widens.
  */
 const SIDES: Readonly<Record<Side, string>> = {
-  curves : 'Learning curves, widened while focused',
-  finals : 'Last evaluation, widened while focused'
+  curves: 'Learning curves, widened while focused',
+  finals: 'Last evaluation, widened while focused'
 }
 
 /**
@@ -23,8 +23,8 @@ const SIDES: Readonly<Record<Side, string>> = {
  * step.
  */
 const CAPS = {
-  against : `${plots.TICK} tracking-caps`,
-  named   : 'fill-current font-code text-label font-semibold tracking-caps'
+  against: `${plots.TICK} tracking-caps`,
+  named: 'fill-current font-code text-label font-semibold tracking-caps'
 }
 
 /**
@@ -38,7 +38,7 @@ function drawRow(row: SeedRow, shown: number, clip: string, hatch: string) {
       <rect height={LANES.row + 2} width={row.clip.width * shown} x={row.clip.x} y={row.clip.y} />
     </clipPath>,
     <g clip-path={`url(#${clip})`}>
-      {row.cells.map(cell => (
+      {row.cells.map((cell) => (
         <rect
           class={`results-cell-${cell.shade}`}
           height={LANES.row}
@@ -48,13 +48,7 @@ function drawRow(row: SeedRow, shown: number, clip: string, hatch: string) {
         />
       ))}
       {row.hatch ? (
-        <rect
-          fill={`url(#${hatch})`}
-          height={LANES.row}
-          width={row.hatch.width}
-          x={row.hatch.x}
-          y={row.y}
-        />
+        <rect fill={`url(#${hatch})`} height={LANES.row} width={row.hatch.width} x={row.hatch.x} y={row.y} />
       ) : null}
       {row.unrun ? (
         <rect
@@ -75,8 +69,9 @@ function drawRow(row: SeedRow, shown: number, clip: string, hatch: string) {
  */
 function drawOdds({ label, odds, word }: OddsLine) {
   const { at, even, interval, wide, x, y } = odds
-  const whisker                            = interval
-    && `M${interval[0]},${y}H${interval[1]}M${interval[0]},${y - 4}V${y + 4}M${interval[1]},${y - 4}V${y + 4}`
+  const whisker =
+    interval &&
+    `M${interval[0]},${y}H${interval[1]}M${interval[0]},${y - 4}V${y + 4}M${interval[1]},${y - 4}V${y + 4}`
   return [
     plots.drawLabel(label, CAPS.against),
     <rect class="fill-rule" height={6} rx={1} width={wide} x={x} y={y - 3} />,
@@ -94,7 +89,7 @@ function drawOdds({ label, odds, word }: OddsLine) {
  */
 function drawFinals(lane: Lane, risen: number) {
   const { interval, mean, random, span } = lane.finals
-  const tall                             = span[1] - 8
+  const tall = span[1] - 8
   return [
     <rect
       class={[ROLES.random.fill, 'opacity-15']}
@@ -113,7 +108,7 @@ function drawFinals(lane: Lane, risen: number) {
       y={span[0] + 2}
     />,
     <path class="results-mean" d={`M${mean},${span[0] + 2}v${tall + 4}`} />,
-    ...lane.bells.map(bell => {
+    ...lane.bells.map((bell) => {
       const to = bell.from + (bell.to - bell.from) * risen
       return (
         <g>
@@ -157,7 +152,8 @@ function drawLane(lane: Lane, n: number, drawn: Lanes, motion: Motion) {
       </text>
       <g opacity={1 - drawn.folded.curves}>
         {lane.rows.map((row, k) =>
-          drawRow(row, motion.rows[k]!, `${motion.id}-${n}-${k}`, `${motion.id}-hatch`))}
+          drawRow(row, motion.rows[k]!, `${motion.id}-${n}-${k}`, `${motion.id}-hatch`)
+        )}
         {lane.plan ? (
           <path class="results-plan" d={`M${lane.plan.x},${lane.plan.top}V${lane.plan.bottom}`} />
         ) : null}
@@ -165,12 +161,14 @@ function drawLane(lane: Lane, n: number, drawn: Lanes, motion: Motion) {
       <g opacity={1 - drawn.folded.finals}>{drawFinals(lane, motion.bells[n]!)}</g>
       {drawn.opened > 0 ? (
         <g class={HUES[group.hue].text} opacity={drawn.opened}>
-          {lane.odds.flatMap(line => drawOdds(line))}
+          {lane.odds.flatMap((line) => drawOdds(line))}
         </g>
       ) : null}
-      {drawn.folded.finals > 0
-        ? <g class={HUES[group.hue].text} opacity={drawn.folded.finals}>{drawOdds(lane.tab)}</g>
-        : null}
+      {drawn.folded.finals > 0 ? (
+        <g class={HUES[group.hue].text} opacity={drawn.folded.finals}>
+          {drawOdds(lane.tab)}
+        </g>
+      ) : null}
     </g>
   )
 }
@@ -180,9 +178,9 @@ function drawLane(lane: Lane, n: number, drawn: Lanes, motion: Motion) {
  * traced out and each lane's seeds have risen, beside the ids its clips take.
  */
 interface Motion {
-  bells : readonly number[]
-  id    : string
-  rows  : readonly number[]
+  bells: readonly number[]
+  id: string
+  rows: readonly number[]
 }
 
 /**
@@ -204,13 +202,13 @@ function drawFigure(drawn: Lanes, motion: Motion) {
     </defs>,
     <g opacity={1 - drawn.folded.curves}>
       {plots.drawAxis(drawn.steps.grid)}
-      {drawn.steps.labels.map(label => plots.drawLabel(label))}
-      {drawn.steps.titles.map(title => plots.drawLabel(title, plots.TITLE))}
+      {drawn.steps.labels.map((label) => plots.drawLabel(label))}
+      {drawn.steps.titles.map((title) => plots.drawLabel(title, plots.TITLE))}
     </g>,
     <g opacity={1 - drawn.folded.finals}>
       {plots.drawAxis(drawn.shares.grid)}
-      {drawn.shares.labels.map(label => plots.drawLabel(label))}
-      {drawn.shares.titles.map(title => plots.drawLabel(title, plots.TITLE))}
+      {drawn.shares.labels.map((label) => plots.drawLabel(label))}
+      {drawn.shares.titles.map((title) => plots.drawLabel(title, plots.TITLE))}
     </g>,
     ...drawn.lanes.map((lane, n) => drawLane(lane, n, drawn, motion))
   ]
@@ -228,44 +226,50 @@ function drawFigure(drawn: Lanes, motion: Motion) {
  * committed under `docs/runs/`, unless given the runs `results` holds.
  */
 export const ResultsComparison = defineComponent({
-  name  : 'ResultsComparison',
-  props : { results: { default: () => COMMITTED, type: Object as PropType<Results> } },
-  setup : props => {
+  name: 'ResultsComparison',
+  props: { results: { default: () => COMMITTED, type: Object as PropType<Results> } },
+  setup: (props) => {
     const box = ref<HTMLElement>()
-    const id  = useId()
-    const { drawn, entrance, groups, legend, listeners, width }
-      = useComparison(box, `${id}-key`, props.results)
-
-    return () => groups.length === 0 ? null : (
-      <div class="@container grid gap-4">
-        <div class="relative" ref={box}>
-          <svg
-            aria-hidden="true"
-            class="block h-auto w-full overflow-visible"
-            viewBox={`0 0 ${width.value} ${drawn.value.height}`}
-          >
-            {drawFigure(drawn.value, {
-              bells : entrance.bells.map(each => each.value),
-              id    : id,
-              rows  : entrance.rows.map(each => each.value)
-            })}
-          </svg>
-          {(['curves', 'finals'] as const).map(side => drawn.value.sides === null ? null : (
-            <div
-              aria-label={SIDES[side]}
-              class="results-side focus-ring absolute inset-y-0 rounded-1"
-              role="group"
-              style={{
-                left  : `${drawn.value.sides[side][0]}px`,
-                width : `${drawn.value.sides[side][1] - drawn.value.sides[side][0]}px`
-              }}
-              tabindex={0}
-              {...listeners(side)}
-            />
-          ))}
-        </div>
-        <ResultsLegend rows={legend} />
-      </div>
+    const id = useId()
+    const { drawn, entrance, groups, legend, listeners, width } = useComparison(
+      box,
+      `${id}-key`,
+      props.results
     )
+
+    return () =>
+      groups.length === 0 ? null : (
+        <div class="@container grid gap-4">
+          <div class="relative" ref={box}>
+            <svg
+              aria-hidden="true"
+              class="block h-auto w-full overflow-visible"
+              viewBox={`0 0 ${width.value} ${drawn.value.height}`}
+            >
+              {drawFigure(drawn.value, {
+                bells: entrance.bells.map((each) => each.value),
+                id: id,
+                rows: entrance.rows.map((each) => each.value)
+              })}
+            </svg>
+            {(['curves', 'finals'] as const).map((side) =>
+              drawn.value.sides === null ? null : (
+                <div
+                  aria-label={SIDES[side]}
+                  class="results-side focus-ring absolute inset-y-0 rounded-1"
+                  role="group"
+                  style={{
+                    left: `${drawn.value.sides[side][0]}px`,
+                    width: `${drawn.value.sides[side][1] - drawn.value.sides[side][0]}px`
+                  }}
+                  tabindex={0}
+                  {...listeners(side)}
+                />
+              )
+            )}
+          </div>
+          <ResultsLegend rows={legend} />
+        </div>
+      )
   }
 })

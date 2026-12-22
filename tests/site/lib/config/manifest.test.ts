@@ -1,8 +1,8 @@
 import { describe, expect } from 'vitest'
 
 import { projectFacts } from '../../../../docs/.vitepress/lib/config/manifest.ts'
-import { test }         from '../../common/checkout.ts'
-import { FACTS }        from '../../common/facts.ts'
+import { test } from '../../common/checkout.ts'
+import { FACTS } from '../../common/facts.ts'
 
 /**
  * A manifest declaring every key the site reads, at the values a case rewrites
@@ -35,14 +35,20 @@ describe('projectFacts', () => {
     expect(projectFacts(metaUrl)).toStrictEqual({ ...FACTS, coverage: '100' })
   })
 
-  test('serves under the path and at the host a homepage below the root of its host '
-     + 'names', ({ checkout }) => {
+  test('serves under the path and at the host a homepage below the root of its host names', ({
+    checkout
+  }) => {
     const manifest = MANIFEST.replace('"https://squirtl.fyi/"', '"https://example.org/squirtl/"')
 
-    expect(projectFacts(checkout({ 'pyproject.toml': manifest }).metaUrl))
-      .toMatchObject({ base: '/squirtl/', homepage: 'https://example.org/squirtl/', host: 'example.org' })
+    expect(projectFacts(checkout({ 'pyproject.toml': manifest }).metaUrl)).toMatchObject({
+      base: '/squirtl/',
+      homepage: 'https://example.org/squirtl/',
+      host: 'example.org'
+    })
   })
+})
 
+describe('invalid project metadata', () => {
   test.for([
     ['Homepage   = "https://squirtl.fyi/"', '', 'pyproject.toml declares no project.urls.Homepage'],
     [

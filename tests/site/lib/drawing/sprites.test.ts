@@ -30,9 +30,10 @@ describe('runsOf', () => {
 describe('spriteMarkup', () => {
   it('draws each run as a rectangle in its shade, widened so no seam shows', () => {
     const placing = { fills: ['w', 'l', 'd', 'b'], opacity: 0.5, size: 2, x: 10, y: 20 }
-    const markup  = spriteMarkup(['0000', '0300', '0000', '0000'], placing)
+    const markup = spriteMarkup(['0000', '0300', '0000', '0000'], placing)
 
-    expect(markup)
-      .toBe('<g opacity="0.5"><rect x="12.00" y="22.00" width="2.30" height="2.30" fill="b"/></g>')
+    expect(markup).toBe(
+      '<g opacity="0.5"><rect x="12.00" y="22.00" width="2.30" height="2.30" fill="b"/></g>'
+    )
   })
 })

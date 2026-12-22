@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
-import { legendOf }                         from '../../../../docs/.vitepress/lib/results/legend.ts'
-import * as results                         from '../../../../docs/.vitepress/lib/results/results.ts'
-import FIXTURE                              from './fixtures/results.json' with { type: 'json' }
+import { legendOf } from '../../../../docs/.vitepress/lib/results/legend.ts'
+import * as results from '../../../../docs/.vitepress/lib/results/results.ts'
+import FIXTURE from './fixtures/results.json' with { type: 'json' }
 
 /**
  * The seven runs the fixture holds and their groups.
  */
 const RESULTS = FIXTURE as unknown as results.Results
-const GROUPS  = results.groupsOf(RESULTS)
+const GROUPS = results.groupsOf(RESULTS)
 
 describe('legendOf', () => {
   const legend = legendOf(GROUPS, RESULTS.random!, 'hatch')
 
   it('heads each row with what its marks decode', () => {
-    expect(legend.map(row => [row.head, row.entries.map(entry => entry.name)])).toStrictEqual([
+    expect(legend.map((row) => [row.head, row.entries.map((entry) => entry.name)])).toStrictEqual([
       ['Agent', ['DQN', 'PPO', 'PQN']],
       ['Start', ['From the bedroom', 'With the curriculum']],
       ['Share reaching the goal', ['None', 'Up to 33%', 'Up to 67%', 'Above 67%']],
@@ -24,27 +24,33 @@ describe('legendOf', () => {
     ])
   })
 
-  it('draws each agent in its hue, hatches the curriculum through the pattern named, and states random '
-   + 'presses’ share', () => {
-    const [agents, starts, , , random] = legend
+  it(
+    'draws each agent in its hue, hatches the curriculum through the pattern named, and states random ' +
+      'presses’ share',
+    () => {
+      const [agents, starts, , , random] = legend
 
-    expect([
-      agents!.entries.map(entry => entry.hue),
-      starts!.entries.map(entry => entry.mark!.includes('url(#hatch)')),
-      random!.entries[0]!.value
-    ]).toStrictEqual([['fern', 'denim', 'heath'], [false, true], '10% [0, 25]'])
-  })
+      expect([
+        agents!.entries.map((entry) => entry.hue),
+        starts!.entries.map((entry) => entry.mark!.includes('url(#hatch)')),
+        random!.entries[0]!.value
+      ]).toStrictEqual([['fern', 'denim', 'heath'], [false, true], '10% [0, 25]'])
+    }
+  )
 
   it('adds the steps row only when a run falls short of its planned steps', () => {
-    const dqn   = GROUPS[0]!
+    const dqn = GROUPS[0]!
     const short = { ...dqn, runs: [{ ...dqn.runs[0]!, planned: 2_500_000, step: 750_000 }] }
-    const steps = legendOf([short, ...GROUPS.slice(1)], RESULTS.random!, 'hatch')
-      .find(row => row.head === 'Steps')!
+    const steps = legendOf([short, ...GROUPS.slice(1)], RESULTS.random!, 'hatch').find(
+      (row) => row.head === 'Steps'
+    )!
 
-    expect(steps.entries.map(entry => [
-      entry.name,
-      entry.mark!.includes('results-unrun'),
-      entry.mark!.includes('results-plan')
-    ])).toStrictEqual([['Planned, never run', true, true]])
+    expect(
+      steps.entries.map((entry) => [
+        entry.name,
+        entry.mark!.includes('results-unrun'),
+        entry.mark!.includes('results-plan')
+      ])
+    ).toStrictEqual([['Planned, never run', true, true]])
   })
 })

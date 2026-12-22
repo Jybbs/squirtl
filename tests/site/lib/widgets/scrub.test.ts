@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, mount }              from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { defineComponent, h, ref }               from 'vue'
+import { defineComponent, h, ref } from 'vue'
 
 import type { Ticking } from '../../../../docs/.vitepress/lib/widgets/autoplay.ts'
-import { useScrub }     from '../../../../docs/.vitepress/lib/widgets/scrub.ts'
-import * as input       from '../../common/input.ts'
+import { useScrub } from '../../../../docs/.vitepress/lib/widgets/scrub.ts'
+import * as input from '../../common/input.ts'
 
 /**
  * Every hold the autoplay takes and the run each autoplay steps through, which
@@ -32,25 +32,29 @@ const TICKING: Ticking = { beat: 100, done: () => true, finish: () => {}, tick: 
  */
 function scrubbed() {
   const sought: number[] = []
-  const at               = ref(3)
+  const at = ref(3)
   autoplays.holds.length = 0
-  const wrapper          = mount(defineComponent({
-    setup: () => {
-      const scrub = useScrub(ref(), TICKING, {
-        at       : at,
-        count    : 10,
-        describe : n => `Step ${n}`,
-        label    : 'The episode',
-        seek     : n => {
-          sought.push(n)
-          at.value = n
-        }
-      })
-      return () => h('div', scrub.root.value, [
-        h('div', { ...scrub.control.value, class: 'control' }, [h('span', scrub.thumb.value)])
-      ])
-    }
-  }), { attachTo: document.body })
+  const wrapper = mount(
+    defineComponent({
+      setup: () => {
+        const scrub = useScrub(ref(), TICKING, {
+          at: at,
+          count: 10,
+          describe: (n) => `Step ${n}`,
+          label: 'The episode',
+          seek: (n) => {
+            sought.push(n)
+            at.value = n
+          }
+        })
+        return () =>
+          h('div', scrub.root.value, [
+            h('div', { ...scrub.control.value, class: 'control' }, [h('span', scrub.thumb.value)])
+          ])
+      }
+    }),
+    { attachTo: document.body }
+  )
   const control = input.laidOut(wrapper.get('.control'), 90, 100)
   return { at, control, holds: autoplays.holds, sought, thumb: wrapper.get('[role="slider"]'), wrapper }
 }
@@ -61,8 +65,9 @@ describe('useScrub', () => {
   test('names the drawing as a slider over its positions, describing the one it shows', () => {
     const { thumb } = scrubbed()
 
-    expect(['aria-valuemax', 'aria-valuenow', 'aria-valuetext'].map(name => thumb.attributes(name)))
-      .toStrictEqual(['9', '3', 'Step 3'])
+    expect(
+      ['aria-valuemax', 'aria-valuenow', 'aria-valuetext'].map((name) => thumb.attributes(name))
+    ).toStrictEqual(['9', '3', 'Step 3'])
     expect(thumb.attributes('style')).toBeUndefined()
   })
 
@@ -75,7 +80,7 @@ describe('useScrub', () => {
 
   test('leaves off every inline style the machine sets, each part styled by its classes alone', () => {
     const { wrapper } = scrubbed()
-    const styles      = wrapper.findAll('div, span').map(part => part.attributes('style'))
+    const styles = wrapper.findAll('div, span').map((part) => part.attributes('style'))
 
     expect(styles).toStrictEqual([undefined, undefined, undefined])
   })

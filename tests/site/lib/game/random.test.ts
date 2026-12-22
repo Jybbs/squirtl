@@ -14,7 +14,7 @@ describe('seeded', () => {
 
   it('returns one sequence from one seed and draws only from zero up to one', () => {
     const [first, second] = [seeded(2 ** 31 + 5), seeded(2 ** 31 + 5)]
-    const draws           = Array.from({ length: 500 }, () => first())
+    const draws = Array.from({ length: 500 }, () => first())
 
     expect(draws).toStrictEqual(Array.from({ length: 500 }, () => second()))
     expect(Math.min(...draws)).toBeGreaterThanOrEqual(0)

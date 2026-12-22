@@ -1,8 +1,8 @@
 import { clamp } from '@vueuse/core'
 
 import { type Press, pressName } from '../game/pad.ts'
-import { Player }                from '../game/player.ts'
-import { count }                 from '../widgets/numbers.ts'
+import { Player } from '../game/player.ts'
+import { count } from '../widgets/numbers.ts'
 
 /**
  * Where a check stands, waiting for its values, comparing them, or once they
@@ -14,8 +14,8 @@ export type Check = 'pass' | 'run' | 'wait'
  * One step of the recording, its press and the return after it.
  */
 export interface Recorded {
-  press : Press
-  total : number
+  press: Press
+  total: number
 }
 
 /**
@@ -24,8 +24,8 @@ export interface Recorded {
  * the agent's stand-in plays in the model of the first rooms.
  */
 export const RUN = {
-  digest   : '204212f5b2f2bc0eb43d677b185ea393746d110c19a0ac982b0e68a497d452d7',
-  timerDiv : 92
+  digest: '204212f5b2f2bc0eb43d677b185ea393746d110c19a0ac982b0e68a497d452d7',
+  timerDiv: 92
 }
 
 /**
@@ -58,11 +58,11 @@ export const RATE = 60
  * last press played, and the hold before the window fades out and closes.
  */
 export const PHASES = (() => {
-  const open   = 400
+  const open = 400
   const digest = open + 1500
-  const reset  = digest + 300
-  const play   = reset + LAST / RATE * 1000
-  const hold   = play + 3700
+  const reset = digest + 300
+  const play = reset + (LAST / RATE) * 1000
+  const hold = play + 3700
   return { close: hold + 400, digest, hold, open, play, reset }
 })()
 
@@ -81,12 +81,12 @@ export const returned = (value: number): string => value.toFixed(4)
  * Reads the step the playback has reached at `t`, none before the reset.
  */
 export const stepAt = (t: number): number =>
-  t < PHASES.reset ? 0 : clamp(Math.floor((t - PHASES.reset) / 1000 * RATE), 0, LAST)
+  t < PHASES.reset ? 0 : clamp(Math.floor(((t - PHASES.reset) / 1000) * RATE), 0, LAST)
 
 /**
  * Reads the time at which the playback stands halfway through step `step`.
  */
-export const timeOf = (step: number): number => PHASES.reset + (step + 0.5) / RATE * 1000
+export const timeOf = (step: number): number => PHASES.reset + ((step + 0.5) / RATE) * 1000
 
 /**
  * Reads where the intro's check stands at `t`.
@@ -108,11 +108,11 @@ export function endingAt(t: number): Check {
  * Reads how many of the digest's digits the intro has written at `t`, and
  * whether they show as matching.
  */
-export function digitsAt(t: number): { matched: boolean, revealed: number } {
+export function digitsAt(t: number): { matched: boolean; revealed: number } {
   const share = (t - PHASES.open) / (PHASES.digest - PHASES.open - SETTLE)
   return {
-    matched  : t >= PHASES.digest - SETTLE,
-    revealed : t < PHASES.open ? 0 : Math.round(clamp(share, 0, 1) * RUN.digest.length)
+    matched: t >= PHASES.digest - SETTLE,
+    revealed: t < PHASES.open ? 0 : Math.round(clamp(share, 0, 1) * RUN.digest.length)
   }
 }
 

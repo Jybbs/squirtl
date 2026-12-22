@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import * as results from '../../../../docs/.vitepress/lib/results/results.ts'
-import FIXTURE      from './fixtures/results.json' with { type: 'json' }
+import FIXTURE from './fixtures/results.json' with { type: 'json' }
 
 /**
  * Seven runs across every agent and both starts, PQN's estimates taking no
@@ -16,17 +16,21 @@ const RESULTS = FIXTURE as unknown as results.Results
 const GROUPS = results.groupsOf(RESULTS)
 
 describe('groupsOf', () => {
-  it('pairs each comparison with its runs under its agent’s name and hue, naming the curriculum where it '
-   + 'trained along one', () => {
-    expect(GROUPS.map(group => [group.id, group.name, group.hue, group.runs.map(run => run.seed)]))
-      .toStrictEqual([
+  it(
+    'pairs each comparison with its runs under its agent’s name and hue, naming the curriculum where it ' +
+      'trained along one',
+    () => {
+      expect(
+        GROUPS.map((group) => [group.id, group.name, group.hue, group.runs.map((run) => run.seed)])
+      ).toStrictEqual([
         ['dqn-bedroom', 'Deep Q-network', 'fern', [1]],
         ['ppo-bedroom', 'PPO', 'denim', [2, 3]],
         ['ppo-curriculum', 'PPO, curriculum', 'denim', [4, 5]],
         ['pqn-bedroom', 'PQN', 'heath', [6]],
         ['pqn-curriculum', 'PQN, curriculum', 'heath', [7]]
       ])
-  })
+    }
+  )
 
   it('reads the runs the repository commits by default', () => {
     expect(results.groupsOf()).toStrictEqual(results.groupsOf(results.COMMITTED))
@@ -54,12 +58,12 @@ describe('meansOf', () => {
 
   it('takes each later evaluation across the runs that reached it', () => {
     const [first, second] = GROUPS[1]!.runs
-    const short           = {
+    const short = {
       ...GROUPS[1]!,
       runs: [first!, { ...second!, scores: second!.scores.slice(0, 1) }]
     }
 
-    expect(results.meansOf(short).map(score => score.reached)).toStrictEqual([0.375, 1, 1])
+    expect(results.meansOf(short).map((score) => score.reached)).toStrictEqual([0.375, 1, 1])
   })
 })
 
@@ -109,18 +113,21 @@ describe('verdictOf', () => {
 })
 
 describe('figuresOf', () => {
-  it('lists each group’s share and odds against random presses, lit in its hue while pressed, above random '
-   + 'presses’ share', () => {
-    const entries = results.figuresOf(GROUPS, RESULTS.random!, new Set(['ppo-bedroom']))
+  it(
+    'lists each group’s share and odds against random presses, lit in its hue while pressed, above random ' +
+      'presses’ share',
+    () => {
+      const entries = results.figuresOf(GROUPS, RESULTS.random!, new Set(['ppo-bedroom']))
 
-    expect(entries.map(entry => [entry.name, entry.figures])).toStrictEqual([
-      ['Deep Q-network', ['0.00 over 1', '0.10 [0.00, 0.30] over 1 and 1']],
-      ['PPO', ['1.00 [0.90, 1.00] over 2', '1.00 [0.75, 1.00] over 2 and 2']],
-      ['PPO, curriculum', ['1.00 [1.00, 1.00] over 2', '0.90 [0.60, 1.00] over 2 and 2']],
-      ['PQN', ['0.40 over 1', '0.50 over 1 and 1']],
-      ['PQN, curriculum', ['0.80 over 1', '0.50 over 1 and 1']],
-      ['Random presses', ['0.10 [0.00, 0.25] over 7', '']]
-    ])
-    expect(entries.map(entry => entry.hue)).toStrictEqual([null, 'denim', null, null, null, undefined])
-  })
+      expect(entries.map((entry) => [entry.name, entry.figures])).toStrictEqual([
+        ['Deep Q-network', ['0.00 over 1', '0.10 [0.00, 0.30] over 1 and 1']],
+        ['PPO', ['1.00 [0.90, 1.00] over 2', '1.00 [0.75, 1.00] over 2 and 2']],
+        ['PPO, curriculum', ['1.00 [1.00, 1.00] over 2', '0.90 [0.60, 1.00] over 2 and 2']],
+        ['PQN', ['0.40 over 1', '0.50 over 1 and 1']],
+        ['PQN, curriculum', ['0.80 over 1', '0.50 over 1 and 1']],
+        ['Random presses', ['0.10 [0.00, 0.25] over 7', '']]
+      ])
+      expect(entries.map((entry) => entry.hue)).toStrictEqual([null, 'denim', null, null, null, undefined])
+    }
+  )
 })

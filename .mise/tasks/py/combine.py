@@ -18,11 +18,13 @@ path and the gate. Where no part exists, as after `py:split` on a laptop, it
 reports on the data that run wrote.
 """
 
+from coverage         import CoverageData
 from coverage.cmdline import main
+from os               import environ
 from pathlib          import Path
 
 
-def combine(parts: Path) -> int:
+def combine(parts: Path, splits: int | None = None) -> int:
     """
     Combines each data file under `parts` into the configured data file,
     then writes every report from it, each report checking the total against
@@ -33,9 +35,23 @@ def combine(parts: Path) -> int:
         highest status a report returned, which is `2` where the total
         falls below `fail_under`.
     """
-    if (files := sorted(map(str, parts.glob("*/data")))) and (
-        failed := main(["combine", *files])
-    ):
+    files = sorted(parts.glob("*/data"))
+    if splits is not None:
+        expected = {parts / f"coverage-data-{group}/data" for group in range(
+            1,
+            splits + 1
+        )}
+        if splits < 1 or set(files) != expected:
+            print(f"Expected {splits} coverage shards, found {files}")
+            return 1
+        for file in files:
+            data = CoverageData(basename=str(file))
+            data.read()
+            if not data.has_arcs() or not data.measured_files():
+                print(f"Incomplete coverage shard: {file}")
+                return 1
+
+    if files and (failed := main(["combine", *map(str, files)])):
         return failed
 
     return max(main([report]) for report in ("html", "json", "report"))
@@ -43,4 +59,5 @@ def combine(parts: Path) -> int:
 
 if __name__ == "__main__":
 
-    raise SystemExit(combine(Path(".cache/coverage/parts")))
+    splits = int(environ["SPLITS"]) if "SPLITS" in environ else None
+    raise SystemExit(combine(Path(".cache/coverage/parts"), splits))

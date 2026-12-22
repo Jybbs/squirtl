@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 
-import { useMotion }  from '../../../../docs/.vitepress/lib/widgets/motion.ts'
+import { useMotion } from '../../../../docs/.vitepress/lib/widgets/motion.ts'
 import { preference } from '../../common/browser.ts'
 
 describe('useMotion', () => {

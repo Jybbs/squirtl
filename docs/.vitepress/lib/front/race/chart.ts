@@ -1,13 +1,13 @@
-import { type MaybeElementRef, clamp }               from '@vueuse/core'
+import { type MaybeElementRef, clamp } from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, ref } from 'vue'
 
-import * as plot                   from '../../drawing/plot.ts'
-import { EPISODE }                 from '../../game/episode.ts'
-import { IDENTITY }                from '../../identity/identity.ts'
-import { count }                   from '../../widgets/numbers.ts'
+import * as plot from '../../drawing/plot.ts'
+import { EPISODE } from '../../game/episode.ts'
+import { IDENTITY } from '../../identity/identity.ts'
+import { count } from '../../widgets/numbers.ts'
 import { type Playback, useScrub } from '../../widgets/scrub.ts'
-import { useDrawnWidth }           from '../../widgets/width.ts'
-import * as race                   from '../race.ts'
+import { useDrawnWidth } from '../../widgets/width.ts'
+import * as race from '../race.ts'
 
 /**
  * The tuning of the race's chart, each length in the pixels its view box
@@ -29,18 +29,18 @@ import * as race                   from '../race.ts'
  * - `strokes`, the identity's stroke widths
  */
 export interface Chart {
-  box      : plot.Sides
-  chip     : number
-  dash     : number
-  dot      : number
-  every    : number
-  height   : number
-  label    : plot.Labeling & { title: number }
-  least    : number
-  near     : number
-  overhang : number
-  slack    : number
-  strokes  : plot.Strokes
+  box: plot.Sides
+  chip: number
+  dash: number
+  dot: number
+  every: number
+  height: number
+  label: plot.Labeling & { title: number }
+  least: number
+  near: number
+  overhang: number
+  slack: number
+  strokes: plot.Strokes
 }
 
 /**
@@ -50,17 +50,17 @@ export interface Chart {
  * clock stands at each of its stops.
  */
 export interface RacePlot {
-  counts : readonly plot.PlotLabel[]
-  curves : Readonly<Record<race.Racer, string>>
-  floor  : number
-  grid   : string
-  height : number
-  limit  : number
-  steps  : readonly plot.PlotLabel[]
-  stops  : readonly StopMark[]
-  title  : plot.PlotLabel
-  top    : number
-  width  : number
+  counts: readonly plot.PlotLabel[]
+  curves: Readonly<Record<race.Racer, string>>
+  floor: number
+  grid: string
+  height: number
+  limit: number
+  steps: readonly plot.PlotLabel[]
+  stops: readonly StopMark[]
+  title: plot.PlotLabel
+  top: number
+  width: number
 }
 
 /**
@@ -68,9 +68,9 @@ export interface RacePlot {
  * width, and the point of a step and of a count of episodes reached.
  */
 interface Scale extends Pick<plot.Frame, 'end' | 'floor'> {
-  width : number
-  x     : (step: number) => number
-  y     : (reached: number) => number
+  width: number
+  x: (step: number) => number
+  y: (reached: number) => number
 }
 
 /**
@@ -78,10 +78,10 @@ interface Scale extends Pick<plot.Frame, 'end' | 'floor'> {
  * and of its chip, and the height of each player's dot on its curve.
  */
 export interface StopMark {
-  chip : number
-  dots : Readonly<Record<race.Racer, number>>
-  now  : number
-  x    : number
+  chip: number
+  dots: Readonly<Record<race.Racer, number>>
+  now: number
+  x: number
 }
 
 /**
@@ -89,22 +89,22 @@ export interface StopMark {
  * spacing and its height from the identity's sizes.
  */
 export const CHART: Chart = {
-  chip     : 104,
-  dash     : 3,
-  dot      : 5,
-  every    : 10,
-  height   : IDENTITY.lengths.sizes['race-plot'],
-  label    : { ...plot.LABELING, title: 42 },
-  least    : 240,
-  near     : 140,
-  overhang : 4,
-  slack    : IDENTITY.lengths.spacing['2'],
-  strokes  : IDENTITY.lengths.strokes,
-  box      : {
-    bottom : IDENTITY.lengths.spacing['7'],
-    left   : IDENTITY.lengths.spacing['6'],
-    right  : IDENTITY.lengths.spacing['2'],
-    top    : IDENTITY.lengths.spacing['6']
+  chip: 104,
+  dash: 3,
+  dot: 5,
+  every: 10,
+  height: IDENTITY.lengths.sizes['race-plot'],
+  label: { ...plot.LABELING, title: 42 },
+  least: 240,
+  near: 140,
+  overhang: 4,
+  slack: IDENTITY.lengths.spacing['2'],
+  strokes: IDENTITY.lengths.strokes,
+  box: {
+    bottom: IDENTITY.lengths.spacing['7'],
+    left: IDENTITY.lengths.spacing['6'],
+    right: IDENTITY.lengths.spacing['2'],
+    top: IDENTITY.lengths.spacing['6']
   }
 }
 
@@ -126,10 +126,13 @@ const SLIDER = 'The step clock along the chart, which sets how far every episode
  */
 function curveOf(outcomes: readonly race.Ending[], scale: Scale): string {
   const { x, y } = scale
-  return outcomes.filter(each => each.reached)
-    .map(each => each.steps)
-    .toSorted((a, b) => a - b)
-    .reduce((d, steps, n) => `${d}H${x(steps)}V${y(n + 1)}`, `M${x(1)},${y(0)}`) + `H${x(EPISODE.limit)}`
+  return (
+    outcomes
+      .filter((each) => each.reached)
+      .map((each) => each.steps)
+      .toSorted((a, b) => a - b)
+      .reduce((d, steps, n) => `${d}H${x(steps)}V${y(n + 1)}`, `M${x(1)},${y(0)}`) + `H${x(EPISODE.limit)}`
+  )
 }
 
 /**
@@ -140,12 +143,12 @@ function labeledSteps(scale: Scale, tuning: Chart): plot.PlotLabel[] {
   const { x } = scale
   const below = Array.from({ length: Math.ceil(Math.log10(EPISODE.limit)) }, (_, power) => 10 ** power)
   return [...below, EPISODE.limit]
-    .filter(step => step === EPISODE.limit || x(EPISODE.limit) - x(step) >= tuning.near)
-    .map(step => ({
-      anchor : step === EPISODE.limit ? 'end' : step === 1 ? 'start' : 'middle',
-      text   : step === EPISODE.limit ? `${count(step)}, the limit` : count(step),
-      x      : x(step),
-      y      : scale.floor + tuning.label.drop
+    .filter((step) => step === EPISODE.limit || x(EPISODE.limit) - x(step) >= tuning.near)
+    .map((step) => ({
+      anchor: step === EPISODE.limit ? 'end' : step === 1 ? 'start' : 'middle',
+      text: step === EPISODE.limit ? `${count(step)}, the limit` : count(step),
+      x: x(step),
+      y: scale.floor + tuning.label.drop
     }))
 }
 
@@ -153,7 +156,7 @@ function labeledSteps(scale: Scale, tuning: Chart): plot.PlotLabel[] {
  * Reads one figure of each player of the race through `read`.
  */
 const perRacer = <T>(read: (racer: race.Racer) => T): Record<race.Racer, T> =>
-  Object.fromEntries(race.RACERS.map(racer => [racer, read(racer)])) as Record<race.Racer, T>
+  Object.fromEntries(race.RACERS.map((racer) => [racer, read(racer)])) as Record<race.Racer, T>
 
 /**
  * Lays out the chart at `width` pixels, its floor and its curves' right edge,
@@ -162,14 +165,14 @@ const perRacer = <T>(read: (racer: race.Racer) => T): Record<race.Racer, T> =>
  */
 function scaleOf(evaluating: race.Evaluating, tuning: Chart, width: number): Scale {
   const frame = plot.frameOf(tuning.box, tuning.height, width)
-  const span  = Math.log10(EPISODE.limit)
+  const span = Math.log10(EPISODE.limit)
 
   return {
-    end   : frame.end,
-    floor : frame.floor,
-    width : width,
-    x     : step => frame.x(Math.log10(step), span),
-    y     : reached => frame.y(reached, evaluating.episodes)
+    end: frame.end,
+    floor: frame.floor,
+    width: width,
+    x: (step) => frame.x(Math.log10(step), span),
+    y: (reached) => frame.y(reached, evaluating.episodes)
   }
 }
 
@@ -177,21 +180,16 @@ function scaleOf(evaluating: race.Evaluating, tuning: Chart, width: number): Sca
  * Marks where the clock stands on `scale` at each of its stops, its chip kept
  * inside the chart, and the height of each player's dot.
  */
-function stopsOf(
-  drawn      : race.Race,
-  evaluating : race.Evaluating,
-  scale      : Scale,
-  tuning     : Chart
-): StopMark[] {
+function stopsOf(drawn: race.Race, evaluating: race.Evaluating, scale: Scale, tuning: Chart): StopMark[] {
   const { box, chip, slack } = tuning
   return Array.from({ length: evaluating.stops + 1 }, (_, stop) => {
     const now = race.clockAt(stop, evaluating)
-    const at  = scale.x(now)
+    const at = scale.x(now)
     return {
-      chip : plot.round(clamp(at - chip / 2, box.left - slack, scale.width - chip)),
-      dots : perRacer(racer => scale.y(race.reachedBy(drawn[racer], now))),
-      now  : now,
-      x    : at
+      chip: plot.round(clamp(at - chip / 2, box.left - slack, scale.width - chip)),
+      dots: perRacer((racer) => scale.y(race.reachedBy(drawn[racer], now))),
+      now: now,
+      x: at
     }
   })
 }
@@ -203,31 +201,31 @@ function stopsOf(
  * stands at each of its stops.
  */
 export function racePlotOf(
-  drawn      : race.Race,
-  width      : number,
-  evaluating : race.Evaluating = race.EVALUATING,
-  tuning     : Chart           = CHART
+  drawn: race.Race,
+  width: number,
+  evaluating: race.Evaluating = race.EVALUATING,
+  tuning: Chart = CHART
 ): RacePlot {
   const { box, label } = tuning
-  const scale          = scaleOf(evaluating, tuning, width)
-  const counts         = plot.multiplesOf(tuning.every, evaluating.episodes)
+  const scale = scaleOf(evaluating, tuning, width)
+  const counts = plot.multiplesOf(tuning.every, evaluating.episodes)
 
   return {
-    curves : perRacer(racer => curveOf(drawn[racer], scale)),
-    floor  : scale.floor,
-    grid   : counts.map(each => `M${box.left},${scale.y(each)}H${scale.end}`).join(''),
-    height : tuning.height,
-    limit  : scale.x(EPISODE.limit),
-    steps  : labeledSteps(scale, tuning),
-    stops  : stopsOf(drawn, evaluating, scale, tuning),
-    title  : { anchor: 'start', text: 'Steps, on a log scale', x: box.left, y: scale.floor + label.title },
-    top    : box.top,
-    width  : width,
-    counts : counts.map(each => ({
-      anchor : 'end',
-      text   : String(each),
-      x      : box.left - label.gap,
-      y      : scale.y(each) + label.baseline
+    curves: perRacer((racer) => curveOf(drawn[racer], scale)),
+    floor: scale.floor,
+    grid: counts.map((each) => `M${box.left},${scale.y(each)}H${scale.end}`).join(''),
+    height: tuning.height,
+    limit: scale.x(EPISODE.limit),
+    steps: labeledSteps(scale, tuning),
+    stops: stopsOf(drawn, evaluating, scale, tuning),
+    title: { anchor: 'start', text: 'Steps, on a log scale', x: box.left, y: scale.floor + label.title },
+    top: box.top,
+    width: width,
+    counts: counts.map((each) => ({
+      anchor: 'end',
+      text: String(each),
+      x: box.left - label.gap,
+      y: scale.y(each) + label.baseline
     }))
   }
 }
@@ -237,9 +235,9 @@ export function racePlotOf(
  * no narrower than the least the chart takes.
  */
 export function useRace(
-  box    : Ref<HTMLElement | undefined>,
-  drawn  : race.Race,
-  tuning : Chart = CHART
+  box: Ref<HTMLElement | undefined>,
+  drawn: race.Race,
+  tuning: Chart = CHART
 ): ComputedRef<RacePlot> {
   const width = useDrawnWidth(box, tuning.least)
   return computed(() => racePlotOf(drawn, width.value, race.EVALUATING, tuning))
@@ -252,23 +250,35 @@ export function useRace(
  * run.
  */
 export function useRaceClock(drawn: race.Race, root: MaybeElementRef): Playback {
-  const at    = ref(0)
+  const at = ref(0)
   const stops = race.EVALUATING.stops
 
-  const scrub = useScrub(root, {
-    beat    : CLOCK_TEMPO.beat,
-    done    : () => at.value >= stops,
-    finish  : () => { at.value = stops },
-    rest    : CLOCK_TEMPO.rest,
-    restart : () => { at.value = 0 },
-    tick    : () => { at.value += 1 }
-  }, {
-    at       : at,
-    count    : stops + 1,
-    describe : stop => race.describeStop(drawn, stop),
-    label    : SLIDER,
-    seek     : stop => { at.value = stop }
-  })
+  const scrub = useScrub(
+    root,
+    {
+      beat: CLOCK_TEMPO.beat,
+      done: () => at.value >= stops,
+      finish: () => {
+        at.value = stops
+      },
+      rest: CLOCK_TEMPO.rest,
+      restart: () => {
+        at.value = 0
+      },
+      tick: () => {
+        at.value += 1
+      }
+    },
+    {
+      at: at,
+      count: stops + 1,
+      describe: (stop) => race.describeStop(drawn, stop),
+      label: SLIDER,
+      seek: (stop) => {
+        at.value = stop
+      }
+    }
+  )
 
   return { at, scrub }
 }

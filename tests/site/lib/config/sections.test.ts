@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import * as sections from '../../../../docs/.vitepress/lib/config/sections.ts'
-import { IDENTITY }  from '../../../../docs/.vitepress/lib/identity/identity.ts'
-import { METHODS }   from '../../common/sections.ts'
+import { IDENTITY } from '../../../../docs/.vitepress/lib/identity/identity.ts'
+import { METHODS } from '../../common/sections.ts'
 
 /**
  * Two sections a case declares, in the alphabetical order the registry keeps.
@@ -11,13 +11,14 @@ const DECLARED = [{ about: ['Each command,', 'and every setting.'], name: 'Comma
 
 describe('SECTIONS', () => {
   it('carries the Commands, Methods, and Results sections in alphabetical order', () => {
-    expect(sections.SECTIONS.map(section => section.name)).toStrictEqual(['Commands', 'Methods', 'Results'])
+    expect(sections.SECTIONS.map((section) => section.name)).toStrictEqual(['Commands', 'Methods', 'Results'])
   })
 })
 
 describe('placed', () => {
   it('gives each section the hue its folder takes and the badge the game awards next', () => {
-    const rows = sections.placed(DECLARED)
+    const rows = sections
+      .placed(DECLARED)
       .map(({ badge, folder, hue, index }) => [folder, hue, badge.name, index])
 
     expect(rows).toStrictEqual([

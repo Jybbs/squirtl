@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, mount }            from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ref }                                 from 'vue'
+import { ref } from 'vue'
 
 import { METHODS } from '../../../common/sections.ts'
 
@@ -11,7 +11,7 @@ import { METHODS } from '../../../common/sections.ts'
 const page = ref({ isNotFound: false, relativePath: 'methods/reward.md' })
 
 vi.mock('vitepress', () => ({ useData: () => ({ page }) }))
-vi.mock('../../../../../docs/.vitepress/lib/config/sections.ts', async original => {
+vi.mock('../../../../../docs/.vitepress/lib/config/sections.ts', async (original) => {
   const sections = await original<typeof import('../../../../../docs/.vitepress/lib/config/sections.ts')>()
   return { ...sections, sectionOf: (shown: typeof page.value) => sections.sectionOf(shown, [METHODS]) }
 })
@@ -22,7 +22,7 @@ enableAutoUnmount(afterEach)
 
 describe('SectionMark', () => {
   it('hangs a ribbon in the section’s hue with its badge at the tail, and names it in a chip', () => {
-    page.value  = { isNotFound: false, relativePath: 'methods/reward.md' }
+    page.value = { isNotFound: false, relativePath: 'methods/reward.md' }
     const marks = mount(SectionMark)
 
     expect(marks.get('.section-ribbon').classes()).toContain('bg-indigo-badge-2')
@@ -34,7 +34,7 @@ describe('SectionMark', () => {
   it.each([
     [{ isNotFound: false, relativePath: 'index.md' }],
     [{ isNotFound: true, relativePath: 'methods/missing.md' }]
-  ])('marks nothing on a page no section holds, such as %j', shown => {
+  ])('marks nothing on a page no section holds, such as %j', (shown) => {
     page.value = shown
 
     expect(mount(SectionMark).find('.section-mark').exists()).toBe(false)

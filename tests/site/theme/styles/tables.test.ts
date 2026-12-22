@@ -1,11 +1,11 @@
-import { Window }                         from 'happy-dom'
-import { createMarkdownRenderer }         from 'vitepress'
+import { Window } from 'happy-dom'
+import { createMarkdownRenderer } from 'vitepress'
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { markdownRules } from '../../../../docs/.vitepress/lib/markdown/rules.ts'
-import tablesSheet       from '../../../../docs/.vitepress/theme/styles/tables.css?raw'
+import tablesSheet from '../../../../docs/.vitepress/theme/styles/tables.css?raw'
 import { freshRenderer } from '../../common/markdown.ts'
-import { PAGES }         from '../../common/pages.ts'
+import { PAGES } from '../../common/pages.ts'
 
 freshRenderer()
 
@@ -13,8 +13,8 @@ freshRenderer()
  * A page under `docs/pages/`, its path there beside its text.
  */
 interface Page {
-  name : string
-  text : string
+  name: string
+  text: string
 }
 
 /**
@@ -32,8 +32,9 @@ const dom = new Window()
  * Lists the value of `property` computed for each element `selector` matches.
  */
 const computed = (selector: string, property: string): string[] =>
-  [...dom.document.querySelectorAll(selector)]
-    .map(element => dom.getComputedStyle(element).getPropertyValue(property))
+  [...dom.document.querySelectorAll(selector)].map((element) =>
+    dom.getComputedStyle(element).getPropertyValue(property)
+  )
 
 /**
  * Sets the document to the page at `name` as `styled` reads it, each page
@@ -48,7 +49,7 @@ async function render({ name, text }: Page) {
  * rules, inside the default theme's content column and styled by `tables.css`.
  */
 async function styled(name: string, text: string): Promise<string> {
-  const md   = await createMarkdownRenderer(process.cwd(), { config: markdownRules, math: true })
+  const md = await createMarkdownRenderer(process.cwd(), { config: markdownRules, math: true })
   const body = await md.renderAsync(text, { relativePath: name })
 
   return `<style>${tablesSheet}</style><div class="vp-doc">${body}</div>`
@@ -65,27 +66,31 @@ describe('tables.css', () => {
     expect(tabled.map(({ name }) => name)).toContain('commands/train.md')
   })
 
-  it.for(tabled)('lays each table of $name across the column inside a block scrolling '
-               + 'sideways', async page => {
-    await render(page)
+  it.for(tabled)(
+    'lays each table of $name across the column inside a block scrolling sideways',
+    async (page) => {
+      await render(page)
 
-    const tables = dom.document.querySelectorAll('table')
+      const tables = dom.document.querySelectorAll('table')
 
-    expect(tables.length).toBeGreaterThan(0)
-    expect([...tables].filter(table => !table.parentElement?.matches('.table-scroll'))).toStrictEqual([])
-    expect([...new Set(computed('.table-scroll', 'overflow-x'))]).toStrictEqual(['auto'])
-    expect([...new Set(computed('table', 'display'))]).toStrictEqual(['table'])
-    expect([...new Set(computed('table', 'width'))]).toStrictEqual(['100%'])
-  })
+      expect(tables.length).toBeGreaterThan(0)
+      expect([...tables].filter((table) => !table.parentElement?.matches('.table-scroll'))).toStrictEqual([])
+      expect([...new Set(computed('.table-scroll', 'overflow-x'))]).toStrictEqual(['auto'])
+      expect([...new Set(computed('table', 'display'))]).toStrictEqual(['table'])
+      expect([...new Set(computed('table', 'width'))]).toStrictEqual(['100%'])
+    }
+  )
 
-  it.for(tabled)('keeps each code span set alone in a cell of $name on one line while the cell’s prose '
-               + 'wraps', async page => {
-    await render(page)
+  it.for(tabled)(
+    'keeps each code span set alone in a cell of $name on one line while the cell’s prose wraps',
+    async (page) => {
+      await render(page)
 
-    const alone = computed('td > code', 'white-space')
+      const alone = computed('td > code', 'white-space')
 
-    expect(alone.length).toBeGreaterThan(0)
-    expect([...new Set(alone)]).toStrictEqual(['nowrap'])
-    expect(computed('td > em > code', 'white-space')).not.toContain('nowrap')
-  })
+      expect(alone.length).toBeGreaterThan(0)
+      expect([...new Set(alone)]).toStrictEqual(['nowrap'])
+      expect(computed('td > em > code', 'white-space')).not.toContain('nowrap')
+    }
+  )
 })

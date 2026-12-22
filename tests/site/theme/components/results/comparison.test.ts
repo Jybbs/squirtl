@@ -1,16 +1,15 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it }                          from 'vitest'
-import { nextTick }                                                 from 'vue'
+import { afterEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 
 import type { Results } from '../../../../../docs/.vitepress/lib/results/results.ts'
-import * as browser     from '../../../common/browser.ts'
-import { held }         from '../../../common/results.ts'
-import FIXTURE          from '../../../lib/results/fixtures/results.json' with { type: 'json' }
+import * as browser from '../../../common/browser.ts'
+import { held } from '../../../common/results.ts'
+import FIXTURE from '../../../lib/results/fixtures/results.json' with { type: 'json' }
 
-const { ResultsComparison } = await import(
-  '../../../../../docs/.vitepress/theme/components/results/comparison.tsx'
-)
+const { ResultsComparison } =
+  await import('../../../../../docs/.vitepress/theme/components/results/comparison.tsx')
 
 enableAutoUnmount(afterEach)
 
@@ -18,9 +17,11 @@ enableAutoUnmount(afterEach)
  * Reads the opacity of the curves, then of the last evaluation, the first two
  * parts of the figure as each side widens and folds.
  */
-const sides = (wrapper: VueWrapper) => wrapper.findAll('svg > g[opacity]')
-  .slice(0, 2)
-  .map(part => part.attributes('opacity'))
+const sides = (wrapper: VueWrapper) =>
+  wrapper
+    .findAll('svg > g[opacity]')
+    .slice(0, 2)
+    .map((part) => part.attributes('opacity'))
 
 /**
  * Mounts the comparison in a box `width` pixels wide, 688 unless given,
@@ -28,13 +29,13 @@ const sides = (wrapper: VueWrapper) => wrapper.findAll('svg > g[opacity]')
  * widens and folds at once.
  */
 async function mounted(
-  width      : number                          = 688,
-  preference : typeof browser.preference.value = 'reduce'
+  width: number = 688,
+  preference: typeof browser.preference.value = 'reduce'
 ): Promise<VueWrapper> {
-  held.runs                = true
+  held.runs = true
   browser.preference.value = preference
-  const resize             = browser.stubSize()
-  const wrapper            = mount(ResultsComparison, { attachTo: document.body })
+  const resize = browser.stubSize()
+  const wrapper = mount(ResultsComparison, { attachTo: document.body })
   await nextTick()
   resize(width, 300)
   await flushPromises()
@@ -47,25 +48,43 @@ describe('ResultsComparison', () => {
     expect(mount(ResultsComparison).html()).toBe('')
   })
 
-  it('draws a lane a group, reading each lane’s verdict as its interval of the odds against random presses '
-   + 'falls', async () => {
-    const wrapper = await mounted()
-    const side    = wrapper.find('[aria-label^="Last evaluation"]')
+  it(
+    'draws a lane a group, reading each lane’s verdict as its interval of the odds against random presses ' +
+      'falls',
+    async () => {
+      const wrapper = await mounted()
+      const side = wrapper.find('[aria-label^="Last evaluation"]')
 
-    await side.trigger('focus')
+      await side.trigger('focus')
 
-    expect(wrapper.find('svg').text().match(/VS (?:RANDOM|BEDROOM)(?:BEATS|BELOW|NOT CLEAR|WORSE|BETTER)/gu))
-      .toStrictEqual([
-        'VS RANDOMBELOW', 'VS RANDOMBEATS', 'VS RANDOMBEATS', 'VS BEDROOMNOT CLEAR', 'VS RANDOMNOT CLEAR',
-        'VS RANDOMNOT CLEAR', 'VS BEDROOMWORSE'
+      expect(
+        wrapper
+          .find('svg')
+          .text()
+          .match(/VS (?:RANDOM|BEDROOM)(?:BEATS|BELOW|NOT CLEAR|WORSE|BETTER)/gu)
+      ).toStrictEqual([
+        'VS RANDOMBELOW',
+        'VS RANDOMBEATS',
+        'VS RANDOMBEATS',
+        'VS BEDROOMNOT CLEAR',
+        'VS RANDOMNOT CLEAR',
+        'VS RANDOMNOT CLEAR',
+        'VS BEDROOMWORSE'
       ])
-  })
+    }
+  )
+})
 
+describe('ResultsComparison rows', () => {
   it('stands every seed’s row whole at once under reduced motion', async () => {
     const wrapper = await mounted()
 
-    expect(wrapper.find('svg').findAll('clipPath rect').filter(rect => Number(rect.attributes('width')) <= 0))
-      .toStrictEqual([])
+    expect(
+      wrapper
+        .find('svg')
+        .findAll('clipPath rect')
+        .filter((rect) => Number(rect.attributes('width')) <= 0)
+    ).toStrictEqual([])
   })
 
   it('draws a whisker for each verdict whose odds carry an interval', async () => {
@@ -75,15 +94,14 @@ describe('ResultsComparison', () => {
 
     expect(wrapper.find('svg').findAll('.results-whisker')).toHaveLength(5)
   })
-
 })
 
 describe('ResultsComparison’s fold', () => {
   it('widens the side holding focus and folds the other, returning both to rest on blur', async () => {
     const wrapper = await mounted()
-    const curves  = wrapper.find('[aria-label^="Learning curves"]')
-    const finals  = wrapper.find('[aria-label^="Last evaluation"]')
-    const read    = async () => {
+    const curves = wrapper.find('[aria-label^="Learning curves"]')
+    const finals = wrapper.find('[aria-label^="Last evaluation"]')
+    const read = async () => {
       await flushPromises()
       return [sides(wrapper), wrapper.find('svg').text().includes('VS RANDOM')]
     }
@@ -102,11 +120,10 @@ describe('ResultsComparison’s fold', () => {
     ])
   })
 
-  it('widens the side a mouse rests on over the side holding focus, and focuses a side on a '
-   + 'touch', async () => {
+  it('widens the side a mouse rests on over the side holding focus, and focuses a side on a touch', async () => {
     const wrapper = await mounted()
-    const curves  = wrapper.find<HTMLElement>('[aria-label^="Learning curves"]')
-    const finals  = wrapper.find<HTMLElement>('[aria-label^="Last evaluation"]')
+    const curves = wrapper.find<HTMLElement>('[aria-label^="Learning curves"]')
+    const finals = wrapper.find<HTMLElement>('[aria-label^="Last evaluation"]')
 
     await finals.trigger('pointerdown', { pointerType: 'touch' })
     await finals.trigger('focus')
@@ -116,16 +133,18 @@ describe('ResultsComparison’s fold', () => {
     await curves.trigger('pointerleave', { pointerType: 'mouse' })
     await flushPromises()
 
-    expect([document.activeElement === finals.element, hovered, sides(wrapper)])
-      .toStrictEqual([true, ['1', '0'], ['0', '1']])
+    expect([document.activeElement === finals.element, hovered, sides(wrapper)]).toStrictEqual([
+      true,
+      ['1', '0'],
+      ['0', '1']
+    ])
   })
-
 })
 
 describe('ResultsComparison’s fold at rest', () => {
   it('leaves the sides at rest on a touch passing over them or a mouse pressing one', async () => {
     const wrapper = await mounted()
-    const curves  = wrapper.find<HTMLElement>('[aria-label^="Learning curves"]')
+    const curves = wrapper.find<HTMLElement>('[aria-label^="Learning curves"]')
 
     await curves.trigger('pointerenter', { pointerType: 'touch' })
     await curves.trigger('pointerdown', { pointerType: 'mouse' })
@@ -137,24 +156,30 @@ describe('ResultsComparison’s fold at rest', () => {
 
   it('returns both sides to rest on blur, each side a tab stop', async () => {
     const wrapper = await mounted()
-    const finals  = wrapper.find('[aria-label^="Last evaluation"]')
+    const finals = wrapper.find('[aria-label^="Last evaluation"]')
 
     await finals.trigger('focus')
     await finals.trigger('blur')
     await flushPromises()
 
-    expect([wrapper.findAll('[role="group"]').map(side => side.attributes('tabindex')), sides(wrapper)])
-      .toStrictEqual([['0', '0'], ['1', '1']])
+    expect([
+      wrapper.findAll('[role="group"]').map((side) => side.attributes('tabindex')),
+      sides(wrapper)
+    ]).toStrictEqual([
+      ['0', '0'],
+      ['1', '1']
+    ])
   })
-
 })
 
 describe('ResultsComparison’s layout', () => {
   it('stacks the curves above the last evaluation in a narrow box, with no side to widen', async () => {
     const wrapper = await mounted(390, 'no-preference')
 
-    expect([wrapper.findAll('[role="group"]').length, wrapper.find('svg').text().includes('VS BEDROOM')])
-      .toStrictEqual([0, true])
+    expect([
+      wrapper.findAll('[role="group"]').length,
+      wrapper.find('svg').text().includes('VS BEDROOM')
+    ]).toStrictEqual([0, true])
   })
 
   it('decodes each mark under what it marks in the legend', async () => {
@@ -165,21 +190,18 @@ describe('ResultsComparison’s layout', () => {
   })
 
   it('draws each lane’s step label and marks a run that stopped short of its planned steps', async () => {
-    const base             = FIXTURE as unknown as Results
+    const base = FIXTURE as unknown as Results
     const [first, ...rest] = base.runs
-    const partial          = {
+    const partial = {
       ...base,
-      runs: [
-        { ...first!, planned: 2_500_000, scores: first!.scores.slice(0, 1), step: 750_000 },
-        ...rest
-      ]
+      runs: [{ ...first!, planned: 2_500_000, scores: first!.scores.slice(0, 1), step: 750_000 }, ...rest]
     }
-    held.runs                = true
+    held.runs = true
     browser.preference.value = 'reduce'
-    const resize             = browser.stubSize()
-    const wrapper            = mount(ResultsComparison, {
-      attachTo : document.body,
-      props    : { results: partial }
+    const resize = browser.stubSize()
+    const wrapper = mount(ResultsComparison, {
+      attachTo: document.body,
+      props: { results: partial }
     })
     await nextTick()
     resize(688, 300)

@@ -1,6 +1,10 @@
 ## {{ workflow }}
 
+{% if skip_warm and passed %}
+Cache warming runs only on `main`. Skipped for `{{ ref }}`.
+{% else %}
 {{ "✅ Every job passed" if passed else "❌ A job did not pass" }} at [`{{ commit[:7] }}`]({{ server }}/{{ repository }}/commit/{{ commit }}) on `{{ ref }}`.
+{% endif %}
 {% if reports %}
 
 The workflow run attached {% for name, url in reports | dictsort %}[`{{ name }}`]({{ url }}){{ ", " if not loop.last }}{% endfor %}.

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { LANES, finalsWidth } from '../../../../docs/.vitepress/lib/results/lanes.ts'
-import { lanesOf }            from '../../../../docs/.vitepress/lib/results/layout.ts'
-import * as results           from '../../../../docs/.vitepress/lib/results/results.ts'
-import { labelWidth }         from '../../../../docs/.vitepress/lib/results/steps.ts'
-import FIXTURE                 from './fixtures/results.json' with { type: 'json' }
+import { lanesOf } from '../../../../docs/.vitepress/lib/results/layout.ts'
+import * as results from '../../../../docs/.vitepress/lib/results/results.ts'
+import { labelWidth } from '../../../../docs/.vitepress/lib/results/steps.ts'
+import FIXTURE from './fixtures/results.json' with { type: 'json' }
 
 /**
  * The groups of the seven runs the fixture holds.
@@ -20,8 +20,8 @@ const at = (width: number, side: 'curves' | 'finals' | null) =>
 /**
  * Reads the text of each label along an axis, its titles last.
  */
-const axis = (drawn: { labels: readonly { text: string }[], titles: readonly { text: string }[] }) =>
-  [...drawn.labels, ...drawn.titles].map(label => label.text)
+const axis = (drawn: { labels: readonly { text: string }[]; titles: readonly { text: string }[] }) =>
+  [...drawn.labels, ...drawn.titles].map((label) => label.text)
 
 /**
  * Reads where the first verdict of a stacked figure `width` pixels wide starts.
@@ -29,34 +29,38 @@ const axis = (drawn: { labels: readonly { text: string }[], titles: readonly { t
 const facts = (width: number) => lanesOf(GROUPS, width, 0).lanes[0]!.odds[0]!.label.x
 
 describe('lanesOf', () => {
-  it('lays out a lane a group, its heads naming the agent, the start, and the share, at rest neither side '
-   + 'folded', () => {
-    const drawn = at(688, null)
+  it(
+    'lays out a lane a group, its heads naming the agent, the start, and the share, at rest neither side ' +
+      'folded',
+    () => {
+      const drawn = at(688, null)
 
-    expect(drawn.lanes.map(lane => lane.heads.map(head => head.text))).toStrictEqual([
-      ['DQN · BEDROOM', '0%'],
-      ['PPO · BEDROOM', '100% [90, 100]'],
-      ['PPO · CURRICULUM', '100% [100, 100]'],
-      ['PQN · BEDROOM', '40%'],
-      ['PQN · CURRICULUM', '80%']
-    ])
-    expect([drawn.opened, drawn.folded, drawn.sides])
-      .toStrictEqual([0, { curves: 0, finals: 0 }, { curves: [150, 432], finals: [432, 688] }])
-  })
-
-  it('reads each lane’s verdicts against random presses and, along the curriculum, against the '
-   + 'bedroom', () => {
-    expect(at(688, 'finals').lanes.map(lane =>
-      lane.odds.map(line => `${line.label.text} ${line.word.text}`)))
-      .toStrictEqual([
-        ['VS RANDOM BELOW'],
-        ['VS RANDOM BEATS'],
-        ['VS RANDOM BEATS', 'VS BEDROOM NOT CLEAR'],
-        ['VS RANDOM NOT CLEAR'],
-        ['VS RANDOM NOT CLEAR', 'VS BEDROOM WORSE']
+      expect(drawn.lanes.map((lane) => lane.heads.map((head) => head.text))).toStrictEqual([
+        ['DQN · BEDROOM', '0%'],
+        ['PPO · BEDROOM', '100% [90, 100]'],
+        ['PPO · CURRICULUM', '100% [100, 100]'],
+        ['PQN · BEDROOM', '40%'],
+        ['PQN · CURRICULUM', '80%']
       ])
-  })
+      expect([drawn.opened, drawn.folded, drawn.sides]).toStrictEqual([
+        0,
+        { curves: 0, finals: 0 },
+        { curves: [150, 432], finals: [432, 688] }
+      ])
+    }
+  )
 
+  it('reads each lane’s verdicts against random presses and, along the curriculum, against the bedroom', () => {
+    expect(
+      at(688, 'finals').lanes.map((lane) => lane.odds.map((line) => `${line.label.text} ${line.word.text}`))
+    ).toStrictEqual([
+      ['VS RANDOM BELOW'],
+      ['VS RANDOM BEATS'],
+      ['VS RANDOM BEATS', 'VS BEDROOM NOT CLEAR'],
+      ['VS RANDOM NOT CLEAR'],
+      ['VS RANDOM NOT CLEAR', 'VS BEDROOM WORSE']
+    ])
+  })
 })
 
 describe('lanesOf’s fold', () => {
@@ -66,40 +70,19 @@ describe('lanesOf’s fold', () => {
     expect([drawn.opened, drawn.folded]).toStrictEqual([1, { curves: 1, finals: 0 }])
   })
 
-  it('folds the last evaluation to a tab reading its verdict against random presses once the curves '
-   + 'widen', () => {
-    const drawn = at(688, 'curves')
+  it(
+    'folds the last evaluation to a tab reading its verdict against random presses once the curves ' +
+      'widen',
+    () => {
+      const drawn = at(688, 'curves')
 
-    expect([drawn.opened, drawn.folded, drawn.lanes.map(lane => lane.tab.word.text)]).toStrictEqual([
-      0, { curves: 0, finals: 1 }, ['BELOW', 'BEATS', 'BEATS', 'NOT CLEAR', 'NOT CLEAR']
-    ])
-  })
-
-})
-
-describe('lanesOf’s lanes', () => {
-  it('shades each seed’s cells by its share at each evaluation, hatching only the curriculum’s rows', () => {
-    const drawn = at(688, null)
-
-    expect(drawn.lanes.map(lane =>
-      lane.rows.map(row => [row.cells.map(cell => cell.shade), row.hatch !== null])))
-      .toStrictEqual([
-        [[[0, 0, 0], false]],
-        [[[2, 3, 3], false], [[1, 3, 3], false]],
-        [[[3, 3, 3], true], [[3, 3, 3], true]],
-        [[[0, 1, 2], false]],
-        [[[1, 2, 3], true]]
+      expect([drawn.opened, drawn.folded, drawn.lanes.map((lane) => lane.tab.word.text)]).toStrictEqual([
+        0,
+        { curves: 0, finals: 1 },
+        ['BELOW', 'BEATS', 'BEATS', 'NOT CLEAR', 'NOT CLEAR']
       ])
-  })
-
-  it('rises each seed from its random share to its last along the last evaluation’s track', () => {
-    const drawn = at(688, 'finals')
-    const [x0]  = drawn.sides!.finals
-
-    expect(drawn.lanes[1]!.bells.map(bell => [bell.from > x0, bell.from < bell.to, bell.to < 688]))
-      .toStrictEqual([[true, true, true], [true, true, true]])
-  })
-
+    }
+  )
 })
 
 /**
@@ -107,8 +90,8 @@ describe('lanesOf’s lanes', () => {
  * 0.75M of a 2.5M plan.
  */
 const WITH_SHORT = (() => {
-  const dqn    = GROUPS[0]!
-  const first  = dqn.runs[0]!
+  const dqn = GROUPS[0]!
+  const first = dqn.runs[0]!
   const scores = first.scores.slice(0, 1)
   return [
     {
@@ -123,54 +106,101 @@ const WITH_SHORT = (() => {
 })()
 
 describe('lanesOf’s short runs', () => {
-  it('names each lane’s last evaluation steps, outlines unrun spans, and places a plan tick only on '
-   + 'short lanes', () => {
-    const drawn = lanesOf(WITH_SHORT, 688, finalsWidth(688, null, labelWidth(WITH_SHORT, 688)))
+  it(
+    'names each lane’s last evaluation steps, outlines unrun spans, and places a plan tick only on ' +
+      'short lanes',
+    () => {
+      const drawn = lanesOf(WITH_SHORT, 688, finalsWidth(688, null, labelWidth(WITH_SHORT, 688)))
 
-    expect(drawn.lanes.map(lane => [lane.steps.value, lane.steps.of])).toStrictEqual([
-      ['0.75–0.76M', '2.5M'],
-      ['1.5M', null],
-      ['1.5M', null],
-      ['1.5M', null],
-      ['1.5M', null]
-    ])
-    expect(drawn.lanes[0]!.steps).toStrictEqual({ of: '2.5M', value: '0.75–0.76M', x: 18, y: 42 })
-    expect(drawn.lanes[0]!.rows.map(row => row.unrun!.width > 0)).toStrictEqual([true, true])
-    expect(drawn.lanes[0]!.plan).toStrictEqual({
-      bottom : drawn.lanes[0]!.rows.at(-1)!.y + LANES.row + 4,
-      top    : drawn.lanes[0]!.rows[0]!.y - 4,
-      x      : 437
-    })
-    expect(drawn.lanes.slice(1).flatMap(lane => lane.rows.map(row => row.unrun))).toStrictEqual([
-      null, null, null, null, null, null
-    ])
-    expect(drawn.lanes.slice(1).map(lane => lane.plan)).toStrictEqual([null, null, null, null])
-    expect(axis(drawn.steps)).toContain('2.5')
-  })
+      expect(drawn.lanes.map((lane) => [lane.steps.value, lane.steps.of])).toStrictEqual([
+        ['0.75–0.76M', '2.5M'],
+        ['1.5M', null],
+        ['1.5M', null],
+        ['1.5M', null],
+        ['1.5M', null]
+      ])
+      expect(drawn.lanes[0]!.steps).toStrictEqual({ of: '2.5M', value: '0.75–0.76M', x: 18, y: 42 })
+      expect(drawn.lanes[0]!.rows.map((row) => row.unrun!.width > 0)).toStrictEqual([true, true])
+      expect(drawn.lanes[0]!.plan).toStrictEqual({
+        bottom: drawn.lanes[0]!.rows.at(-1)!.y + LANES.row + 4,
+        top: drawn.lanes[0]!.rows[0]!.y - 4,
+        x: 437
+      })
+      expect(drawn.lanes.slice(1).flatMap((lane) => lane.rows.map((row) => row.unrun))).toStrictEqual([
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ])
+      expect(drawn.lanes.slice(1).map((lane) => lane.plan)).toStrictEqual([null, null, null, null])
+      expect(axis(drawn.steps)).toContain('2.5')
+    }
+  )
 })
 
 describe('lanesOf’s step placement', () => {
   it('sets each lane’s steps beside its name from 1000px and widens the label gutter to fit', () => {
     const label = labelWidth(WITH_SHORT, 1280)
     const drawn = lanesOf(WITH_SHORT, 1280, finalsWidth(1280, null, label))
-    const lane  = drawn.lanes[0]!
+    const lane = drawn.lanes[0]!
 
     expect(label).toBeGreaterThan(LANES.label)
     expect(drawn.sides!.curves[0]).toBe(label)
     expect([lane.steps.x > lane.heads[0]!.x, lane.steps.y]).toStrictEqual([true, lane.heads[0]!.y])
   })
 
-  it('sets each lane’s steps on its own line under the name and keeps the plan tick on the curves when '
-   + 'stacked', () => {
-    const drawn = lanesOf(WITH_SHORT, 390, 0)
-    const lane  = drawn.lanes[0]!
+  it(
+    'sets each lane’s steps on its own line under the name and keeps the plan tick on the curves when ' +
+      'stacked',
+    () => {
+      const drawn = lanesOf(WITH_SHORT, 390, 0)
+      const lane = drawn.lanes[0]!
 
-    expect([lane.steps.x, lane.steps.y]).toStrictEqual([18, lane.heads[0]!.y + LANES.stepHead])
-    expect(lane.plan).toStrictEqual({
-      bottom : lane.rows.at(-1)!.y + LANES.row + 4,
-      top    : lane.rows[0]!.y - 4,
-      x      : 390
-    })
+      expect([lane.steps.x, lane.steps.y]).toStrictEqual([18, lane.heads[0]!.y + LANES.stepHead])
+      expect(lane.plan).toStrictEqual({
+        bottom: lane.rows.at(-1)!.y + LANES.row + 4,
+        top: lane.rows[0]!.y - 4,
+        x: 390
+      })
+    }
+  )
+})
+
+describe('lanesOf’s lanes', () => {
+  it('shades each seed’s cells by its share at each evaluation, hatching only the curriculum’s rows', () => {
+    const drawn = at(688, null)
+
+    expect(
+      drawn.lanes.map((lane) =>
+        lane.rows.map((row) => [row.cells.map((cell) => cell.shade), row.hatch !== null])
+      )
+    ).toStrictEqual([
+      [[[0, 0, 0], false]],
+      [
+        [[2, 3, 3], false],
+        [[1, 3, 3], false]
+      ],
+      [
+        [[3, 3, 3], true],
+        [[3, 3, 3], true]
+      ],
+      [[[0, 1, 2], false]],
+      [[[1, 2, 3], true]]
+    ])
+  })
+
+  it('rises each seed from its random share to its last along the last evaluation’s track', () => {
+    const drawn = at(688, 'finals')
+    const [x0] = drawn.sides!.finals
+
+    expect(
+      drawn.lanes[1]!.bells.map((bell) => [bell.from > x0, bell.from < bell.to, bell.to < 688])
+    ).toStrictEqual([
+      [true, true, true],
+      [true, true, true]
+    ])
   })
 })
 
@@ -187,14 +217,21 @@ describe('lanesOf’s axes', () => {
   it('stacks the curves above the last evaluation below its widest width, with nothing to fold', () => {
     const drawn = lanesOf(GROUPS, 390, 0)
 
-    expect([drawn.sides, drawn.opened, drawn.folded, drawn.lanes.map(lane => lane.glyphs.length)])
-      .toStrictEqual([null, 1, { curves: 0, finals: 0 }, [2, 2, 2, 2, 2]])
+    expect([
+      drawn.sides,
+      drawn.opened,
+      drawn.folded,
+      drawn.lanes.map((lane) => lane.glyphs.length)
+    ]).toStrictEqual([null, 1, { curves: 0, finals: 0 }, [2, 2, 2, 2, 2]])
   })
 
-  it('sets the verdicts beside the last evaluation where a stacked figure has the room, and above it where '
-   + 'it has not', () => {
-    expect([facts(500) > 250, facts(390)]).toStrictEqual([true, 20])
-  })
+  it(
+    'sets the verdicts beside the last evaluation where a stacked figure has the room, and above it where ' +
+      'it has not',
+    () => {
+      expect([facts(500) > 250, facts(390)]).toStrictEqual([true, 20])
+    }
+  )
 
   it('thins the labels and breaks each title onto two lines at its narrowest', () => {
     const drawn = lanesOf(GROUPS, 220, 0)
