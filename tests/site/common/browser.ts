@@ -1,6 +1,6 @@
-import { type VueWrapper, mount }        from '@vue/test-utils'
-import type { ReducedMotionType }        from '@vueuse/core'
-import { beforeEach, vi }                from 'vitest'
+import { type VueWrapper, mount } from '@vue/test-utils'
+import type { ReducedMotionType } from '@vueuse/core'
+import { beforeEach, vi } from 'vitest'
 import { type Component, nextTick, ref } from 'vue'
 
 /**
@@ -18,8 +18,8 @@ export interface Sight {
  */
 export const preference = ref<ReducedMotionType>('no-preference')
 
-vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+vi.mock('@vueuse/core', async (original) => ({
+  ...(await original<typeof import('@vueuse/core')>()),
   usePreferredReducedMotion: () => preference
 }))
 
@@ -33,18 +33,21 @@ beforeEach(() => {
  */
 function stubObserver<Entry>(name: 'IntersectionObserver' | 'ResizeObserver'): (entry: Entry) => void {
   const callbacks: ((entries: Entry[], observer: never) => void)[] = []
-  vi.stubGlobal(name, class {
-    constructor(callback: (entries: Entry[], observer: never) => void) {
-      callbacks.push(callback)
+  vi.stubGlobal(
+    name,
+    class {
+      constructor(callback: (entries: Entry[], observer: never) => void) {
+        callbacks.push(callback)
+      }
+
+      disconnect() {}
+
+      observe() {}
+
+      unobserve() {}
     }
-
-    disconnect() {}
-
-    observe() {}
-
-    unobserve() {}
-  })
-  return entry => {
+  )
+  return (entry) => {
     for (const callback of callbacks) callback([entry], {} as never)
   }
 }
@@ -55,7 +58,7 @@ function stubObserver<Entry>(name: 'IntersectionObserver' | 'ResizeObserver'): (
  */
 export function stubSight(): Sight {
   const report = stubObserver<IntersectionObserverEntry>('IntersectionObserver')
-  return { show: seen => report({ isIntersecting: seen, time: 0 } as IntersectionObserverEntry) }
+  return { show: (seen) => report({ isIntersecting: seen, time: 0 } as IntersectionObserverEntry) }
 }
 
 /**
@@ -73,7 +76,7 @@ export function stubSize(): (width: number, height: number) => void {
  * autoplay starts.
  */
 export async function shown(component: Component): Promise<VueWrapper> {
-  const sight   = stubSight()
+  const sight = stubSight()
   const wrapper = mount(component, { attachTo: document.body })
   await nextTick()
   sight.show(true)

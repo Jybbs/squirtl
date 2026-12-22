@@ -1,31 +1,31 @@
-import SETTINGS                  from '../rendered/settings.json' with { type: 'json' }
+import SETTINGS from '../rendered/settings.json' with { type: 'json' }
 import { type Flag, eventFlags } from './flags.ts'
-import * as rooms                from './rooms.ts'
+import * as rooms from './rooms.ts'
 
 /**
  * The bounds an episode keeps, the presses it runs to before it stops and what
  * each term of the reward pays.
  */
 export interface EpisodeSettings {
-  limit : number
-  pay   : Readonly<Record<Term, number>>
+  limit: number
+  pay: Readonly<Record<Term, number>>
 }
 
 /**
  * Where Oak stands while he leads Blue, and the way he faces.
  */
 export interface Leader {
-  at     : rooms.Square
-  facing : rooms.Direction
-  place  : rooms.Place
+  at: rooms.Square
+  facing: rooms.Direction
+  place: rooms.Place
 }
 
 /**
  * One payment a press earns, its amount and the term it pays.
  */
 export interface Paid {
-  pay  : number
-  term : Term
+  pay: number
+  term: Term
 }
 
 /**
@@ -38,8 +38,8 @@ export type Term = keyof typeof SETTINGS.reward
  * the reward's payments the settings declare.
  */
 export const EPISODE: EpisodeSettings = {
-  limit : SETTINGS.environment.max_episode_steps,
-  pay   : SETTINGS.reward
+  limit: SETTINGS.environment.max_episode_steps,
+  pay: SETTINGS.reward
 }
 
 /**
@@ -63,14 +63,14 @@ const START = { at: [3, 6], facing: 'down', place: 'bedroom' } as const
  * of Pallet Town to the table in the lab.
  */
 const leadScript: readonly (readonly [rooms.Place, rooms.Square])[] = [
-  ...rooms.OAK_LEADS.map(at => ['pallet', at] as const),
-  ...rooms.LAB_ENTRY.map(at => ['lab', at] as const)
+  ...rooms.OAK_LEADS.map((at) => ['pallet', at] as const),
+  ...rooms.LAB_ENTRY.map((at) => ['lab', at] as const)
 ]
 
 /**
  * The term of the reward each flag pays the first time a step sets it.
  */
-const pays = Object.fromEntries(eventFlags.map(each => [each.flag, each.term])) as Readonly<
+const pays = Object.fromEntries(eventFlags.map((each) => [each.flag, each.term])) as Readonly<
   Record<Flag, Term>
 >
 
@@ -90,21 +90,21 @@ const pays = Object.fromEntries(eventFlags.map(each => [each.flag, each.term])) 
  * that Oak's speech still waits for.
  */
 export class Episode {
-  at!         : rooms.Square
-  chosen!     : rooms.Square | null
-  facing!     : rooms.Direction
-  flags!      : Set<Flag>
-  lastStop!   : rooms.Direction | null
-  leader!     : Leader | null
-  place!      : rooms.Place
-  pressed!    : rooms.Button | null
-  reached!    : Set<string>
-  script!     : (readonly [rooms.Place, rooms.Square])[]
-  shares!     : Record<Term, number>
-  speech!     : number
-  steps!      : number
-  terminated! : boolean
-  turned!     : boolean
+  at!: rooms.Square
+  chosen!: rooms.Square | null
+  facing!: rooms.Direction
+  flags!: Set<Flag>
+  lastStop!: rooms.Direction | null
+  leader!: Leader | null
+  place!: rooms.Place
+  pressed!: rooms.Button | null
+  reached!: Set<string>
+  script!: (readonly [rooms.Place, rooms.Square])[]
+  shares!: Record<Term, number>
+  speech!: number
+  steps!: number
+  terminated!: boolean
+  turned!: boolean
 
   readonly settings: EpisodeSettings
 
@@ -157,12 +157,12 @@ export class Episode {
    */
   #advance(): Paid[] {
     const [place, at] = this.script.shift()!
-    const next        = this.script[0]
-    const leads       = next?.[0] === place
-    this.facing       = place === this.place ? rooms.heading(this.at, at) : 'up'
-    this.lastStop     = this.facing
-    this.leader       = leads ? { at: next[1], facing: rooms.heading(at, next[1]), place } : null
-    const paid        = this.#arrive(place, at)
+    const next = this.script[0]
+    const leads = next?.[0] === place
+    this.facing = place === this.place ? rooms.heading(this.at, at) : 'up'
+    this.lastStop = this.facing
+    this.leader = leads ? { at: next[1], facing: rooms.heading(at, next[1]), place } : null
+    const paid = this.#arrive(place, at)
     if (this.script.length > 0) return paid
     this.facing = this.lastStop = 'up'
     this.speech = SPEECH
@@ -175,8 +175,8 @@ export class Episode {
    */
   #arrive(place: rooms.Place, at: rooms.Square): Paid[] {
     this.place = place
-    this.at    = at
-    const key  = this.key()
+    this.at = at
+    const key = this.key()
     if (this.reached.has(key)) return []
     this.reached.add(key)
     this.shares.novelty += this.settings.pay.novelty
@@ -191,7 +191,7 @@ export class Episode {
     if (this.flags.has(flag)) return []
     this.flags.add(flag)
     const term = pays[flag]
-    const pay  = this.settings.pay[term]
+    const pay = this.settings.pay[term]
     this.shares[term] += pay
     if (term === 'goal') this.terminated = true
     return [{ pay, term }]
@@ -231,7 +231,7 @@ export class Episode {
     if (this.done) return []
     this.steps++
     this.pressed = button
-    this.turned  = false
+    this.turned = false
     if (this.leading) return this.#advance()
     if (this.speaking) return this.#listen(button)
     if (button === 'a') {
@@ -244,10 +244,10 @@ export class Episode {
     this.facing = button
     if (button !== this.lastStop) {
       this.lastStop = button
-      this.turned   = true
+      this.turned = true
       return []
     }
-    const to   = rooms.neighbor(this.at, button)
+    const to = rooms.neighbor(this.at, button)
     const warp = rooms.warpOf(this, button)
     if (warp) return this.#arrive(warp.to, warp.arrive)
     if (!rooms.passable(to, this.place)) return []
@@ -262,21 +262,21 @@ export class Episode {
    * Starts the episode again from the bedroom, every count and flag cleared.
    */
   reset(): void {
-    this.at         = START.at
-    this.chosen     = null
-    this.facing     = START.facing
-    this.flags      = new Set()
-    this.lastStop   = null
-    this.leader     = null
-    this.place      = START.place
-    this.pressed    = null
-    this.script     = []
-    this.shares     = { goal: 0, milestone: 0, novelty: 0 }
-    this.speech     = 0
-    this.steps      = 0
+    this.at = START.at
+    this.chosen = null
+    this.facing = START.facing
+    this.flags = new Set()
+    this.lastStop = null
+    this.leader = null
+    this.place = START.place
+    this.pressed = null
+    this.script = []
+    this.shares = { goal: 0, milestone: 0, novelty: 0 }
+    this.speech = 0
+    this.steps = 0
     this.terminated = false
-    this.turned     = false
-    this.reached    = new Set([this.key()])
+    this.turned = false
+    this.reached = new Set([this.key()])
   }
 }
 

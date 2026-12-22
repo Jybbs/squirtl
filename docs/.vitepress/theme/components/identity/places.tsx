@@ -1,10 +1,10 @@
 import type { VNode } from 'vue'
 
-import { drawSiteCard }              from '../../../lib/cards/site-card.ts'
-import type { SiteTheme }            from '../../../lib/config/navigation.ts'
-import { type Scheme, IDENTITY }     from '../../../lib/identity/identity.ts'
-import { type Place, repositoryOf }  from '../../../lib/identity/places.ts'
-import { logoLetters }               from '../../../lib/marks/logo.ts'
+import { drawSiteCard } from '../../../lib/cards/site-card.ts'
+import type { SiteTheme } from '../../../lib/config/navigation.ts'
+import { type Scheme, IDENTITY } from '../../../lib/identity/identity.ts'
+import { type Place, repositoryOf } from '../../../lib/identity/places.ts'
+import { logoLetters } from '../../../lib/marks/logo.ts'
 
 /**
  * The tabs GitHub's repository page sets above its files, the first open.
@@ -21,7 +21,9 @@ function drawGithub({ project }: SiteTheme): VNode {
   return (
     <div class="grid text-small">
       <div class="flex flex-wrap items-center gap-2 px-3 pt-3 pb-2">
-        <span class="text-body text-link">{repo.owner} / <strong>{repo.name}</strong></span>
+        <span class="text-body text-link">
+          {repo.owner} / <strong>{repo.name}</strong>
+        </span>
         <span class="rounded-full border-hairline border-rule px-2 font-code text-label text-quiet">
           Public
         </span>
@@ -31,7 +33,9 @@ function drawGithub({ project }: SiteTheme): VNode {
         class="flex gap-3 overflow-hidden border-b-hairline border-rule px-3 whitespace-nowrap"
       >
         {TABS.map((tab, n) => (
-          <span class="identity-gh-tab pt-1 pb-2 text-quiet" data-on={n === 0}>{tab}</span>
+          <span class="identity-gh-tab pt-1 pb-2 text-quiet" data-on={n === 0}>
+            {tab}
+          </span>
         ))}
       </div>
       <aside class="grid content-start gap-2 p-3">
@@ -39,7 +43,7 @@ function drawGithub({ project }: SiteTheme): VNode {
         <div class="font-body text-small">{project.description}</div>
         <div class="font-semibold text-link">{project.host}</div>
         <div class="flex flex-wrap gap-1">
-          {project.keywords.map(word => (
+          {project.keywords.map((word) => (
             <span class="identity-topic rounded-full px-2 font-code text-label text-link">{word}</span>
           ))}
         </div>
@@ -61,7 +65,7 @@ function drawFront({ project }: SiteTheme): VNode {
       </div>
       <div class="grid gap-2 px-3 py-4">
         <span class="font-display text-figure leading-tight font-medium text-ink">
-          {Array.from(IDENTITY.name, char => (
+          {Array.from(IDENTITY.name, (char) => (
             <span class={logoLetters.includes(char) ? 'text-link' : undefined}>{char}</span>
           ))}
         </span>

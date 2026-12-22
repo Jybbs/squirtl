@@ -10,12 +10,12 @@ export type Grid = readonly string[]
  * and the opacity of the whole.
  */
 export interface Placing {
-  fills    : readonly string[]
-  mirror?  : boolean
-  opacity? : number
-  size     : number
-  x        : number
-  y        : number
+  fills: readonly string[]
+  mirror?: boolean
+  opacity?: number
+  size: number
+  x: number
+  y: number
 }
 
 /**
@@ -23,10 +23,10 @@ export interface Placing {
  * draws as one rectangle.
  */
 export interface Run {
-  shade : number
-  width : number
-  x     : number
-  y     : number
+  shade: number
+  width: number
+  x: number
+  y: number
 }
 
 /**
@@ -41,10 +41,15 @@ const BLANK = '0'
  * leaves transparent, by flooding the blank pixels inward from every edge.
  */
 function outside(rows: Grid): Set<number> {
-  const side    = rows.length
+  const side = rows.length
   const reached = new Set<number>()
-  const edge    = (i: number): [number, number][] => [[i, 0], [i, side - 1], [0, i], [side - 1, i]]
-  const stack   = Array.from({ length: side }, (_, i) => edge(i)).flat()
+  const edge = (i: number): [number, number][] => [
+    [i, 0],
+    [i, side - 1],
+    [0, i],
+    [side - 1, i]
+  ]
+  const stack = Array.from({ length: side }, (_, i) => edge(i)).flat()
   while (stack.length > 0) {
     const [x, y] = stack.pop()!
     const inside = x >= 0 && y >= 0 && x < side && y < side
@@ -61,14 +66,14 @@ function outside(rows: Grid): Set<number> {
  * reaches.
  */
 export function runsOf(grid: Grid, mirror = false): Run[] {
-  const rows        = mirror ? grid.map(row => [...row].toReversed().join('')) : grid
-  const clear       = outside(rows)
-  const side        = rows.length
+  const rows = mirror ? grid.map((row) => [...row].toReversed().join('')) : grid
+  const clear = outside(rows)
+  const side = rows.length
   const runs: Run[] = []
   rows.forEach((row, y) => {
     for (let x = 0; x < row.length;) {
       const out = clear.has(y * side + x)
-      let end   = x + 1
+      let end = x + 1
       while (end < row.length && row[end] === row[x] && clear.has(y * side + end) === out) end++
       if (!out) runs.push({ shade: Number(row[x]), width: end - x, x, y })
       x = end
@@ -83,9 +88,11 @@ export function runsOf(grid: Grid, mirror = false): Run[] {
  */
 export function spriteMarkup(grid: Grid, placing: Placing): string {
   const { fills, mirror = false, opacity = 1, size, x, y } = placing
-  const rects = runsOf(grid, mirror).map(run =>
-      `<rect x="${(x + run.x * size).toFixed(2)}" y="${(y + run.y * size).toFixed(2)}" `
-    + `width="${(run.width * size + 0.3).toFixed(2)}" height="${(size + 0.3).toFixed(2)}" `
-    + `fill="${fills[run.shade]}"/>`)
+  const rects = runsOf(grid, mirror).map(
+    (run) =>
+      `<rect x="${(x + run.x * size).toFixed(2)}" y="${(y + run.y * size).toFixed(2)}" ` +
+      `width="${(run.width * size + 0.3).toFixed(2)}" height="${(size + 0.3).toFixed(2)}" ` +
+      `fill="${fills[run.shade]}"/>`
+  )
   return `<g opacity="${opacity}">${rects.join('')}</g>`
 }

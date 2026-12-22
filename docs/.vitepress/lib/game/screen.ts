@@ -1,10 +1,10 @@
-import WORLD                  from '../art/world.json' with { type: 'json' }
-import * as sprites           from '../drawing/sprites.ts'
-import * as identity          from '../identity/identity.ts'
-import * as actors            from './actors.ts'
-import type { Episode }       from './episode.ts'
-import * as gait              from './gait.ts'
-import type { RoomImages }    from './images.ts'
+import WORLD from '../art/world.json' with { type: 'json' }
+import * as sprites from '../drawing/sprites.ts'
+import * as identity from '../identity/identity.ts'
+import * as actors from './actors.ts'
+import type { Episode } from './episode.ts'
+import * as gait from './gait.ts'
+import type { RoomImages } from './images.ts'
 import type { Place, Square } from './rooms.ts'
 
 /**
@@ -38,8 +38,8 @@ export type ScreenPainter = Pick<
  * the fractions between two squares.
  */
 export interface View {
-  at    : [x: number, y: number]
-  place : Place
+  at: [x: number, y: number]
+  place: Place
 }
 
 /**
@@ -52,7 +52,7 @@ export const CENTER = 4
  * The milliseconds one of the Game Boy's frames lasts, 70,224 of the dots its
  * 4,194,304 Hz clock counts, as the Rendering page of Pan Docs sets them out.
  */
-export const FRAME = 1000 * 70224 / 4194304
+export const FRAME = (1000 * 70224) / 4194304
 
 /**
  * The pixels every sprite stands above its square, a Poké Ball's as much as a
@@ -89,8 +89,8 @@ const backdrop = identity.hexOf('deep')
  */
 const spriteRuns: ReadonlyMap<sprites.Grid, FrameRuns> = new Map(
   Object.values(identity.IDENTITY.sprites)
-    .flatMap(sprite => sprite.frames)
-    .map(grid => [grid, [sprites.runsOf(grid), sprites.runsOf(grid, true)]] as const)
+    .flatMap((sprite) => sprite.frames)
+    .map((grid) => [grid, [sprites.runsOf(grid), sprites.runsOf(grid, true)]] as const)
 )
 
 /**
@@ -109,48 +109,49 @@ const middle = CENTER * SQUARE
  * of room fades in from the backdrop.
  */
 export class GameScreen {
-  leaderAt : Square | undefined
-  stance   : gait.Stance = 'standing'
-  veil     = 0
+  leaderAt: Square | undefined
+  stance: gait.Stance = 'standing'
+  veil = 0
 
-  readonly episode : Episode
-  readonly view    : View
+  readonly episode: Episode
+  readonly view: View
 
-  readonly #from       : [number, number] = [0, 0]
-  readonly #gait       : gait.Gait
-  readonly #glide      : Glide
-  readonly #images     : RoomImages
-  readonly #leader     : [number, number] = [0, 0]
-  readonly #leaderFrom : [number, number] = [0, 0]
-  readonly #stances    : gait.Stance[]
-  #leadFrom            : Square | undefined
-  #leadTo              : Square | undefined
-  #near                = false
-  #span                = 0
-  #t                   = 1
-  #to                  : Square
+  readonly #from: [number, number] = [0, 0]
+  readonly #gait: gait.Gait
+  readonly #glide: Glide
+  readonly #images: RoomImages
+  readonly #leader: [number, number] = [0, 0]
+  readonly #leaderFrom: [number, number] = [0, 0]
+  readonly #stances: gait.Stance[]
+  #leadFrom: Square | undefined
+  #leadTo: Square | undefined
+  #near = false
+  #span = 0
+  #t = 1
+  #to: Square
 
   constructor(episode: Episode, images: RoomImages, glide: Glide = GLIDE) {
-    this.episode  = episode
+    this.episode = episode
     this.leaderAt = episode.leader?.at
-    this.view     = { at: [...episode.at], place: episode.place }
-    this.#gait    = new gait.Gait(episode.facing)
-    this.#glide   = glide
-    this.#images  = images
+    this.view = { at: [...episode.at], place: episode.place }
+    this.#gait = new gait.Gait(episode.facing)
+    this.#glide = glide
+    this.#images = images
     this.#stances = Array.from({ length: gait.STEP.frames }, (): gait.Stance => 'standing')
-    this.#to      = episode.at
+    this.#to = episode.at
   }
 
   /**
    * Sets the view, Oak, and Blue's stance `t` of the way through the glide.
    */
   #place(t: number): void {
-    this.#t     = t
+    this.#t = t
     this.stance = gait.stanceAt(this.#stances, t)
     lerpInto(this.view.at, this.#near ? this.#from : this.#to, this.#to, t)
-    this.leaderAt = t < 1 && this.#leadFrom && this.#leadTo
-                  ? lerpInto(this.#leader, this.#leadFrom, this.#leadTo, t)
-                  : this.#leadTo
+    this.leaderAt =
+      t < 1 && this.#leadFrom && this.#leadTo
+        ? lerpInto(this.#leader, this.#leadFrom, this.#leadTo, t)
+        : this.#leadTo
   }
 
   /**
@@ -178,27 +179,27 @@ export class GameScreen {
    * center, and the fade over them.
    */
   draw(context: ScreenPainter): void {
-    const { at, place }           = this.view
-    const { height, width }       = SCREEN
-    const { pad }                 = WORLD[place]
-    const left                    = Math.round((at[0] - CENTER + pad) * SQUARE)
-    const top                     = Math.round((at[1] - CENTER + pad) * SQUARE)
+    const { at, place } = this.view
+    const { height, width } = SCREEN
+    const { pad } = WORLD[place]
+    const left = Math.round((at[0] - CENTER + pad) * SQUARE)
+    const top = Math.round((at[1] - CENTER + pad) * SQUARE)
     context.imageSmoothingEnabled = false
-    context.globalAlpha           = 1
-    context.fillStyle             = backdrop
+    context.globalAlpha = 1
+    context.fillStyle = backdrop
     context.fillRect(0, 0, width, height)
     context.drawImage(this.#images.image(place), left, top, width, height, 0, 0, width, height)
     for (const actor of actors.actorsOf(this.episode, this.leaderAt, this.stance)) {
       const pose = actors.frameFor(actor.name, actor.facing, actor.stance)
-      const x    = Math.round((actor.at[0] - at[0] + CENTER) * SQUARE)
-      const y    = Math.round((actor.at[1] - at[1] + CENTER) * SQUARE)
+      const x = Math.round((actor.at[0] - at[0] + CENTER) * SQUARE)
+      const y = Math.round((actor.at[1] - at[1] + CENTER) * SQUARE)
       paintSprite(context, pose, x, y - LIFT)
     }
     const blue = actors.frameFor('player', this.episode.facing, this.stance)
     paintSprite(context, blue, middle, middle - LIFT)
     if (this.veil <= 0) return
     context.globalAlpha = this.veil
-    context.fillStyle   = backdrop
+    context.fillStyle = backdrop
     context.fillRect(0, 0, width, height)
     context.globalAlpha = 1
   }
@@ -216,17 +217,17 @@ export class GameScreen {
       return
     }
     const moved = Math.abs(this.view.at[0] - at[0]) + Math.abs(this.view.at[1] - at[1])
-    this.#near  = moved === 1
+    this.#near = moved === 1
     if (span > 0 && moved <= 1) {
       this.#gait.step(steps - 1, this.#near ? facing : pressed, !this.#near, turned, this.#stances)
     } else {
       this.#rest()
     }
     this.#leadFrom = this.leaderAt && Object.assign(this.#leaderFrom, this.leaderAt)
-    this.#leadTo   = leader?.at
-    this.#span     = span
-    this.#t        = 0
-    this.#to       = at
+    this.#leadTo = leader?.at
+    this.#span = span
+    this.#t = 0
+    this.#to = at
     Object.assign(this.#from, this.view.at)
   }
 
@@ -238,9 +239,9 @@ export class GameScreen {
     const { at, leader, place } = this.episode
     Object.assign(this.view.at, at)
     this.view.place = place
-    this.leaderAt   = leader?.at
-    this.veil       = fade ? 1 : 0
-    this.#t         = 1
+    this.leaderAt = leader?.at
+    this.veil = fade ? 1 : 0
+    this.#t = 1
     this.#rest()
   }
 }
@@ -260,11 +261,11 @@ function lerpInto(target: [number, number], from: Square, to: Square, t: number)
  * to each of theirs, every run as one rectangle snapped to whole pixels.
  */
 export function paintRuns(
-  context : Painter,
-  runs    : readonly sprites.Run[],
-  x       : number,
-  y       : number,
-  fills   : readonly string[] = identity.spriteShades
+  context: Painter,
+  runs: readonly sprites.Run[],
+  x: number,
+  y: number,
+  fills: readonly string[] = identity.spriteShades
 ): void {
   for (const { shade, width, x: dx, y: dy } of runs) {
     context.fillStyle = fills[shade]!
@@ -277,11 +278,11 @@ export function paintRuns(
  * others, with its top left at `x` and `y`, mirrored where the pose is.
  */
 export function paintSprite(
-  context : Painter,
-  pose    : actors.Pose,
-  x       : number,
-  y       : number,
-  fills   : readonly string[] = identity.spriteShades
+  context: Painter,
+  pose: actors.Pose,
+  x: number,
+  y: number,
+  fills: readonly string[] = identity.spriteShades
 ): void {
   paintRuns(context, runsFor(pose.grid, pose.mirrored), x, y, fills)
 }

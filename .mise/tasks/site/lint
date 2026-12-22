@@ -1,8 +1,10 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["site:install"]
-#MISE description = "Lint the site's TypeScript and its suite with Oxlint, as annotations under GitHub Actions, and fail on a line past 110 characters"
+#MISE description = "Lint the site's TypeScript and its suite with Oxlint, as annotations under GitHub Actions, and check the 110-column Oxfmt style"
 #MISE sources     = [
 #MISE   "bun.lock",
+#MISE   "docs/**/*.cts",
+#MISE   "docs/**/*.mts",
 #MISE   "docs/**/*.ts",
 #MISE   "docs/**/*.tsx",
 #MISE   "docs/.vitepress/**",
@@ -21,9 +23,9 @@ node_modules/.bin/oxlint \
   docs/.vitepress tests/site \
   || status=$?
 
-node --input-type=module <<'NODE' || status=$?
-import { lintLines } from "./docs/.vitepress/lib/proof/lines.ts"
-lintLines(import.meta.url)
-NODE
+node_modules/.bin/oxfmt --check \
+  --config docs/.vitepress/config/.oxfmtrc.json \
+  'docs/**/*.{ts,tsx,mts,cts}' 'tests/site/**/*.{ts,tsx,mts,cts}' \
+  || status=$?
 
 exit "$status"

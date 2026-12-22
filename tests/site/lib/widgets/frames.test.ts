@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, mount }                          from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { defineComponent, h, nextTick, ref }                 from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 
-import { useFrameLoop }          from '../../../../docs/.vitepress/lib/widgets/frames.ts'
+import { useFrameLoop } from '../../../../docs/.vitepress/lib/widgets/frames.ts'
 import { preference, stubSight } from '../../common/browser.ts'
 
 /**
@@ -14,21 +14,23 @@ import { preference, stubSight } from '../../common/browser.ts'
  * through.
  */
 async function drawn(frames: number) {
-  const sight           = stubSight()
+  const sight = stubSight()
   const steps: number[] = []
   const times: number[] = []
   let wake!: () => void
-  mount(defineComponent({
-    setup: () => {
-      const node = ref<HTMLElement>()
-      wake = useFrameLoop(node, elapsed => {
-        steps.push(elapsed)
-        times.push(performance.now())
-        return steps.length < frames
-      })
-      return () => h('canvas', { ref: node })
-    }
-  }))
+  mount(
+    defineComponent({
+      setup: () => {
+        const node = ref<HTMLElement>()
+        wake = useFrameLoop(node, (elapsed) => {
+          steps.push(elapsed)
+          times.push(performance.now())
+          return steps.length < frames
+        })
+        return () => h('canvas', { ref: node })
+      }
+    })
+  )
   await nextTick()
   const extend = (more: number) => {
     frames = steps.length + more
@@ -54,12 +56,12 @@ describe('useFrameLoop', () => {
   })
 
   test('draws nothing off screen or under reduced motion, until woken on screen with motion', async () => {
-    preference.value             = 'reduce'
+    preference.value = 'reduce'
     const { sight, steps, wake } = await drawn(2)
 
     sight.show(true)
     vi.advanceTimersByTime(500)
-    const still      = steps.length
+    const still = steps.length
     preference.value = 'no-preference'
     await nextTick()
     wake()

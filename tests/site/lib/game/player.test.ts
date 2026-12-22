@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Episode } from '../../../../docs/.vitepress/lib/game/episode.ts'
-import * as player      from '../../../../docs/.vitepress/lib/game/player.ts'
-import * as rooms       from '../../../../docs/.vitepress/lib/game/rooms.ts'
-import { stand }        from '../../common/episode.ts'
+import * as player from '../../../../docs/.vitepress/lib/game/player.ts'
+import * as rooms from '../../../../docs/.vitepress/lib/game/rooms.ts'
+import { stand } from '../../common/episode.ts'
 
 /**
  * Starts an episode with Blue on `at` in `place`, stopped facing `facing`,
  * `steps` presses into the episode.
  */
 function placed(
-  place  : rooms.Place,
-  at     : rooms.Square,
-  facing : rooms.Direction,
-  steps  : number = player.WANDER
+  place: rooms.Place,
+  at: rooms.Square,
+  facing: rooms.Direction,
+  steps: number = player.WANDER
 ): Episode {
   return Object.assign(stand(at, place, facing), { steps })
 }
@@ -26,8 +26,11 @@ describe('Player', () => {
 
     expect([steps, total, reached.size, chosen]).toStrictEqual([181, 0.665, 61, [7, 3]])
     expect([...flags]).toStrictEqual(['appeared', 'followed', 'asked', 'starter'])
-    expect(shares)
-      .toStrictEqual({ goal: 0.35, milestone: 0.30000000000000004, novelty: 0.015000000000000012 })
+    expect(shares).toStrictEqual({
+      goal: 0.35,
+      milestone: 0.30000000000000004,
+      novelty: 0.015000000000000012
+    })
   })
 
   it('plays the same episode again once reset', () => {
@@ -52,7 +55,7 @@ describe('Player', () => {
     [500, 181]
   ])('plays the episode again from the bedroom up to step %i, stopping at %i', (step, reached) => {
     const seeking = new player.Player()
-    const fresh   = new player.Player()
+    const fresh = new player.Player()
     seeking.finish()
     fresh.playTo(reached)
 
@@ -64,7 +67,7 @@ describe('Player', () => {
 
 describe('Player under a reader', () => {
   it('presses a queued button once and a held one until let go, a new direction turning Blue first', () => {
-    const playing  = new player.Player()
+    const playing = new player.Player()
     playing.queued = 'left'
     playing.next()
     playing.held = 'down'
@@ -78,7 +81,7 @@ describe('Player under a reader', () => {
     const playing = new player.Player()
     Object.assign(stand([10, 2], 'pallet', 'up', playing.episode), { steps: player.WANDER }).press('up')
     playing.queued = 'left'
-    playing.held   = 'right'
+    playing.held = 'right'
 
     expect([playing.choose(), playing.queued]).toStrictEqual(['b', null])
   })
@@ -87,21 +90,23 @@ describe('Player under a reader', () => {
     const playing = new player.Player()
     Object.assign(stand([5, 3], 'lab', 'up', playing.episode), { speech: 1, steps: player.WANDER })
     playing.queued = 'left'
-    playing.held   = 'right'
+    playing.held = 'right'
 
     expect([playing.choose(), playing.queued]).toStrictEqual(['b', null])
   })
 
   it('reads its seed from the record it takes, defaulting to the one PLAYING holds', () => {
-    expect([new player.Player().seed, new player.Player({ seed: 2 }).seed])
-      .toStrictEqual([player.PLAYING.seed, 2])
+    expect([new player.Player().seed, new player.Player({ seed: 2 }).seed]).toStrictEqual([
+      player.PLAYING.seed,
+      2
+    ])
   })
 })
 
 describe('GOALS and pickAt', () => {
   it('ends each room’s walk on its stairs, its door mat, or the north edge', () => {
     const stairs = rooms.RULES.bedroom.warps[0].at
-    const mat    = rooms.RULES.house.exits[0].at
+    const mat = rooms.RULES.house.exits[0].at
 
     expect(player.GOALS).toStrictEqual({ bedroom: stairs, house: mat, pallet: [10, rooms.NORTH_EDGE] })
   })
@@ -125,7 +130,7 @@ describe('autoPress', () => {
   })
 
   it('presses B while Oak leads or speaks, and a random button before the wander ends', () => {
-    const led      = placed('pallet', [10, 2], 'up')
+    const led = placed('pallet', [10, 2], 'up')
     const speaking = Object.assign(placed('lab', [5, 3], 'up'), { speech: 1 })
     led.press('up')
 

@@ -1,6 +1,6 @@
 import type { VNode } from 'vue'
 
-import { runsOf }   from '../../../lib/drawing/sprites.ts'
+import { runsOf } from '../../../lib/drawing/sprites.ts'
 import { IDENTITY } from '../../../lib/identity/identity.ts'
 
 /**
@@ -32,7 +32,7 @@ export function drawBall(size: number, x: number, empty = false): VNode {
   const shades = empty ? EMPTY : SHADES
   return (
     <g>
-      {ballRuns.map(run => (
+      {ballRuns.map((run) => (
         <rect
           class={shades[run.shade]}
           height={size + 0.3}

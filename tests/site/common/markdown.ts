@@ -1,5 +1,5 @@
 import { disposeMdItInstance } from 'vitepress'
-import { afterAll }            from 'vitest'
+import { afterAll } from 'vitest'
 
 /**
  * Clears VitePress's one Markdown renderer once a test file ends, so the next

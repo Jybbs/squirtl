@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { frameFor }                      from '../../../../docs/.vitepress/lib/game/actors.ts'
-import { FRAME, paintSprite }            from '../../../../docs/.vitepress/lib/game/screen.ts'
-import { paintBox, paintText }           from '../../../../docs/.vitepress/lib/game/text.ts'
-import { rgbOf, spriteShades }           from '../../../../docs/.vitepress/lib/identity/identity.ts'
-import type { Origin }                   from '../../../../docs/.vitepress/lib/missing/city.ts'
+import { frameFor } from '../../../../docs/.vitepress/lib/game/actors.ts'
+import { FRAME, paintSprite } from '../../../../docs/.vitepress/lib/game/screen.ts'
+import { paintBox, paintText } from '../../../../docs/.vitepress/lib/game/text.ts'
+import { rgbOf, spriteShades } from '../../../../docs/.vitepress/lib/identity/identity.ts'
+import type { Origin } from '../../../../docs/.vitepress/lib/missing/city.ts'
 import { type CityReader, GlitchScreen } from '../../../../docs/.vitepress/lib/missing/screen.ts'
-import * as warp                         from '../../../../docs/.vitepress/lib/missing/warp.ts'
-import { Recorder }                      from '../../common/canvas.ts'
+import * as warp from '../../../../docs/.vitepress/lib/missing/warp.ts'
+import { Recorder } from '../../common/canvas.ts'
 
 /**
  * A warp of three frames: Blue facing left on his square, Blue off the screen's
@@ -36,10 +36,13 @@ class ShadedRecorder extends Recorder {
  * Makes a screen playing `FRAMES` with its city read from an image in the four
  * shades.
  */
-function readScreen(): { reader: Recorder, screen: GlitchScreen } {
+function readScreen(): { reader: Recorder; screen: GlitchScreen } {
   const reader = new ShadedRecorder()
   const screen = new GlitchScreen(FRAMES)
-  const blocks: Origin[] = [[96, 96], [128, 96]]
+  const blocks: Origin[] = [
+    [96, 96],
+    [128, 96]
+  ]
   screen.read(reader as unknown as CityReader, {} as CanvasImageSource, blocks, 'squirtl.fyi/missing/')
   return { reader, screen }
 }
@@ -57,11 +60,11 @@ function blueAt(facing: warp.WarpFrame['facing'], y: number): Recorder['marks'] 
 describe('GlitchScreen.read', () => {
   it('lays the city’s blocks across the screen and sets the AREA UNKNOWN box over its foot', () => {
     const { reader } = readScreen()
-    const unknown    = new Recorder()
+    const unknown = new Recorder()
     paintBox(unknown, { column: 1, columns: 17, row: 13, rows: 4 }, spriteShades)
     paintText(unknown, ' AREA UNKNOWN', 16, 120, spriteShades)
 
-    expect([reader.images.map(image => image.slice(-4)), reader.marks]).toStrictEqual([
+    expect([reader.images.map((image) => image.slice(-4)), reader.marks]).toStrictEqual([
       Array.from({ length: 25 }, (_, at) => [(at % 5) * 32, Math.floor(at / 5) * 32, 32, 32]),
       unknown.marks
     ])
@@ -70,7 +73,7 @@ describe('GlitchScreen.read', () => {
 
 describe('GlitchScreen.draw', () => {
   it('draws nothing and plays nothing until its city is read', () => {
-    const screen  = new GlitchScreen(FRAMES)
+    const screen = new GlitchScreen(FRAMES)
     const painter = new Recorder()
     screen.draw(painter)
 
@@ -79,11 +82,10 @@ describe('GlitchScreen.draw', () => {
 
   it('puts the city in the frame’s palette and draws Blue at the frame’s facing and height', () => {
     const { screen } = readScreen()
-    const painter    = new Recorder()
+    const painter = new Recorder()
     screen.draw(painter)
 
-    expect([painter.views, painter.marks])
-      .toStrictEqual([[expect.any(Object)], blueAt('left', warp.Y.stand)])
+    expect([painter.views, painter.marks]).toStrictEqual([[expect.any(Object)], blueAt('left', warp.Y.stand)])
   })
 
   it.each([
@@ -91,7 +93,7 @@ describe('GlitchScreen.draw', () => {
     ['while the screen fades', 2]
   ])('leaves Blue out %s', (_, frame) => {
     const { screen } = readScreen()
-    const painter    = new Recorder()
+    const painter = new Recorder()
     screen.advance(frame * FRAME)
     screen.draw(painter)
 
@@ -102,7 +104,7 @@ describe('GlitchScreen.draw', () => {
 describe('GlitchScreen.advance and reset', () => {
   it('moves through the warp a frame of the Game Boy’s at a time and loops back to its start', () => {
     const { screen } = readScreen()
-    const frames     = [0, FRAME, FRAME, FRAME].map(elapsed => {
+    const frames = [0, FRAME, FRAME, FRAME].map((elapsed) => {
       screen.advance(elapsed)
       return screen.frame
     })
