@@ -190,13 +190,14 @@ def test_a_failed_tree_allocation_leaves_no_search_pool(
     executor.assert_not_called()
 
 
-def test_a_live_search_appends_its_winning_episode_under_the_runs_lock(
+def test_a_win_is_appended_under_the_runs_lock_live_and_resumed(
     monkeypatch : MonkeyPatch,
     searcher    : Callable[..., Searcher]
 ):
     """
     Asserts that the lock on the run's directory is held as the winning
-    search appends its episode, so a resume beside it waits.
+    search appends its episode and as a resume appends one the run lacks,
+    so a resume beside either waits.
     """
     built  = searcher(steps=100_000)
     append = Run.append
@@ -217,6 +218,11 @@ def test_a_live_search_appends_its_winning_episode_under_the_runs_lock(
 
     monkeypatch.setattr(Run, "append", probing)
     run = finish(built)
+
+    assert [row.recording for row in run.recorded] == [built.search.demonstration]
+
+    run.episodes.unlink()
+    finish(searcher(resumes=run, steps=100_000))
 
     assert [row.recording for row in run.recorded] == [built.search.demonstration]
 
