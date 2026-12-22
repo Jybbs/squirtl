@@ -19,6 +19,25 @@ A segment counts as solved once its window has reached Blue's bedroom and 95% of
 
 The drawing below plays a run made up for it over the site's model of the walk to the starter, in which a seeded model of an agent improving with training decides whether each episode succeeds, so it shows how the windows move rather than how fast a real run moves them. The model sets the flag for following Oak in on the press that brings Blue to the table behind him, and the flag for Oak asking Blue to choose on the press of A or B that closes the last of the four text boxes Oak's speech shows there, as the game does. Each segment takes a lane, which holds one episode of the batch at its start.
 
+## Forgetting a Solved Segment
+
+A solved segment's window leaves the active starts, so at the default `--curriculum.replay` of 0 the walk that window covered gets no more training starts while a later segment trains. Florensa et al.[^florensa2017] add 100 earlier starts to the 200 new ones each iteration trains from, since the replay avoids catastrophic forgetting.
+
+The five PQN curriculum runs under `docs/runs/`, none of which replays a solved segment, lose the walk to the starter. Four of them reach the starter in an evaluation and later lose it, and the fifth never reaches it. From 1.5 million steps on, no seed reaches the starter in any evaluation episode, and from 1.75 million on, no evaluation episode sets any flag. The table counts, for each seed, the episodes of each evaluation's 30 that reach the starter.
+
+| **Steps** | **Seed 1** | **Seed 2** | **Seed 3** | **Seed 4** | **Seed 5** |
+|---|---|---|---|---|---|
+| 250,000 | 0 | 0 | 0 | 0 | 0 |
+| 500,000 | 0 | 0 | 0 | 7 | 0 |
+| 750,000 | 15 | 0 | 11 | 13 | 13 |
+| 1,000,000 | 0 | 0 | 3 | 10 | 8 |
+| 1,250,000 | 0 | 0 | 4 | 0 | 0 |
+| 1,500,000 | 0 | 0 | 0 | 0 | 0 |
+| 1,750,000 | 0 | 0 | 0 | 0 | 0 |
+| 2,000,000 | 0 | 0 | 0 | 0 | 0 |
+| 2,250,000 | 0 | 0 | 0 | 0 | 0 |
+| 2,500,000 | 0 | 0 | 0 | 0 | 0 |
+
 ## Shortening a Demonstration
 
 A window moves back from each segment's end to Blue's bedroom, by 12.5 steps on average and 32 episodes at a time, so the steps a run trains for a segment ending at step *e* come to about 1.28*e*² + 16*e* when every move goes back and each episode takes as long as the demonstration does from its start. A demonstration's detours lengthen every segment after them, and the cost grows with the square of that length. Ecoffet et al.[^ecoffet2019] keep the shorter of two trajectories reaching one cell with the same score for the same reason, and report that robustification drops a demonstration's detours to dead ends.
