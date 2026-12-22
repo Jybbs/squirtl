@@ -321,6 +321,44 @@ def test_an_iteration_ends_at_the_starter_on_the_particle_holding_it(
     drive(search)
 
     assert search.reached and search.finished
+    assert search.firsts == {Event.EVENT_GOT_STARTER: 3}
+
+
+@mark.parametrize(
+    "firsts",
+    [
+        param({Event.EVENT_OAK_APPEARED_IN_PALLET: 1}, id="recorded"),
+        param(None, id="recorded-without-them")
+    ]
+)
+def test_a_restored_search_keeps_the_first_presses_its_checkpoint_records(
+    firsts    : dict[Event, int] | None,
+    rolled    : Script,
+    searching : Callable[..., Search]
+):
+    """
+    Asserts that a restored search goes on from the first presses its
+    checkpoint records, and records none where the checkpoint holds none,
+    since the flags set before it have no count.
+    """
+    checkpoint = searching(rolled([])).checkpoint
+    resumed    = searching(
+        rolled([ending(events=(Event.EVENT_GOT_STARTER,), x=1)] * 4),
+        outer_steps = (9, 9)
+    )
+
+    resumed.restore(
+        checkpoint.model_copy(
+            update = {
+                "frontier": checkpoint.frontier.model_copy(update={"firsts": firsts})
+            }
+        )
+    )
+    drive(resumed)
+
+    assert resumed.firsts == (
+        None if firsts is None else firsts | {Event.EVENT_GOT_STARTER: 1}
+    )
 
 
 def test_consolidating_drops_each_state_no_particle_can_reach(

@@ -12,7 +12,7 @@ Pins the estimates over the times seeds took to set a flag, covering:
 from pydantic import ValidationError
 from pytest   import approx, mark, param, raises
 
-from squirtl.evaluation.censored import Curve, Times
+from squirtl.evaluation.censored import Curve, Sooner, Times
 
 
 def times(*counts: int, unreached: int = 0) -> Times:
@@ -188,6 +188,18 @@ def test_the_probability_counts_a_pair_censoring_leaves_unordered_as_a_tie(
 
     assert result.probability == approx(probability)
     assert result.p_value == approx(p_value)
+
+
+@mark.parametrize(
+    ("p_value", "kept"),
+    [param(0.05, True, id="at-0.05"), param(0.0501, False, id="past-0.05")]
+)
+def test_a_setting_is_kept_at_a_p_value_of_0_05_or_less(kept: bool, p_value: float):
+    """
+    Asserts that the first setting is kept at a p-value of 0.05 and not
+    past it.
+    """
+    assert Sooner(p_value=p_value, probability=1.0).keeps is kept
 
 
 def test_a_curve_with_no_count_has_no_median():

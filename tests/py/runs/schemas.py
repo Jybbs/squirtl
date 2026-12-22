@@ -25,6 +25,8 @@ Pins the records one run writes, covering:
 - A run refusing a digest other than the one it recorded, and the listing
   naming it among other runs
 - A search refused where a trained run is read
+- A search's presses to a flag, censored at its end where it never set it,
+  a run recording none, which is refused, and the times read from searches
 - A run's check of its episodes, refusing the first line that does not
   parse as an episode by its number and passing a log whose finished lines
   all do
@@ -34,6 +36,7 @@ Pins the records one run writes, covering:
 
 from collections.abc   import Callable, Mapping
 from common.evaluation import played
+from common.search     import iterated
 from datetime          import UTC, datetime
 from functools         import reduce
 from hashlib           import sha256
@@ -50,6 +53,7 @@ from subprocess        import CalledProcessError, check_output
 from squirtl.agent.schemas       import AgentSettings, Algorithm, Measures, PolicyUpdate, Update
 from squirtl.emulator.schemas    import Record
 from squirtl.environment.schemas import EnvironmentSettings, Recording, Takeover
+from squirtl.evaluation.censored import Times
 from squirtl.evaluation.schemas  import Evaluation
 from squirtl.reward.schemas      import Event
 from squirtl.runs.schemas        import Episode, Revision, Run, RunListing, Start
@@ -426,6 +430,70 @@ def test_a_run_reads_its_baseline_only_once_it_has_played_one(run: Run):
     run.baseline.write_text(baseline.model_dump_json(), encoding="utf-8")
 
     assert run.baselined == baseline
+
+
+@mark.parametrize(
+    ("flag", "read"),
+    [
+        param(Event.EVENT_GOT_STARTER, (12, True), id="set"),
+        param(Event.EVENT_GOT_POKEDEX, (30, False), id="never-set")
+    ]
+)
+@mark.usefixtures("clone")
+def test_a_searchs_presses_to_a_flag_are_censored_at_its_end(
+    flag : Event,
+    read : tuple[int, bool],
+    run  : Run
+):
+    """
+    Asserts that a search's presses to a flag come from its last iteration,
+    and that a flag it never set reads the presses it ended at as censored.
+    """
+    run.directory.mkdir(parents=True)
+    run.iterations.write_text(
+        iterated({}, 10) + iterated({Event.EVENT_GOT_STARTER: 12}, 30),
+        encoding = "utf-8"
+    )
+
+    assert run.presses_to(flag) == read
+
+
+@mark.parametrize(
+    "lines",
+    [
+        param("", id="no-iteration"),
+        param(iterated(None, 10), id="no-first-presses")
+    ]
+)
+@mark.usefixtures("clone")
+def test_a_run_recording_no_first_presses_is_refused(lines: str, run: Run):
+    """
+    Asserts that a run holding no iteration, or one recorded without the
+    first presses to each flag, gives no presses rather than censoring them.
+    """
+    run.directory.mkdir(parents=True)
+    run.iterations.write_text(lines, encoding="utf-8")
+
+    with raises(ValueError, match="records no presses to each flag"):
+        run.presses_to(Event.EVENT_GOT_STARTER)
+
+
+@mark.usefixtures("clone")
+def test_times_read_one_searchs_presses_for_each_seed(run: Run):
+    """
+    Asserts that the times of one setting hold each search's presses to the
+    flag beside whether it set it, in the order the runs come.
+    """
+    later = run.model_copy(update={"started": datetime(2026, 10, 5, tzinfo=UTC)})
+
+    for search, firsts in ((run, {Event.EVENT_GOT_STARTER: 12}), (later, {})):
+        search.directory.mkdir(parents=True)
+        search.iterations.write_text(iterated(firsts, 30), encoding="utf-8")
+
+    assert Times.of(Event.EVENT_GOT_STARTER, (run, later)) == Times(
+        counts  = (12, 30),
+        reached = (True, False)
+    )
 
 
 @mark.usefixtures("clone")

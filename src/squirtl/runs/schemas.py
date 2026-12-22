@@ -29,7 +29,9 @@ from squirtl.agent.schemas       import Algorithm, PolicyUpdate, Update, flush
 from squirtl.emulator.schemas    import Record, failures
 from squirtl.environment.schemas import Outcome, Recording
 from squirtl.evaluation.schemas  import Evaluation
+from squirtl.reward.schemas      import Event
 from squirtl.runs.settings       import RunSettings
+from squirtl.search.schemas      import Iteration
 
 type Hexadecimal = Annotated[
     str, StringConstraints(pattern=r"^[0-9a-f]+$", strip_whitespace=True)
@@ -463,6 +465,30 @@ class Run(Record):
                         yield line
                     else:
                         logger.warning("Skipping the unfinished last line of {}", path)
+
+    def presses_to(self, flag: Event) -> tuple[int, bool]:
+        """
+        Reads the presses the search had taken when it first set `flag`, as
+        the last line of its `iterations` records them.
+
+        Returns:
+            The presses, or those the search ended at where it never set the
+            flag, beside whether it set it.
+
+        Raises:
+            ValueError: Where the run holds no iteration or its last one
+                        records no first presses, as a training run holds
+                        none.
+        """
+        last = deque(self.lines(self.iterations), maxlen=1)
+
+        if (
+            not last
+            or (iteration := Iteration.model_validate_json(last[0])).firsts is None
+        ):
+            raise ValueError(f"{self.iterations} records no presses to each flag")
+
+        return iteration.firsts.get(flag, iteration.presses), flag in iteration.firsts
 
     @classmethod
     def read(cls, directory: Path) -> Self:

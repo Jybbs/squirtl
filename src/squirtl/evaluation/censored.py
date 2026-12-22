@@ -3,18 +3,22 @@ Defines the estimates over the presses or steps each seed of one setting
 took to set a flag, a time censored at the run's end where the seed never
 sets it:
 
-- `Times`, one setting's seeds, beside its Kaplan-Meier curve and median
+- `Times`, one setting's seeds, read from its searches, beside its
+  Kaplan-Meier curve and median
 - `Curve`, the share of seeds holding the flag by each count
 - `Sooner`, the probability that a seed of one setting sets the flag sooner
   than a seed of another, beside its exact one-sided p-value
 """
 
-from numpy       import arange, array, inf, ix_
-from pydantic    import Field, PositiveInt, model_validator
-from scipy.stats import CensoredData, ecdf, permutation_test
-from typing      import Annotated, Self
+from collections.abc import Iterable
+from numpy           import arange, array, inf, ix_
+from pydantic        import Field, PositiveInt, model_validator
+from scipy.stats     import CensoredData, ecdf, permutation_test
+from typing          import Annotated, Self
 
 from squirtl.emulator.schemas import Record
+from squirtl.reward.schemas   import Event
+from squirtl.runs.schemas     import Run
 
 
 class Curve(Record):
@@ -67,6 +71,14 @@ class Sooner(Record):
     counting half.
     """
 
+    @property
+    def keeps(self) -> bool:
+        """
+        Reads whether the first setting is kept over the second, which a
+        p-value of 0.05 or less does.
+        """
+        return self.p_value <= 0.05
+
 
 class Times(Record):
     """
@@ -111,6 +123,16 @@ class Times(Record):
             counts = tuple(counts),
             shares = tuple(float(share[count]) for count in counts)
         )
+
+    @classmethod
+    def of(cls, flag: Event, runs: Iterable[Run]) -> Self:
+        """
+        Reads the presses each search of `runs`, one a seed, took to set
+        `flag`, as `Run.presses_to` reads them.
+        """
+        counts, reached = zip(*(run.presses_to(flag) for run in runs))
+
+        return cls(counts=counts, reached=reached)
 
     @model_validator(mode="after")
     def pairs_its_seeds(self) -> Self:

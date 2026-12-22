@@ -102,7 +102,8 @@ class Search:
 
         self.actions   = actions
         self.demotions = list[Demotion]()
-        self.goal      = goal
+        self.firsts: dict[Event, int] | None = {}
+        self.goal   = goal
         self.groups = [Group(start, settings.particles) for _ in range(settings.groups)]
         self.iterations = 0
         self.novelty    = Novelty(agent, sampling, seed, settings, space)
@@ -123,6 +124,7 @@ class Search:
             arrays   = self.tree.arrays | self.novelty.arrays,
             frontier = Frontier(
                 groups     = [group.winner for group in self.groups],
+                firsts     = self.firsts,
                 iterations = self.iterations,
                 planning   = self.generator.bit_generator.state,
                 presses    = self.presses,
@@ -167,16 +169,21 @@ class Search:
 
     def advance(self, group: Group, played: Sequence[tuple[SearchRollout, Ending]]):
         """
-        Stores what each rollout of `group` observed for the predictor and
-        counts its presses, then runs one outer step's lines of Algorithm
-        1 on its endings. Each survivor adds its child to the tree. Every
-        dead particle moves to the winner, the survivor ranking highest, and
+        Stores what each rollout of `group` observed for the predictor,
+        counts its presses, and records those taken by each flag's first
+        setting, then runs one outer step's lines of Algorithm 1 on its
+        endings. Each survivor adds its child to the tree. Every dead
+        particle moves to the winner, the survivor ranking highest, and
         where none survives, every particle rolls back instead. The winner's
         node then keeps a state, since a particle moved to it.
         """
         for rollout, ending in played:
             self.novelty.observe(ending.frames, rollout.snapshot)
             self.presses += len(ending.presses)
+
+            if self.firsts is not None:
+                for event in ending.snapshot.tally.events:
+                    self.firsts.setdefault(event, self.presses)
 
         group.remaining -= 1
         survivors        = [ending for _, ending in played if not ending.dead]
@@ -327,6 +334,7 @@ class Search:
         self.novelty.load(checkpoint.arrays, checkpoint.networks)
         self.tree.load(checkpoint.arrays, frontier.states)
         self.generator.bit_generator.state = frontier.planning
+        self.firsts     = frontier.firsts
         self.iterations = frontier.iterations
         self.presses    = frontier.presses
         self.winner     = frontier.winner
