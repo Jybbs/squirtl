@@ -316,6 +316,22 @@ def test_a_revision_refuses_output_that_holds_no_hash(commit: str):
         Revision(commit=commit, dirty=False, lockfile="0")
 
 
+def test_a_run_record_naming_no_grid_cells_reads_one_cell_a_square(run: Run):
+    """
+    Asserts that a run record whose environment settings name no
+    `grid_cells` reads them as 1, so a run of 48 squares keeps its 48 by
+    48 grid.
+    """
+    record      = run.model_dump()
+    environment = record["settings"]["environment"]
+    environment["grid_size"] = 48
+    del environment["grid_cells"]
+
+    read = Run.model_validate(record).settings.environment
+
+    assert (read.grid_cells, read.grid_size) == (1, 48)
+
+
 def test_a_run_record_reads_back_as_the_run_that_wrote_it(clone: Path):
     """
     Asserts that the JSON a run writes into its directory validates back
