@@ -20,6 +20,7 @@ from hashlib         import sha256
 from itertools       import islice
 from json            import dumps, loads
 from loguru          import logger
+from mmap            import ACCESS_READ, mmap
 from operator        import attrgetter
 from os              import O_RDONLY, SEEK_END, close, open as os_open, pread
 from pathlib         import Path
@@ -383,13 +384,8 @@ class Run(Record):
                 end - 1
             ) != b"\n":
                 logger.warning("Cutting the unfinished last line of {}", path)
-                while end:
-                    start = max(0, end - 8192)
-                    chunk = pread(lines.fileno(), end - start, start)
-                    end   = start
-                    if (last := chunk.rfind(b"\n")) >= 0:
-                        end += last + 1
-                        break
+                with mmap(lines.fileno(), 0, access=ACCESS_READ) as written:
+                    end = written.rfind(b"\n") + 1
 
                 lines.truncate(end)
 

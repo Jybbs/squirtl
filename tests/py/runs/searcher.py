@@ -190,43 +190,6 @@ def test_a_failed_tree_allocation_leaves_no_search_pool(
     executor.assert_not_called()
 
 
-def test_a_win_is_appended_under_the_runs_lock_live_and_resumed(
-    monkeypatch : MonkeyPatch,
-    searcher    : Callable[..., Searcher]
-):
-    """
-    Asserts that the lock on the run's directory is held as the winning
-    search appends its episode and as a resume appends one the run lacks,
-    so a resume beside either waits.
-    """
-    built  = searcher(steps=100_000)
-    append = Run.append
-
-    def probing(run: Run, path: Path, /, *records: Record):
-        """
-        Tries the run's lock without waiting before each episode lands.
-        """
-        if path == run.episodes:
-            directory = os_open(run.directory, O_RDONLY)
-            try:
-                with raises(BlockingIOError):
-                    flock(directory, LOCK_EX | LOCK_NB)
-            finally:
-                close(directory)
-
-        append(run, path, *records)
-
-    monkeypatch.setattr(Run, "append", probing)
-    run = finish(built)
-
-    assert [row.recording for row in run.recorded] == [built.search.demonstration]
-
-    run.episodes.unlink()
-    finish(searcher(resumes=run, steps=100_000))
-
-    assert [row.recording for row in run.recorded] == [built.search.demonstration]
-
-
 def test_a_resume_before_a_winning_search_replays_leaves_one_episode(
     monkeypatch : MonkeyPatch,
     searcher    : Callable[..., Searcher]
@@ -666,6 +629,43 @@ def test_a_termination_signal_stops_the_search_as_an_interrupt_does(
 
     assert built.interrupted
     assert built.step < built.run.settings.steps
+
+
+def test_a_win_is_appended_under_the_runs_lock_live_and_resumed(
+    monkeypatch : MonkeyPatch,
+    searcher    : Callable[..., Searcher]
+):
+    """
+    Asserts that the lock on the run's directory is held as the winning
+    search appends its episode and as a resume appends one the run lacks, so
+    a resume beside either waits.
+    """
+    built  = searcher(steps=100_000)
+    append = Run.append
+
+    def probing(run: Run, path: Path, /, *records: Record):
+        """
+        Tries the run's lock without waiting before each episode lands.
+        """
+        if path == run.episodes:
+            directory = os_open(run.directory, O_RDONLY)
+            try:
+                with raises(BlockingIOError):
+                    flock(directory, LOCK_EX | LOCK_NB)
+            finally:
+                close(directory)
+
+        append(run, path, *records)
+
+    monkeypatch.setattr(Run, "append", probing)
+    run = finish(built)
+
+    assert [row.recording for row in run.recorded] == [built.search.demonstration]
+
+    run.episodes.unlink()
+    finish(searcher(resumes=run, steps=100_000))
+
+    assert [row.recording for row in run.recorded] == [built.search.demonstration]
 
 
 def test_a_win_syncs_the_episode_before_any_checkpoint_even_on_its_boundary(
