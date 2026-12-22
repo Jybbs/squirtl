@@ -20,7 +20,7 @@ function played(beats: number): pack.Packing {
 /**
  * Writes `line` as the manifest does once its tar is written.
  */
-const filled = (line: pack.Line): string => line.tar ? `${line.text}${line.tar.sha256}"` : line.text
+const filled = (line: pack.Line): string => (line.tar ? `${line.text}${line.tar.sha256}"` : line.text)
 
 /**
  * The fields of `tar` the manifest records.
@@ -35,12 +35,12 @@ describe('ORDER', () => {
 
 describe('LINES', () => {
   it('writes manifest.json as the manifest dumps itself, filled with each digest', () => {
-    const text = pack.LINES.map(line => filled(line)).join('\n')
+    const text = pack.LINES.map((line) => filled(line)).join('\n')
 
     expect(JSON.parse(text)).toStrictEqual({
-      demonstrations  : DEMONSTRATIONS.map(tar => listed(tar)),
-      recommended_run : RECOMMENDED,
-      runs            : RUNS.map(tar => listed(tar))
+      demonstrations: DEMONSTRATIONS.map((tar) => listed(tar)),
+      recommended_run: RECOMMENDED,
+      runs: RUNS.map((tar) => listed(tar))
     })
     expect(text).toBe(JSON.stringify(JSON.parse(text), null, 2))
   })
@@ -50,18 +50,27 @@ describe('Packing', () => {
   it('reads the runs before it writes a tar', () => {
     const packing = new pack.Packing()
 
-    expect([packing.head(), packing.log(), packing.first, pack.ORDER.some(tar => packing.packed(tar))])
-      .toStrictEqual([
-        `0 of ${pack.ORDER.length} tars written`, 'Reading the runs docs/runs/ lists', 0, false
-      ])
+    expect([
+      packing.head(),
+      packing.log(),
+      packing.first,
+      pack.ORDER.some((tar) => packing.packed(tar))
+    ]).toStrictEqual([
+      `0 of ${pack.ORDER.length} tars written`,
+      'Reading the runs docs/runs/ lists',
+      0,
+      false
+    ])
   })
 
   it('writes a tar a beat, the lines shown following the digest filled last', () => {
     const packing = played(5)
-    const focus   = pack.LINES.findIndex(line => line.tar?.name === pack.ORDER[4]!.name)
+    const focus = pack.LINES.findIndex((line) => line.tar?.name === pack.ORDER[4]!.name)
 
     expect([packing.log(), packing.packed(pack.ORDER[4]!), packing.packed(pack.ORDER[5]!)]).toStrictEqual([
-      `Wrote dist/runs/${pack.ORDER[4]!.asset}`, true, false
+      `Wrote dist/runs/${pack.ORDER[4]!.asset}`,
+      true,
+      false
     ])
     expect(focus - packing.first).toBe(pack.WINDOW / 2)
   })
@@ -70,7 +79,8 @@ describe('Packing', () => {
     const packing = played(pack.ORDER.length + 5)
 
     expect([packing.done, packing.log(), packing.first]).toStrictEqual([
-      true, `Wrote manifest.json beside ${pack.ORDER.length} tars, and squirtl pack prints dist/runs`,
+      true,
+      `Wrote manifest.json beside ${pack.ORDER.length} tars, and squirtl pack prints dist/runs`,
       pack.LINES.length - pack.WINDOW
     ])
   })

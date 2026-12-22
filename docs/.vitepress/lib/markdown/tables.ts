@@ -7,7 +7,7 @@ import type { MarkdownRenderer } from 'vitepress'
  * content-sized block.
  */
 export function scrollingTables(md: MarkdownRenderer) {
-  md.renderer.rules.table_open  = (tokens, n, options, _, self) =>
+  md.renderer.rules.table_open = (tokens, n, options, _, self) =>
     `<div class="table-scroll">${self.renderToken(tokens, n, options)}`
   md.renderer.rules.table_close = (tokens, n, options, _, self) =>
     `${self.renderToken(tokens, n, options)}</div>\n`

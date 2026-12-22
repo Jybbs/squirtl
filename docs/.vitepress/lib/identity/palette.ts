@@ -5,18 +5,18 @@ import { type Hue, IDENTITY, type Scheme, type Token, contrast } from './identit
  * sits in.
  */
 export interface Named {
-  hex   : string
-  name  : string
-  table : Table
-  token : Token
+  hex: string
+  name: string
+  table: Table
+  token: Token
 }
 
 /**
  * One step of a hue's ramp on one ground, its name and its hex.
  */
 export interface Step {
-  hex  : string
-  name : string
+  hex: string
+  name: string
 }
 
 /**
@@ -34,7 +34,7 @@ export type Level = 'fill' | 'mark' | 'text'
  * The tables of named colors in the order the palette lists them, each beside
  * its title.
  */
-export const TABLES: readonly { table: Table, title: string }[] = [
+export const TABLES: readonly { table: Table; title: string }[] = [
   { table: 'colors', title: 'Colors' },
   { table: 'neutrals', title: 'Neutrals' },
   { table: 'ramp', title: 'Denim’s ramp' }
@@ -44,8 +44,13 @@ export const TABLES: readonly { table: Table, title: string }[] = [
  * Every color the identity names, table by table in the order of `TABLES`.
  */
 export const NAMED: readonly Named[] = TABLES.flatMap(({ table }) =>
-  Object.entries(IDENTITY[table]).map(([token, color]) =>
-    ({ hex: color.hex, name: color.name, table, token: token as Token })))
+  Object.entries(IDENTITY[table]).map(([token, color]) => ({
+    hex: color.hex,
+    name: color.name,
+    table,
+    token: token as Token
+  }))
+)
 
 /**
  * The color schemes, the light one first, as the palette sets them out.
@@ -55,20 +60,21 @@ export const SCHEMES: readonly Scheme[] = ['light', 'dark']
 /**
  * The ground each color scheme sets every page on.
  */
-export const GROUNDS = Object.fromEntries(SCHEMES.map(scheme => [scheme, groundOf(scheme)])) as
-  Readonly<Record<Scheme, { hex: string, name: string }>>
+export const GROUNDS = Object.fromEntries(SCHEMES.map((scheme) => [scheme, groundOf(scheme)])) as Readonly<
+  Record<Scheme, { hex: string; name: string }>
+>
 
 /**
  * Finds the color the identity names `token`.
  */
 export function namedOf(token: string): Named {
-  return NAMED.find(each => each.token === token)!
+  return NAMED.find((each) => each.token === token)!
 }
 
 /**
  * Reads the ground `scheme` sets every page on, its hex and its name.
  */
-function groundOf(scheme: Scheme): { hex: string, name: string } {
+function groundOf(scheme: Scheme): { hex: string; name: string } {
   const { hex, name } = namedOf(IDENTITY.schemes[scheme].ground)
   return { hex, name }
 }
@@ -79,7 +85,7 @@ function groundOf(scheme: Scheme): { hex: string, name: string } {
  */
 export function hueOfToken(token: Token): Hue | null {
   const found = Object.entries(IDENTITY.hues).find(([, hue]) => hue.token === token)
-  return found ? found[0] as Hue : null
+  return found ? (found[0] as Hue) : null
 }
 
 /**
@@ -131,20 +137,20 @@ export function blueFills(hue: Hue, scheme: Scheme): string[] {
  * Every step of a ramp a reader may pick, by the ground it sits on and its
  * place from nearest the ground, the text step last.
  */
-export const STEPS = SCHEMES.flatMap(scheme => [0, 1, 2, 3, 4].map(n => `${scheme}-${n}` as const))
+export const STEPS = SCHEMES.flatMap((scheme) => [0, 1, 2, 3, 4].map((n) => `${scheme}-${n}` as const))
 
 /**
  * A step of a ramp a reader picks, by its ground and its place.
  */
-export type Picked = typeof STEPS[number]
+export type Picked = (typeof STEPS)[number]
 
 /**
  * What the palette's card shows, the hex, the name, and what the hex is.
  */
 export interface Shown {
-  hex  : string
-  name : string
-  what : string
+  hex: string
+  name: string
+  what: string
 }
 
 /**
@@ -155,6 +161,6 @@ export function shownOf(named: Named, picked: Picked | null): Shown {
   const hue = hueOfToken(named.token)
   if (hue === null || picked === null) return { hex: named.hex, name: named.name, what: named.token }
   const [scheme, n] = picked.split('-') as [Scheme, string]
-  const step        = stepsOf(hue, scheme)[Number(n)]!
+  const step = stepsOf(hue, scheme)[Number(n)]!
   return { hex: step.hex, name: `${named.name} ${step.name}`, what: `on ${GROUNDS[scheme].name}` }
 }

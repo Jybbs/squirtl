@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { seeded } from '../../../../docs/.vitepress/lib/game/random.ts'
 import * as rooms from '../../../../docs/.vitepress/lib/game/rooms.ts'
-import * as town  from '../../../../docs/.vitepress/lib/game/town.ts'
-import SETTINGS   from '../../../../docs/.vitepress/lib/rendered/settings.json' with { type: 'json' }
+import * as town from '../../../../docs/.vitepress/lib/game/town.ts'
+import SETTINGS from '../../../../docs/.vitepress/lib/rendered/settings.json' with { type: 'json' }
 
 /**
  * The index of each button in the order a learner's table holds them.
@@ -38,8 +38,11 @@ describe('townStep', () => {
   ] as const)('%s', (_, at, action, to, reward, done) => {
     const seen = new Uint8Array(town.townStates)
 
-    expect(town.townStep(action, seen, town.stateOf(at)))
-      .toStrictEqual({ done, next: town.stateOf(to), reward })
+    expect(town.townStep(action, seen, town.stateOf(at))).toStrictEqual({
+      done,
+      next: town.stateOf(to),
+      reward
+    })
   })
 
   it('pays nothing for a square already seen, nor for a new one where the learner pays no novelty', () => {
@@ -47,7 +50,7 @@ describe('townStep', () => {
     town.townStep(PRESS.left, seen, DOOR)
 
     const again = town.townStep(PRESS.left, seen, DOOR)
-    const free  = town.townStep(PRESS.right, seen, DOOR, 0)
+    const free = town.townStep(PRESS.right, seen, DOOR, 0)
 
     expect([again.reward, free.reward]).toStrictEqual([0, 0])
     expect([seen[town.stateOf([4, 6])], seen[town.stateOf([6, 6])]]).toStrictEqual([1, 1])
@@ -64,15 +67,25 @@ describe('playTown', () => {
   it('walks a random walk from seed 5 for its whole budget, short of the north edge', () => {
     const walk = town.playTown(500, seeded(5), (state, random) => Math.floor(random() * 6))
 
-    expect([walk.reached, walk.steps, walk.trail.length, walk.facings.length, walk.trail.at(-1)])
-      .toStrictEqual([false, 500, 501, 501, town.stateOf([1, 11])])
+    expect([
+      walk.reached,
+      walk.steps,
+      walk.trail.length,
+      walk.facings.length,
+      walk.trail.at(-1)
+    ]).toStrictEqual([false, 500, 501, 501, town.stateOf([1, 11])])
   })
 
   it('turns Blue before each change of direction, reaching the north edge in twelve presses', () => {
     const walk = town.playTown(100, seeded(1), eastThenNorth)
 
-    expect([walk.reached, walk.steps, walk.trail[0], walk.trail[1], walk.trail.at(-1)])
-      .toStrictEqual([true, 12, town.townDoor, town.townDoor, town.stateOf([10, 1])])
+    expect([walk.reached, walk.steps, walk.trail[0], walk.trail[1], walk.trail.at(-1)]).toStrictEqual([
+      true,
+      12,
+      town.townDoor,
+      town.townDoor,
+      town.stateOf([10, 1])
+    ])
     expect(walk.facings.join(' ')).toBe(`${town.TOWN_FACING}${' right'.repeat(6)}${' up'.repeat(6)}`)
   })
 
@@ -80,7 +93,8 @@ describe('playTown', () => {
     const walk = town.playTown(2, seeded(1), () => PRESS.a)
 
     expect([walk.trail, walk.facings]).toStrictEqual([
-      [town.townDoor, town.townDoor, town.townDoor], [town.TOWN_FACING, town.TOWN_FACING, town.TOWN_FACING]
+      [town.townDoor, town.townDoor, town.townDoor],
+      [town.TOWN_FACING, town.TOWN_FACING, town.TOWN_FACING]
     ])
   })
 })

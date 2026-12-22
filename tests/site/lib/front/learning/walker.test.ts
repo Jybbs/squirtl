@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { fillsOf }     from '../../../../../docs/.vitepress/lib/front/learning/tints.ts'
-import { Walker }      from '../../../../../docs/.vitepress/lib/front/learning/walker.ts'
-import { frameFor }    from '../../../../../docs/.vitepress/lib/game/actors.ts'
+import { fillsOf } from '../../../../../docs/.vitepress/lib/front/learning/tints.ts'
+import { Walker } from '../../../../../docs/.vitepress/lib/front/learning/walker.ts'
+import { frameFor } from '../../../../../docs/.vitepress/lib/game/actors.ts'
 import type { Stance } from '../../../../../docs/.vitepress/lib/game/gait.ts'
-import * as screen     from '../../../../../docs/.vitepress/lib/game/screen.ts'
-import { Recorder }    from '../../../common/canvas.ts'
+import * as screen from '../../../../../docs/.vitepress/lib/game/screen.ts'
+import { Recorder } from '../../../common/canvas.ts'
 
 /**
  * The stances of a press Blue walks in, walking through its middle and on the
@@ -17,8 +17,13 @@ describe('Walker gliding', () => {
   it('stands at his square facing down under the question bubble until a press places him', () => {
     const walker = new Walker([5, 6])
 
-    expect([walker.x, walker.y, walker.facing, walker.bubble, walker.stance])
-      .toStrictEqual([5, 6, 'down', 'question', 'standing'])
+    expect([walker.x, walker.y, walker.facing, walker.bubble, walker.stance]).toStrictEqual([
+      5,
+      6,
+      'down',
+      'question',
+      'standing'
+    ])
   })
 
   it('glides to the next square over the span given, in the stance his press reaches at each moment', () => {
@@ -26,14 +31,21 @@ describe('Walker gliding', () => {
     walker.place({ at: [6, 6], facing: 'right', sure: true }, false, 60, PRESS)
     const start = [walker.x, walker.stance]
 
-    const midway  = walker.advance(30)
+    const midway = walker.advance(30)
     const halfway = [walker.x, walker.stance]
     walker.advance(30)
 
-    expect([start, midway, halfway, [walker.x, walker.stance], walker.advance(16)])
-      .toStrictEqual([[5, 'standing'], true, [5.5, 'walking'], [6, 'mirrored'], false])
+    expect([start, midway, halfway, [walker.x, walker.stance], walker.advance(16)]).toStrictEqual([
+      [5, 'standing'],
+      true,
+      [5.5, 'walking'],
+      [6, 'mirrored'],
+      false
+    ])
   })
+})
 
+describe('Walker interruptions', () => {
   it.each([
     ['jumps', { arrived: false, span: 0 }],
     ['reaches the north edge', { arrived: true, span: 60 }]
@@ -72,22 +84,25 @@ describe('Walker placing and painting', () => {
 
   it('paints his frame in the fills given and his bubble a square above him', () => {
     const recorder = new Recorder()
-    const fills    = fillsOf('fern')
-    const walker   = new Walker([5, 6])
-    const frame    = screen.runsFor(frameFor('player', 'down').grid)
+    const fills = fillsOf('fern')
+    const walker = new Walker([5, 6])
+    const frame = screen.runsFor(frameFor('player', 'down').grid)
 
     walker.paint(recorder, fills, 40, 50)
-    const sprite = recorder.marks.slice(0, frame.length).map(mark => mark.y)
-    const bubble = recorder.marks.slice(frame.length).map(mark => mark.y)
+    const sprite = recorder.marks.slice(0, frame.length).map((mark) => mark.y)
+    const bubble = recorder.marks.slice(frame.length).map((mark) => mark.y)
 
-    expect([Math.min(...sprite), Math.min(...bubble), Math.max(...bubble)])
-      .toStrictEqual([50, 50 - screen.SQUARE, 49])
-    expect(recorder.marks.map(mark => mark.fill)).toDrawFrom(fills)
+    expect([Math.min(...sprite), Math.min(...bubble), Math.max(...bubble)]).toStrictEqual([
+      50,
+      50 - screen.SQUARE,
+      49
+    ])
+    expect(recorder.marks.map((mark) => mark.fill)).toDrawFrom(fills)
   })
 
   it('paints no bubble where the table chooses his next press', () => {
     const recorder = new Recorder()
-    const walker   = new Walker([5, 6])
+    const walker = new Walker([5, 6])
     walker.place({ at: [5, 6], facing: 'down', sure: true }, false, 0)
 
     walker.paint(recorder, fillsOf('denim'), 0, 0)

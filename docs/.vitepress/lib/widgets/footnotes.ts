@@ -1,6 +1,6 @@
 import { useDevicePixelRatio, useEventListener, useResizeObserver } from '@vueuse/core'
-import type { Router }                                           from 'vitepress'
-import { effectScope, nextTick, onScopeDispose, watch }          from 'vue'
+import type { Router } from 'vitepress'
+import { effectScope, nextTick, onScopeDispose, watch } from 'vue'
 
 /**
  * Reads the pixels an inline `left` or `top` holds, an unset one reading as 0.
@@ -26,11 +26,11 @@ export function followFootnotes(root: Document) {
     }
   }
 
-  return useEventListener(root, 'click', event => {
-    const links  = '.footnote-ref a[href], .footnote-backref'
-    const link   = (event.target as Element).closest<HTMLAnchorElement>(links)
-    const target = link
-      && root.querySelector<HTMLElement>(`#${CSS.escape(decodeURIComponent(link.hash.slice(1)))}`)
+  return useEventListener(root, 'click', (event) => {
+    const links = '.footnote-ref a[href], .footnote-backref'
+    const link = (event.target as Element).closest<HTMLAnchorElement>(links)
+    const target =
+      link && root.querySelector<HTMLElement>(`#${CSS.escape(decodeURIComponent(link.hash.slice(1)))}`)
     if (!target) return
 
     clear()
@@ -59,19 +59,19 @@ export function followFootnotes(root: Document) {
  */
 export function snapFootnotes(root: Document) {
   const ratio = root.defaultView!.devicePixelRatio || 1
-  const off   = (value: number) => Math.round(value * ratio) / ratio - value
+  const off = (value: number) => Math.round(value * ratio) / ratio - value
 
   for (const selector of ['.footnote-snap', '.footnote-run, .footnote-backref']) {
-    const moves = [...root.querySelectorAll<HTMLElement>(selector)].flatMap(item => {
+    const moves = [...root.querySelectorAll<HTMLElement>(selector)].flatMap((item) => {
       const probe = item.matches('.footnote-snap') ? item : item.querySelector('.footnote-tile, svg')
-      const box   = probe?.getBoundingClientRect()
+      const box = probe?.getBoundingClientRect()
       if (!box?.width) return []
       return [[item, offset(item.style.left) + off(box.left), offset(item.style.top) + off(box.top)] as const]
     })
 
     for (const [item, left, top] of moves) {
       item.style.left = `${left}px`
-      item.style.top  = `${top}px`
+      item.style.top = `${top}px`
     }
   }
 }
@@ -83,9 +83,11 @@ export function snapFootnotes(root: Document) {
  */
 export function watchFootnotes(router: Pick<Router, 'onAfterRouteChange'>, root: Document) {
   const scope = effectScope()
-  const view  = root.defaultView!
+  const view = root.defaultView!
   const after = router.onAfterRouteChange
-  const snap  = () => { if (scope.active) snapFootnotes(root) }
+  const snap = () => {
+    if (scope.active) snapFootnotes(root)
+  }
 
   scope.run(() => {
     followFootnotes(root)

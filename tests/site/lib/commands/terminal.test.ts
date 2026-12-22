@@ -12,13 +12,16 @@ function played(beats: number): terminal.Training {
 }
 
 describe('ENDINGS', () => {
-  it('runs each episode to the step limit until a third of the run has passed, then mostly reaches the '
-   + 'starter', () => {
-    const early = terminal.ENDINGS.filter(each => each.end <= terminal.RUN.steps / 3)
+  it(
+    'runs each episode to the step limit until a third of the run has passed, then mostly reaches the ' +
+      'starter',
+    () => {
+      const early = terminal.ENDINGS.filter((each) => each.end <= terminal.RUN.steps / 3)
 
-    expect(early.filter(each => each.reached)).toStrictEqual([])
-    expect(terminal.ENDINGS.some(each => each.reached)).toBe(true)
-  })
+      expect(early.filter((each) => each.reached)).toStrictEqual([])
+      expect(terminal.ENDINGS.some((each) => each.reached)).toBe(true)
+    }
+  )
 
   it('ends its last episode at the run’s last step', () => {
     expect(terminal.ENDINGS.at(-1)!.end).toBe(terminal.RUN.steps)
@@ -29,15 +32,18 @@ describe('dueAt', () => {
   it('takes the first episode end at or past each multiple of the interval', () => {
     const due = terminal.dueAt(terminal.RUN.checkpoint)
 
-    expect(due.map(end => Math.floor(end / terminal.RUN.checkpoint))).toStrictEqual(
-      Array.from({ length: due.length }, (_, n) => n + 1))
+    expect(due.map((end) => Math.floor(end / terminal.RUN.checkpoint))).toStrictEqual(
+      Array.from({ length: due.length }, (_, n) => n + 1)
+    )
   })
 })
 
 describe('Training', () => {
   it('starts with only its record written', () => {
-    expect([new terminal.Training().files().map(file => file.there), new terminal.Training().status()])
-      .toStrictEqual([[true, false, false, false, false, false], 'Step 0 of 2,500,000, episode 1'])
+    expect([
+      new terminal.Training().files().map((file) => file.there),
+      new terminal.Training().status()
+    ]).toStrictEqual([[true, false, false, false, false, false], 'Step 0 of 2,500,000, episode 1'])
   })
 
   it('writes its checkpoints, its evaluations, and the baseline as it trains', () => {
@@ -64,7 +70,6 @@ describe('Training', () => {
   it('reads the share of its steps trained as none at the start and all once it has ended', () => {
     expect([new terminal.Training().progress, played(200).progress]).toStrictEqual([0, 1])
   })
-
 })
 
 describe('Training once the stop file is written', () => {

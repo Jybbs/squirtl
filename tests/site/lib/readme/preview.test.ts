@@ -2,12 +2,12 @@ import fs from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import readme                      from '../../../../.github/README.md?raw'
-import { WALKING, walksOf }        from '../../../../docs/.vitepress/lib/front/learning.ts'
-import { SCHEMES }                 from '../../../../docs/.vitepress/lib/identity/palette.ts'
-import * as movie                  from '../../../../docs/.vitepress/lib/readme/movie.ts'
-import * as preview                from '../../../../docs/.vitepress/lib/readme/preview.ts'
-import { test }                    from '../../common/checkout.ts'
+import readme from '../../../../.github/README.md?raw'
+import { WALKING, walksOf } from '../../../../docs/.vitepress/lib/front/learning.ts'
+import { SCHEMES } from '../../../../docs/.vitepress/lib/identity/palette.ts'
+import * as movie from '../../../../docs/.vitepress/lib/readme/movie.ts'
+import * as preview from '../../../../docs/.vitepress/lib/readme/preview.ts'
+import { test } from '../../common/checkout.ts'
 import { type Decoded, decodeGif } from '../../common/gif.ts'
 
 /**
@@ -45,27 +45,31 @@ describe('previewAlt', () => {
 })
 
 describe('previewPath', () => {
-  it.each(SCHEMES)('holds the committed %s preview at the size the preview draws, within the 6 MB '
-                 + 'guide', scheme => {
-    const bytes  = fs.readFileSync(preview.previewPath(import.meta.url, scheme))
-    const played = movie.previewMovie(import.meta.url, MOMENTS, movie.PREVIEW, scheme)
+  it.each(SCHEMES)(
+    'holds the committed %s preview at the size the preview draws, within the 6 MB guide',
+    (scheme) => {
+      const bytes = fs.readFileSync(preview.previewPath(import.meta.url, scheme))
+      const played = movie.previewMovie(import.meta.url, MOMENTS, movie.PREVIEW, scheme)
 
-    expect([bytes.readUInt16LE(6), bytes.readUInt16LE(8)]).toStrictEqual([played.width, played.height])
-    expect(bytes.length).toBeLessThanOrEqual(6_000_000)
-  })
+      expect([bytes.readUInt16LE(6), bytes.readUInt16LE(8)]).toStrictEqual([played.width, played.height])
+      expect(bytes.length).toBeLessThanOrEqual(6_000_000)
+    }
+  )
 })
 
 describe('writePreviews', () => {
-  test('writes the preview in every scheme on its own ground, each looping forever on one '
-     + 'palette', ({ checkout }) => {
+  test('writes the preview in every scheme on its own ground, each looping forever on one palette', ({
+    checkout
+  }) => {
     const { metaUrl } = checkout()
 
     preview.writePreviews(metaUrl, MOMENTS, QUICK)
 
-    const decoded = SCHEMES.map(scheme => decodeGif(fs.readFileSync(preview.previewPath(metaUrl, scheme))))
-    const length  = [...movie.previewMovie(metaUrl, MOMENTS, QUICK, 'light').frames()].length * QUICK.frame
+    const decoded = SCHEMES.map((scheme) => decodeGif(fs.readFileSync(preview.previewPath(metaUrl, scheme))))
+    const length = [...movie.previewMovie(metaUrl, MOMENTS, QUICK, 'light').frames()].length * QUICK.frame
 
-    expect(decoded.map(gif => [gif.loops, gif.locals, lengthOf(gif), gif.frames[0]!.at(-1)]))
-      .toStrictEqual(SCHEMES.map(scheme => [0, 0, length, GROUNDS[scheme]]))
+    expect(decoded.map((gif) => [gif.loops, gif.locals, lengthOf(gif), gif.frames[0]!.at(-1)])).toStrictEqual(
+      SCHEMES.map((scheme) => [0, 0, length, GROUNDS[scheme]])
+    )
   })
 })

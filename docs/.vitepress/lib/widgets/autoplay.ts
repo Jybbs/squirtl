@@ -1,5 +1,5 @@
 import { type MaybeElementRef, useElementVisibility, useTimeoutFn } from '@vueuse/core'
-import { type MaybeRefOrGetter, onMounted, watch }                  from 'vue'
+import { type MaybeRefOrGetter, onMounted, watch } from 'vue'
 
 import { useMotion } from './motion.ts'
 
@@ -8,8 +8,8 @@ import { useMotion } from './motion.ts'
  * which a reader's change to what it plays starts over.
  */
 export interface Autoplay {
-  hold   : (reason: Reason, on: boolean) => void
-  replay : () => void
+  hold: (reason: Reason, on: boolean) => void
+  replay: () => void
 }
 
 /**
@@ -18,12 +18,12 @@ export interface Autoplay {
  * calling `finish` in its place where motion is off.
  */
 export interface Ticking {
-  beat     : MaybeRefOrGetter<number>
-  done     : () => boolean
-  finish   : () => void
-  tick     : () => void
-  rest?    : number
-  restart? : () => void
+  beat: MaybeRefOrGetter<number>
+  done: () => boolean
+  finish: () => void
+  tick: () => void
+  rest?: number
+  restart?: () => void
 }
 
 /**

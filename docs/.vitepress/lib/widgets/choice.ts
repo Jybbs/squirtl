@@ -1,5 +1,5 @@
-import * as toggleGroup                                     from '@zag-js/toggle-group'
-import { type PropTypes, normalizeProps, useMachine }       from '@zag-js/vue'
+import * as toggleGroup from '@zag-js/toggle-group'
+import { type PropTypes, normalizeProps, useMachine } from '@zag-js/vue'
 import { type ComputedRef, type Ref, computed, ref, useId } from 'vue'
 
 /**
@@ -13,8 +13,8 @@ type Api = toggleGroup.Api<PropTypes>
  * its value.
  */
 export interface Options<Value extends string> {
-  item : (value: Value) => ReturnType<Api['getItemProps']>
-  root : ComputedRef<ReturnType<Api['getRootProps']>>
+  item: (value: Value) => ReturnType<Api['getItemProps']>
+  root: ComputedRef<ReturnType<Api['getRootProps']>>
 }
 
 /**
@@ -22,13 +22,16 @@ export interface Options<Value extends string> {
  * id of its own.
  */
 function optionsOf<Value extends string>(context: () => Omit<toggleGroup.Props, 'id'>): Options<Value> {
-  const id      = useId()
-  const service = useMachine(toggleGroup.machine, computed(() => ({ id, ...context() })))
-  const api     = computed(() => toggleGroup.connect(service, normalizeProps))
+  const id = useId()
+  const service = useMachine(
+    toggleGroup.machine,
+    computed(() => ({ id, ...context() }))
+  )
+  const api = computed(() => toggleGroup.connect(service, normalizeProps))
 
   return {
-    item : value => api.value.getItemProps({ value }),
-    root : computed(() => api.value.getRootProps())
+    item: (value) => api.value.getItemProps({ value }),
+    root: computed(() => api.value.getRootProps())
   }
 }
 
@@ -45,18 +48,18 @@ function optionsOf<Value extends string>(context: () => Omit<toggleGroup.Props, 
  *   The props of the group, and the props of each option by its value.
  */
 export function useChoice<Value extends string>(
-  values  : readonly Value[],
-  chosen  : (value: Value) => void,
-  pressed : Ref<Value> = ref(values[0]!) as Ref<Value>
+  values: readonly Value[],
+  chosen: (value: Value) => void,
+  pressed: Ref<Value> = ref(values[0]!) as Ref<Value>
 ): Options<Value> {
   return optionsOf(() => ({
-    deselectable  : false,
-    onValueChange : ({ value }: toggleGroup.ValueChangeDetails) => {
+    deselectable: false,
+    onValueChange: ({ value }: toggleGroup.ValueChangeDetails) => {
       if (value[0] === pressed.value) return
       pressed.value = value[0] as Value
       chosen(pressed.value)
     },
-    value         : [pressed.value]
+    value: [pressed.value]
   }))
 }
 
@@ -70,15 +73,15 @@ export function useChoice<Value extends string>(
  *   The props of the group, and the props of each option by its value.
  */
 export function usePick<Value extends string>(
-  values : readonly Value[],
-  picked : Ref<Value | null>
+  values: readonly Value[],
+  picked: Ref<Value | null>
 ): Options<Value> {
   return optionsOf(() => ({
-    deselectable  : true,
-    onValueChange : ({ value }: toggleGroup.ValueChangeDetails) => {
-      picked.value = values.find(each => each === value[0]) ?? null
+    deselectable: true,
+    onValueChange: ({ value }: toggleGroup.ValueChangeDetails) => {
+      picked.value = values.find((each) => each === value[0]) ?? null
     },
-    value         : picked.value === null ? [] : [picked.value]
+    value: picked.value === null ? [] : [picked.value]
   }))
 }
 
@@ -92,17 +95,17 @@ export function usePick<Value extends string>(
  *   The props of the group, and the props of each toggle by its value.
  */
 export function useSwitches<Value extends string>(
-  values       : readonly Value[],
-  pressed      : Ref<ReadonlySet<Value>>,
-  orientation? : () => toggleGroup.Props['orientation']
+  values: readonly Value[],
+  pressed: Ref<ReadonlySet<Value>>,
+  orientation?: () => toggleGroup.Props['orientation']
 ): Options<Value> {
   return optionsOf(() => ({
-    multiple      : true,
-    onValueChange : ({ value }: toggleGroup.ValueChangeDetails) => {
-      pressed.value = new Set(values.filter(each => value.includes(each)))
+    multiple: true,
+    onValueChange: ({ value }: toggleGroup.ValueChangeDetails) => {
+      pressed.value = new Set(values.filter((each) => value.includes(each)))
     },
-    orientation   : orientation?.(),
-    value         : [...pressed.value]
+    orientation: orientation?.(),
+    value: [...pressed.value]
   }))
 }
 
@@ -113,11 +116,11 @@ export function useSwitches<Value extends string>(
  */
 export function usePin(pressed: () => number | null, press: (index: number) => void): Options<string> {
   return optionsOf(() => ({
-    multiple      : true,
-    onValueChange : ({ value }: toggleGroup.ValueChangeDetails) => {
-      const index = value.find(item => item !== String(pressed()))
+    multiple: true,
+    onValueChange: ({ value }: toggleGroup.ValueChangeDetails) => {
+      const index = value.find((item) => item !== String(pressed()))
       press(Number(index ?? pressed()))
     },
-    value         : pressed() === null ? [] : [String(pressed())]
+    value: pressed() === null ? [] : [String(pressed())]
   }))
 }

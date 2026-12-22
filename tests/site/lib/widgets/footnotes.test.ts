@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { nextTick }                                            from 'vue'
+import { nextTick } from 'vue'
 
 import {
   followFootnotes,
@@ -45,7 +45,7 @@ function boxAt(selector: string, left: number, top: number) {
 beforeEach(() => {
   document.body.innerHTML = PAGE
   for (const element of document.querySelectorAll('[href]')) {
-    element.addEventListener('click', event => event.preventDefault())
+    element.addEventListener('click', (event) => event.preventDefault())
   }
 })
 
@@ -108,9 +108,10 @@ describe('followFootnotes through a repeated marker and an encoded label', () =>
   })
 
   it('decodes the address of a label outside ASCII', () => {
-    document.body.innerHTML = '<sup class="footnote-ref"><a href="#footnote-m%C3%BCller" '
-                            + 'id="footnote-ref-a"></a></sup><ol><li id="footnote-müller"></li></ol>'
-    document.querySelector('a')!.addEventListener('click', event => event.preventDefault())
+    document.body.innerHTML =
+      '<sup class="footnote-ref"><a href="#footnote-m%C3%BCller" ' +
+      'id="footnote-ref-a"></a></sup><ol><li id="footnote-müller"></li></ol>'
+    document.querySelector('a')!.addEventListener('click', (event) => event.preventDefault())
     onTestFinished(followFootnotes(document))
     document.querySelector('a')!.click()
 
@@ -127,7 +128,7 @@ describe('snapFootnotes', () => {
     snapFootnotes(document)
 
     const list = document.querySelector<HTMLElement>('.footnote-snap')!
-    const run  = document.querySelector<HTMLElement>('.footnote-run')!
+    const run = document.querySelector<HTMLElement>('.footnote-run')!
     const back = document.querySelector<HTMLElement>('#back')!
 
     expect([list.style.left, list.style.top]).toEqual(['-0.25px', '0.5px'])
@@ -193,7 +194,7 @@ describe('snapFootnotes across the page', () => {
  * Installs the font events missing in happy-dom for the duration of a test.
  */
 function fontEvents() {
-  const fonts      = new EventTarget()
+  const fonts = new EventTarget()
   const descriptor = Object.getOwnPropertyDescriptor(document, 'fonts')
   Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
   onTestFinished(() => {
@@ -205,17 +206,20 @@ function fontEvents() {
 
 describe('watchFootnotes on the page', () => {
   it('snaps on resize and font loading, then releases the observer and listeners', async () => {
-    const fonts      = fontEvents()
+    const fonts = fontEvents()
     const disconnect = vi.fn<() => void>()
-    const observe    = vi.fn<() => void>()
+    const observe = vi.fn<() => void>()
     let resize!: () => void
-    vi.stubGlobal('ResizeObserver', class {
-      constructor(callback: () => void) {
-        resize = callback
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback
+        }
+        disconnect = disconnect
+        observe = observe
       }
-      disconnect = disconnect
-      observe    = observe
-    })
+    )
 
     const stop = watchFootnotes({ onAfterRouteChange: undefined }, document)
     await nextTick()
@@ -238,9 +242,9 @@ describe('watchFootnotes on the page', () => {
   })
 })
 
-describe('watchFootnotes across routes', () => {
+describe('watchFootnotes on navigation', () => {
   it('snaps on each route, keeping the hook the router already runs', async () => {
-    const after  = vi.fn<(to: string) => void>()
+    const after = vi.fn<(to: string) => void>()
     const router = { onAfterRouteChange: after as ((to: string) => void) | undefined }
 
     const stop = watchFootnotes(router, document)

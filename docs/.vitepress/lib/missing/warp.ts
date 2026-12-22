@@ -6,9 +6,9 @@ import type { Direction } from '../game/rooms.ts'
  * screen shows, and the facing and the height the warp restores him to.
  */
 interface Spinning extends WarpFrame {
-  frames : WarpFrame[]
-  next   : number
-  saved  : Pick<WarpFrame, 'facing' | 'y'>
+  frames: WarpFrame[]
+  next: number
+  saved: Pick<WarpFrame, 'facing' | 'y'>
 }
 
 /**
@@ -17,10 +17,10 @@ interface Spinning extends WarpFrame {
  * between the two.
  */
 export interface Warp {
-  arrive? : boolean
-  out?    : boolean
-  stand?  : number
-  white?  : number
+  arrive?: boolean
+  out?: boolean
+  stand?: number
+  white?: number
 }
 
 /**
@@ -28,9 +28,9 @@ export interface Warp {
  * palette the screen shows, and Blue's screen Y.
  */
 export interface WarpFrame {
-  facing  : Direction
-  palette : string
-  y       : number
+  facing: Direction
+  palette: string
+  y: number
 }
 
 /**
@@ -102,7 +102,7 @@ export const warpLoop = warpFrames({ stand: 150, white: 30 })
  */
 function enterMap(state: Spinning): void {
   initFacings(state)
-  state.y       = Y.gone
+  state.y = Y.gone
   state.palette = FADE.at(-1)!
   hold(state, 3)
   for (const palette of FADE.slice(0, -1).toReversed()) {
@@ -130,7 +130,7 @@ function hold(state: Spinning, count: number): void {
  */
 function initFacings(state: Spinning): void {
   state.saved = { facing: state.facing, y: state.y }
-  state.next  = SPIN.indexOf(state.facing)
+  state.next = SPIN.indexOf(state.facing)
 }
 
 /**
@@ -161,7 +161,7 @@ function leaveMap(state: Spinning, white: number): void {
  */
 function restore(state: Spinning): void {
   state.facing = state.saved.facing
-  state.y      = state.saved.y
+  state.y = state.saved.y
 }
 
 /**
@@ -215,12 +215,12 @@ function spinMoving(state: Spinning, step: number, end: number): void {
 export function warpFrames(warp: Warp = {}): WarpFrame[] {
   const { arrive = true, out = true, stand = 0, white = 0 } = warp
   const state: Spinning = {
-    facing  : 'down',
-    frames  : [],
-    next    : 0,
-    palette : FADE[0],
-    saved   : { facing: 'down', y: Y.stand },
-    y       : Y.stand
+    facing: 'down',
+    frames: [],
+    next: 0,
+    palette: FADE[0],
+    saved: { facing: 'down', y: Y.stand },
+    y: Y.stand
   }
   hold(state, stand)
   if (out) leaveMap(state, white)

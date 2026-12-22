@@ -2,13 +2,16 @@ import { afterEach, describe, expect, test } from 'vitest'
 
 import { failSkips } from '../../../../docs/.vitepress/lib/config/skips.ts'
 
-const skipped   = { result: () => ({ state: 'skipped' }), attempts: () => [] }
+const skipped = { result: () => ({ state: 'skipped' }), attempts: () => [] }
 const attempted = { ...skipped, attempts: () => [{ state: 'skipped' }] }
-const passed    = { result: () => ({ state: 'passed' }) }
+const passed = { result: () => ({ state: 'passed' }) }
 
 /** Runs the reporter over one run of the given specifications and cases, returning the exit code. */
 const exitCodeOf = (
-  specifications: object[], cases: typeof passed[], pattern?: string, tagsFilter?: readonly string[]
+  specifications: object[],
+  cases: (typeof passed)[],
+  pattern?: string,
+  tagsFilter?: readonly string[]
 ): typeof process.exitCode => {
   const reporter = failSkips()
   reporter.onInit?.({ config: { tagsFilter }, getGlobalTestNamePattern: () => pattern } as never)
@@ -19,7 +22,9 @@ const exitCodeOf = (
 
 describe('failSkips', () => {
   const before = process.exitCode
-  afterEach(() => { process.exitCode = before })
+  afterEach(() => {
+    process.exitCode = before
+  })
 
   test('fails a run over every case that skips one', () => {
     expect(exitCodeOf([{}], [passed, skipped])).toBe(1)
