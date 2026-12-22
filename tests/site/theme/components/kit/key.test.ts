@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { stopped } from '../../../common/clock.ts'
 
 import type { KeyEntry } from '../../../../../docs/.vitepress/lib/widgets/chips.ts'
 import { Chip } from '../../../../../docs/.vitepress/theme/components/kit/chip.tsx'
@@ -81,6 +83,30 @@ describe('Key emphasis', () => {
     const key = mount(Key, { props: { entries: ENTRIES } })
 
     expect(key.findAll('.opacity-45')).toStrictEqual([])
+  })
+})
+
+describe('Key under the keyboard', () => {
+  stopped('moves focus with the keyboard and leaves selection under the caller’s control', async () => {
+    const key = mount(Key, {
+      attachTo: document.body,
+      props: { entries: ENTRIES, label: 'Walks', pressable: true, pressed: 0 }
+    })
+    const [first, second] = key.findAll('button')
+    expect(key.get('[role="group"]').attributes('aria-label')).toBe('Walks')
+    first!.element.focus()
+    await first!.trigger('keydown', { key: 'ArrowRight' })
+    vi.advanceTimersByTime(32)
+    expect(document.activeElement).toBe(second!.element)
+    expect(first!.attributes('aria-pressed')).toBe('true')
+
+    await second!.trigger('click', { detail: 0 })
+    await key.setProps({ pressed: 1 })
+    expect(key.findAll('button').map((item) => item.attributes('aria-pressed'))).toEqual(['false', 'true'])
+    await second!.trigger('click', { detail: 0 })
+    await key.setProps({ pressed: null })
+    expect(key.findAll('[aria-pressed="true"]')).toHaveLength(0)
+    expect(key.emitted('press')).toEqual([[1], [1]])
   })
 })
 

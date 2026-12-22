@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createApp, reactive, ref } from 'vue'
 
 vi.mock('vitepress/theme-without-fonts', () => ({ default: {} }))
@@ -15,10 +15,12 @@ const { WIDGETS } = await import('../../../docs/.vitepress/lib/markdown/widgets.
  * the router back.
  */
 function enhanced(data: object) {
-  const app = createApp({})
+  const app = createApp({ render: () => null })
   const router = reactive({ onAfterRouteChange: undefined as (() => void) | undefined, route: { data } })
   const siteData = ref({ description: 'Plays.' })
   theme.enhanceApp({ app, router, siteData } as never)
+  app.mount(document.createElement('div'))
+  onTestFinished(() => app.unmount())
   return { app, router }
 }
 

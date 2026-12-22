@@ -14,18 +14,19 @@ Defines the file the agents write at each checkpoint and read back:
 from collections.abc  import Iterator, Mapping
 from compression.zstd import ZstdError
 from contextlib       import contextmanager
+from hashlib          import sha256
 from io               import BytesIO
+from json             import dumps
 from numpy            import load as load_npz, ndarray, save as save_npy
 from numpy.lib.npyio  import NpzFile
-from os               import O_RDONLY, close, fsync, open as os_open
 from pathlib          import Path
 from pydantic         import InstanceOf, ValidatorFunctionWrapHandler, WrapValidator
-from torch            import Tensor, load, save
+from torch            import Tensor, load, save, uint8
 from torch.serialization import safe_globals
 from typing              import Annotated, Self
 from zipfile             import BadZipFile, ZIP_ZSTANDARD, ZipFile
 
-from squirtl.agent.schemas    import flush
+from squirtl.agent.schemas    import publishing
 from squirtl.emulator.schemas import Record
 
 type StateDict = Annotated[
@@ -82,6 +83,28 @@ class Weights(Record, extra="ignore"):
         each `state_dict` keeps its `_metadata`.
         """
         return dict(self)
+
+    @property
+    def digest(self) -> str:
+        """
+        Identifies the acting network by each tensor's name, type, shape and
+        bytes, independent of device, storage layout and insertion order.
+        """
+        digest = sha256()
+        for name, tensor in sorted(self.online.items()):
+            digest.update(dumps([name, str(tensor.dtype), list(tensor.shape)]).encode())
+            digest.update(
+                (
+                    tensor.detach()
+                          .cpu()
+                          .contiguous()
+                          .flatten()
+                          .view(uint8)
+                          .numpy()
+                )
+            )
+
+        return digest.hexdigest()
 
     @classmethod
     def from_path(cls, path: Path) -> Self:
@@ -210,36 +233,15 @@ def archiving(arrays: Mapping[str, ndarray], path: Path) -> Iterator[ZipFile]:
     ends, each member dated 1980-01-01 as `ZipFile.open` dates a member it
     writes, so the same members always write the same bytes.
 
-    The archive is written to the `.partial` file beside `path` and flushed
-    through the drive's own cache, then takes the name `path`, whose
-    directory is flushed in turn. An interrupt therefore leaves the file at
-    `path` as it was, and the `.partial` file goes whether or not the block
-    raised.
+    Each writer stages a separate archive through `publishing`.
     """
-    partial = path.with_name(f"{path.name}.partial")
+    with publishing(path) as file, ZipFile(file, "w", ZIP_ZSTANDARD) as archive:
+        yield archive
 
-    try:
-        with partial.open("wb") as file:
-            with ZipFile(file, "w", ZIP_ZSTANDARD) as archive:
-                yield archive
-
-                for name, array in arrays.items():
-                    # ZIP64 lets the frames of a large replay memory pass 2 GiB.
-                    with archive.open(f"{name}.npy", "w", force_zip64=True) as written:
-                        save_npy(written, array)
-
-            flush(file.fileno())
-
-        partial.replace(path)
-    finally:
-        partial.unlink(missing_ok=True)
-
-    directory = os_open(path.parent, O_RDONLY)
-
-    try:
-        fsync(directory)
-    finally:
-        close(directory)
+        for name, array in arrays.items():
+            # ZIP64 lets the frames of a large replay memory pass 2 GiB.
+            with archive.open(f"{name}.npy", "w", force_zip64=True) as written:
+                save_npy(written, array)
 
 
 @contextmanager
