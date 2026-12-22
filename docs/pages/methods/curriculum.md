@@ -21,11 +21,11 @@ The drawing below plays a run made up for it over the site's model of the walk t
 
 ## Forgetting a Solved Segment
 
-A solved segment's window leaves the active starts, so at the default `--curriculum.replay` of 0 the walk that window covered gets no more training starts while a later segment trains. Florensa et al.[^florensa2017] add 100 earlier starts to the 200 new ones each iteration trains from, since the replay avoids catastrophic forgetting.
+A solved segment's window leaves the active starts, so at the default `--curriculum.replay` of 0 a training episode starts on the walk that window covered only where the window of another unsolved segment reaches it. Florensa et al.[^florensa2017] add 100 earlier starts to the 200 new ones each iteration trains from, since the replay avoids catastrophic forgetting.
 
-The five PQN curriculum runs under `docs/runs/`, none of which replays a solved segment, lose the walk to the starter. Four of them reach the starter in an evaluation and later lose it, and the fifth never reaches it. From 1.5 million steps on, no seed reaches the starter in any evaluation episode, and from 1.75 million on, no evaluation episode sets any flag. The table counts, for each seed, the episodes of each evaluation's 30 that reach the starter.
+The five PQN curriculum runs under `docs/runs/`, none of which replays a solved segment, all lose flags that their earlier evaluation episodes set. Seeds 1, 3, 4, and 5 reach the starter in an evaluation and later lose it, whereas seed 2 never reaches it and loses the flags before it instead, which all 30 of its evaluation episodes set at 1 million steps and none at 1.5 million. From 1.5 million steps on, no seed reaches the starter in any evaluation episode, and from 1.75 million on, no evaluation episode sets any flag. The table counts, for each seed, the episodes of each evaluation's 30 that reach the starter.
 
-| **Steps** | **Seed 1** | **Seed 2** | **Seed 3** | **Seed 4** | **Seed 5** |
+| **Rounded Steps** | **Seed 1** | **Seed 2** | **Seed 3** | **Seed 4** | **Seed 5** |
 |---|---|---|---|---|---|
 | 250,000 | 0 | 0 | 0 | 0 | 0 |
 | 500,000 | 0 | 0 | 0 | 7 | 0 |
