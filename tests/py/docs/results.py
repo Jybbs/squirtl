@@ -441,9 +441,12 @@ def test_the_curriculum_compares_against_the_same_agents_runs_from_the_bedroom(
 ):
     """
     Pins that runs trained along the curriculum carry the probability that
-    one beats a run of the same agent from the bedroom on mean return, here
-    every curriculum run returning more, while runs from the bedroom and an
-    agent trained along the curriculum alone carry none.
+    one beats a run of the same agent from the bedroom on mean return, and
+    the runs per start that would carry its interval clear of even odds,
+    here eight, since each curriculum run returns more than one run from the
+    bedroom and as much as the other, while every one beats random presses.
+    Runs from the bedroom and an agent trained along the curriculum alone
+    carry neither figure.
     """
     along = CurriculumSettings(demonstration=Path("walk.json"))
     pqn   = AgentSettings(algorithm=Algorithm.PQN)
@@ -452,7 +455,7 @@ def test_the_curriculum_compares_against_the_same_agents_runs_from_the_bedroom(
         (1, 0.75, RunSettings(agent=pqn, curriculum=along)),
         (2, 0.75, RunSettings(agent=pqn, curriculum=along)),
         (3, 0.25, RunSettings(agent=pqn)),
-        (4, 0.25, RunSettings(agent=pqn)),
+        (4, 0.75, RunSettings(agent=pqn)),
         (
             5, 0.75,
             RunSettings(agent=AgentSettings(algorithm=Algorithm.PPO), curriculum=along)
@@ -475,7 +478,7 @@ def test_the_curriculum_compares_against_the_same_agents_runs_from_the_bedroom(
     ] == [
         (Algorithm.PPO, True, None, None),
         (Algorithm.PQN, False, None, None),
-        (Algorithm.PQN, True, approx(1.0), 2)
+        (Algorithm.PQN, True, approx(0.75), 8)
     ]
 
 

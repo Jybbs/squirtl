@@ -32,7 +32,7 @@ export interface Paired {
 
 /**
  * The count of draws SciPy's `bootstrap` takes by default, the count behind
- * every interval the runs report.
+ * every bootstrap interval the runs report.
  */
 export const RESAMPLES = 9999
 
