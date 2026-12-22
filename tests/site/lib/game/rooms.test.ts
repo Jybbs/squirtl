@@ -10,8 +10,9 @@ describe('BUTTONS', () => {
 
 describe('MOVES', () => {
   it('moves Blue one square in the direction each names', () => {
-    expect(Object.values(rooms.MOVES).map(([dx, dy]) => Math.abs(dx) + Math.abs(dy)))
-      .toStrictEqual([1, 1, 1, 1])
+    expect(Object.values(rooms.MOVES).map(([dx, dy]) => Math.abs(dx) + Math.abs(dy))).toStrictEqual([
+      1, 1, 1, 1
+    ])
     expect(Object.keys(rooms.MOVES).toSorted()).toStrictEqual(rooms.DIRECTIONS.toSorted())
   })
 })

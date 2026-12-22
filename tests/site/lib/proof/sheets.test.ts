@@ -8,11 +8,13 @@ import { prove, siteSheets } from '../../../../docs/.vitepress/lib/proof/sheets.
  * its `handwritten` field holds.
  */
 const handwrittenSheets = Object.fromEntries(
-  Object.entries(import.meta.glob<string>('../../../../docs/.vitepress/theme/styles/**/*.css', {
-    eager  : true,
-    import : 'default',
-    query  : '?raw'
-  }))
+  Object.entries(
+    import.meta.glob<string>('../../../../docs/.vitepress/theme/styles/**/*.css', {
+      eager: true,
+      import: 'default',
+      query: '?raw'
+    })
+  )
     .filter(([file]) => !file.endsWith('/site.css'))
     .map(([file, css]) => [file.replace('../../../../docs/.vitepress/', ''), [css, true]])
 )
@@ -22,8 +24,9 @@ describe('siteSheets', () => {
     const sheets = await siteSheets(import.meta.url)
 
     expect([sheets[0]!.name, sheets[0]!.handwritten]).toStrictEqual(['the utilities', false])
-    expect(Object.fromEntries(sheets.slice(1).map(sheet => [sheet.name, [sheet.css, sheet.handwritten]])))
-      .toStrictEqual(handwrittenSheets)
+    expect(
+      Object.fromEntries(sheets.slice(1).map((sheet) => [sheet.name, [sheet.css, sheet.handwritten]]))
+    ).toStrictEqual(handwrittenSheets)
     expect(sheets[0]!.css).toContain('--color-ground')
   })
 })
@@ -41,10 +44,10 @@ describe('prove', () => {
 
   it('reads a custom property’s own value in a sheet the theme writes by hand alone', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const css   = ':root { --vp-c-bg: #ffffff; }'
+    const css = ':root { --vp-c-bg: #ffffff; }'
 
     const utilities = prove([{ css, handwritten: false, name: 'the utilities' }])
-    const roles     = prove([{ css, handwritten: true, name: 'roles' }])
+    const roles = prove([{ css, handwritten: true, name: 'roles' }])
 
     expect([utilities, roles]).toStrictEqual([0, 1])
     expect(error).toHaveBeenCalledExactlyOnceWith(

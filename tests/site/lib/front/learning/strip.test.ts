@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Moment } from '../../../../../docs/.vitepress/lib/front/learning.ts'
-import * as strip      from '../../../../../docs/.vitepress/lib/front/learning/strip.ts'
-import { hexOf }       from '../../../../../docs/.vitepress/lib/identity/identity.ts'
+import * as strip from '../../../../../docs/.vitepress/lib/front/learning/strip.ts'
+import { hexOf } from '../../../../../docs/.vitepress/lib/identity/identity.ts'
 
 /**
  * Makes a pointer event of `pointerType` at `clientY` over a strip whose top
@@ -23,7 +23,7 @@ function walkOf(presses: number): Moment {
 describe('stripRows', () => {
   it('sets the pins beneath the last band and the counts beneath the pins', () => {
     const { band, label, overhang, row, tile, top } = strip.STRIP
-    const rows                                      = strip.stripRows(4)
+    const rows = strip.stripRows(4)
 
     expect(rows.pins).toBeGreaterThan(top + row * 3 + band)
     const labels = rows.pins + tile + label
@@ -34,7 +34,7 @@ describe('stripRows', () => {
 
 describe('stripClockAt', () => {
   const { chip } = strip.STRIP
-  const walks    = [walkOf(100), walkOf(200)]
+  const walks = [walkOf(100), walkOf(200)]
 
   it.each([
     ['at its first press, its chip held at the left edge', 0, { ended: 0, left: 0, now: 0 }],
@@ -73,8 +73,8 @@ describe('ticksOf', () => {
 describe('hatchMarkup', () => {
   it('draws a stripe half the hatch’s cell wide in each cell, the cells turned through 45 degrees', () => {
     expect(strip.hatchMarkup('#000', 'walk', { ...strip.STRIP, hatch: 6 })).toBe(
-      '<pattern id="walk" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">'
-      + '<rect width="3" height="6" fill="#000"/></pattern>'
+      '<pattern id="walk" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">' +
+        '<rect width="3" height="6" fill="#000"/></pattern>'
     )
   })
 })

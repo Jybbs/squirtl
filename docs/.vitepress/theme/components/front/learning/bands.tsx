@@ -1,14 +1,14 @@
 import { type PropType, type VNode, defineComponent } from 'vue'
 
 import * as learning from '../../../../lib/front/learning.ts'
-import * as strip    from '../../../../lib/front/learning/strip.ts'
-import { fillsOf }   from '../../../../lib/front/learning/tints.ts'
-import { frameFor }  from '../../../../lib/game/actors.ts'
-import { runsFor }   from '../../../../lib/game/screen.ts'
-import type { Hue }  from '../../../../lib/identity/identity.ts'
-import { count }     from '../../../../lib/widgets/numbers.ts'
-import { HUES }      from '../../kit/hues.ts'
-import { TICK }      from '../../kit/plots.tsx'
+import * as strip from '../../../../lib/front/learning/strip.ts'
+import { fillsOf } from '../../../../lib/front/learning/tints.ts'
+import { frameFor } from '../../../../lib/game/actors.ts'
+import { runsFor } from '../../../../lib/game/screen.ts'
+import type { Hue } from '../../../../lib/identity/identity.ts'
+import { count } from '../../../../lib/widgets/numbers.ts'
+import { HUES } from '../../kit/hues.ts'
+import { TICK } from '../../kit/plots.tsx'
 
 /**
  * Places a press along the strip, in the strip's own pixels.
@@ -31,7 +31,7 @@ const blueRuns = runsFor(frameFor('player', 'down').grid)
  * along `x`.
  */
 function bands(hue: Hue, id: string, n: number, stretches: readonly learning.Stretch[], x: Along): VNode[] {
-  return stretches.map(stretch => (
+  return stretches.map((stretch) => (
     <rect
       class={stretch.sure ? HUES[hue].fill : undefined}
       fill={stretch.sure ? undefined : `url(#${hatchOf(id, n)})`}
@@ -47,7 +47,7 @@ function bands(hue: Hue, id: string, n: number, stretches: readonly learning.Str
  * Draws a gridline and the count of presses beneath it at each of `ticks`.
  */
 function gridlines(rows: strip.Rows, ticks: readonly number[], x: Along): VNode[] {
-  return ticks.map(press => (
+  return ticks.map((press) => (
     <g>
       <line
         class="stroke-rule"
@@ -57,12 +57,7 @@ function gridlines(rows: strip.Rows, ticks: readonly number[], x: Along): VNode[
         y1={STRIP.top - STRIP.overhang}
         y2={rows.pins + STRIP.tile}
       />
-      <text
-        class={TICK}
-        text-anchor={press === 0 ? 'start' : 'middle'}
-        x={x(press)}
-        y={rows.labels}
-      >
+      <text class={TICK} text-anchor={press === 0 ? 'start' : 'middle'} x={x(press)} y={rows.labels}>
         {count(press)}
       </text>
     </g>
@@ -109,7 +104,7 @@ function pin(center: number, ended: boolean, fills: readonly string[], rows: str
         x={center - STRIP.pin / 2}
         y={rows.pins + (STRIP.tile - STRIP.pin) / 2}
       >
-        {blueRuns.map(run => (
+        {blueRuns.map((run) => (
           <rect fill={fills[run.shade]} height={1} width={run.width} x={run.x} y={run.y} />
         ))}
       </svg>
@@ -127,35 +122,35 @@ export const WalkBands = defineComponent({
   name: 'WalkBands',
 
   props: {
-    ended   : { required: true, type: Number },
-    hues    : { required: true, type: Array as PropType<readonly Hue[]> },
-    id      : { required: true, type: String },
-    moments : { required: true, type: Array as PropType<readonly learning.Moment[]> },
-    picked  : { default: null, type: Number as PropType<number | null> },
-    width   : { required: true, type: Number }
+    ended: { required: true, type: Number },
+    hues: { required: true, type: Array as PropType<readonly Hue[]> },
+    id: { required: true, type: String },
+    moments: { required: true, type: Array as PropType<readonly learning.Moment[]> },
+    picked: { default: null, type: Number as PropType<number | null> },
+    width: { required: true, type: Number }
   },
 
-  setup: props => {
-    const longest   = learning.longestOf(props.moments)
-    const rows      = strip.stripRows(props.moments.length)
-    const stretches = props.moments.map(moment => learning.stretchesOf(moment))
-    const fills     = props.hues.map(hue => fillsOf(hue))
-    const ticks     = strip.ticksOf(longest)
+  setup: (props) => {
+    const longest = learning.longestOf(props.moments)
+    const rows = strip.stripRows(props.moments.length)
+    const stretches = props.moments.map((moment) => learning.stretchesOf(moment))
+    const fills = props.hues.map((hue) => fillsOf(hue))
+    const ticks = strip.ticksOf(longest)
 
     return () => {
-      const x: Along = press => props.width * press / longest
+      const x: Along = (press) => (props.width * press) / longest
       return (
         <g>
           <defs innerHTML={hatches(props.hues, props.id)} />
           {gridlines(rows, ticks, x)}
           {props.moments.map((moment, n) => {
             const shown = props.picked === null || props.picked === n
-            const band  = () => bands(props.hues[n]!, props.id, n, stretches[n]!, x)
+            const band = () => bands(props.hues[n]!, props.id, n, stretches[n]!, x)
             return (
               <g class={[shown ? 'opacity-100' : 'opacity-20', 'motion-safe:transition-opacity']}>
                 <g class="opacity-20">{band()}</g>
                 <g clip-path={`url(#${props.id}-reveal)`}>{band()}</g>
-                {pin(x(moment.presses), (props.ended & 1 << n) > 0, fills[n]!, rows)}
+                {pin(x(moment.presses), (props.ended & (1 << n)) > 0, fills[n]!, rows)}
               </g>
             )
           })}

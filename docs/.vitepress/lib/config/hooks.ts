@@ -1,11 +1,11 @@
 import type { PageData, SiteConfig, TransformContext } from 'vitepress'
 
-import { Cards }                    from '../cards/render.ts'
+import { Cards } from '../cards/render.ts'
 import { titledHtml, withNotFound } from '../missing/page.ts'
-import { writeCoverage }            from './coverage.ts'
-import { pageHead }                 from './head.ts'
-import type { ProjectFacts }        from './manifest.ts'
-import { withFrontPage }            from './pages.ts'
+import { writeCoverage } from './coverage.ts'
+import { pageHead } from './head.ts'
+import type { ProjectFacts } from './manifest.ts'
+import { withFrontPage } from './pages.ts'
 
 /**
  * Builds the hooks the build runs on each page and once it ends, reading the
@@ -19,8 +19,8 @@ export function pageHooks(facts: ProjectFacts, metaUrl: string) {
   const cards = new Cards(facts, metaUrl)
 
   return {
-    transformHtml     : (html: string, _: string, context: TransformContext) => titledHtml(html, context),
-    transformPageData : (page: PageData) => withFrontPage(page, facts),
+    transformHtml: (html: string, _: string, context: TransformContext) => titledHtml(html, context),
+    transformPageData: (page: PageData) => withFrontPage(page, facts),
 
     buildEnd: async (site: Pick<SiteConfig, 'outDir'>) => {
       await cards.render(site.outDir)
@@ -28,7 +28,7 @@ export function pageHooks(facts: ProjectFacts, metaUrl: string) {
     },
 
     transformHead: (context: TransformContext) => {
-      const pageData    = withNotFound(context.pageData, facts.description)
+      const pageData = withNotFound(context.pageData, facts.description)
       const description = pageData.description || context.description
       cards.add(pageData)
       return pageHead({ ...context, description, pageData }, facts)

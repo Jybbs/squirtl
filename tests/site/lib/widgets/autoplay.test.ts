@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, mount }                          from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { defineComponent, h, nextTick, ref }                 from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 
 import { type Autoplay, type Ticking, useAutoplay } from '../../../../docs/.vitepress/lib/widgets/autoplay.ts'
-import * as browser                                 from '../../common/browser.ts'
+import * as browser from '../../common/browser.ts'
 
 /**
  * Mounts a widget playing a run of `length` beats, recording each call the
@@ -12,36 +12,42 @@ import * as browser                                 from '../../common/browser.t
  * it through.
  */
 async function played(
-  length : number,
-  rest   : boolean = false
-): Promise<{ autoplay: Autoplay, log: string[], sight: browser.Sight, unmount: () => void }> {
-  const sight         = browser.stubSight()
+  length: number,
+  rest: boolean = false
+): Promise<{ autoplay: Autoplay; log: string[]; sight: browser.Sight; unmount: () => void }> {
+  const sight = browser.stubSight()
   const log: string[] = []
-  let at              = 0
+  let at = 0
   let autoplay!: Autoplay
   const ticking: Ticking = {
-    beat   : 100,
-    done   : () => at >= length,
-    finish : () => { log.push('finish') },
-    tick   : () => {
+    beat: 100,
+    done: () => at >= length,
+    finish: () => {
+      log.push('finish')
+    },
+    tick: () => {
       at++
       log.push(`tick ${at}`)
     },
-    ...rest ? {
-      rest    : 500,
-      restart : () => {
-        at = 0
-        log.push('restart')
-      }
-    } : {}
+    ...(rest
+      ? {
+          rest: 500,
+          restart: () => {
+            at = 0
+            log.push('restart')
+          }
+        }
+      : {})
   }
-  const wrapper = mount(defineComponent({
-    setup: () => {
-      const node = ref<HTMLElement>()
-      autoplay = useAutoplay(node, ticking)
-      return () => h('div', { ref: node })
-    }
-  }))
+  const wrapper = mount(
+    defineComponent({
+      setup: () => {
+        const node = ref<HTMLElement>()
+        autoplay = useAutoplay(node, ticking)
+        return () => h('div', { ref: node })
+      }
+    })
+  )
   await nextTick()
   return { autoplay, log, sight, unmount: () => wrapper.unmount() }
 }
@@ -121,11 +127,10 @@ describe('useAutoplay holding and ending', () => {
 })
 
 describe('useAutoplay under reduced motion', () => {
-  test('shows the end once before the widget first shows, and never again as it leaves and '
-     + 'returns', async () => {
+  test('shows the end once before the widget first shows, and never again as it leaves and returns', async () => {
     browser.preference.value = 'reduce'
-    const { log, sight }     = await played(2)
-    const mounted            = [...log]
+    const { log, sight } = await played(2)
+    const mounted = [...log]
 
     sight.show(true)
     sight.show(false)
@@ -135,7 +140,7 @@ describe('useAutoplay under reduced motion', () => {
   })
 
   test('shows the end of a run the reader replays', async () => {
-    browser.preference.value       = 'reduce'
+    browser.preference.value = 'reduce'
     const { autoplay, log, sight } = await played(2, true)
 
     sight.show(true)
@@ -145,7 +150,7 @@ describe('useAutoplay under reduced motion', () => {
   })
 
   test('leaves the widget where the reader left it once the last hold ends', async () => {
-    browser.preference.value       = 'reduce'
+    browser.preference.value = 'reduce'
     const { autoplay, log, sight } = await played(2)
 
     sight.show(true)
@@ -180,7 +185,7 @@ describe('useAutoplay as the reader changes the motion preference', () => {
 
   test('plays on from where the widget stands as the reader turns reduced motion off', async () => {
     browser.preference.value = 'reduce'
-    const { log, sight }     = await played(2)
+    const { log, sight } = await played(2)
 
     sight.show(true)
     browser.preference.value = 'no-preference'

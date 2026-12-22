@@ -1,24 +1,24 @@
-import { useElementVisibility, useTransition }       from '@vueuse/core'
+import { useElementVisibility, useTransition } from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, ref } from 'vue'
 
-import { BEAT, TRAVEL, useMotion }               from '../widgets/motion.ts'
-import { fromMouse }                             from '../widgets/scrub.ts'
-import { useDrawnWidth }                         from '../widgets/width.ts'
-import { type Side, finalsWidth }                from './lanes.ts'
-import { lanesOf }                               from './layout.ts'
-import { legendOf }                              from './legend.ts'
-import { COMMITTED, type Results, groupsOf }     from './results.ts'
+import { BEAT, TRAVEL, useMotion } from '../widgets/motion.ts'
+import { fromMouse } from '../widgets/scrub.ts'
+import { useDrawnWidth } from '../widgets/width.ts'
+import { type Side, finalsWidth } from './lanes.ts'
+import { lanesOf } from './layout.ts'
+import { legendOf } from './legend.ts'
+import { COMMITTED, type Results, groupsOf } from './results.ts'
 
 /**
  * The listeners a side of the figure takes, widening it while a mouse rests on
  * it or it holds focus, and focusing it on a touch.
  */
 export interface SideListeners {
-  onBlur         : () => void
-  onFocus        : () => void
-  onPointerdown  : (event: PointerEvent) => void
-  onPointerenter : (event: PointerEvent) => void
-  onPointerleave : (event: PointerEvent) => void
+  onBlur: () => void
+  onFocus: () => void
+  onPointerdown: (event: PointerEvent) => void
+  onPointerenter: (event: PointerEvent) => void
+  onPointerleave: (event: PointerEvent) => void
 }
 
 /**
@@ -31,32 +31,40 @@ export interface SideListeners {
  *   each side takes.
  */
 function useFold(width: Ref<number>): {
-  finals    : ComputedRef<number>
-  listeners : (side: Side) => SideListeners
-  side      : ComputedRef<Side | null>
+  finals: ComputedRef<number>
+  listeners: (side: Side) => SideListeners
+  side: ComputedRef<Side | null>
 } {
-  const motion  = useMotion()
+  const motion = useMotion()
   const hovered = ref<Side | null>(null)
   const focused = ref<Side | null>(null)
-  const side    = computed(() => hovered.value ?? focused.value)
-  const finals  = useTransition(() => finalsWidth(width.value, side.value), {
-    disabled : computed(() => !motion.value),
-    duration : 2 * BEAT,
-    easing   : TRAVEL
+  const side = computed(() => hovered.value ?? focused.value)
+  const finals = useTransition(() => finalsWidth(width.value, side.value), {
+    disabled: computed(() => !motion.value),
+    duration: 2 * BEAT,
+    easing: TRAVEL
   })
 
   return {
-    finals    : finals,
-    listeners : each => ({
-      onBlur         : () => { focused.value = null },
-      onFocus        : () => { focused.value = each },
-      onPointerdown  : event => {
+    finals: finals,
+    listeners: (each) => ({
+      onBlur: () => {
+        focused.value = null
+      },
+      onFocus: () => {
+        focused.value = each
+      },
+      onPointerdown: (event) => {
         if (event.pointerType === 'touch') (event.currentTarget as HTMLElement).focus()
       },
-      onPointerenter : event => { if (fromMouse(event)) hovered.value = each },
-      onPointerleave : event => { if (fromMouse(event)) hovered.value = null }
+      onPointerenter: (event) => {
+        if (fromMouse(event)) hovered.value = each
+      },
+      onPointerleave: (event) => {
+        if (fromMouse(event)) hovered.value = null
+      }
     }),
-    side : side
+    side: side
   }
 }
 
@@ -70,15 +78,21 @@ function useFold(width: Ref<number>): {
  *   How far each seed's row has traced out and each lane's seeds have risen,
  *   from 0 to 1.
  */
-function useEntrance(seen: Ref<boolean>, seeds: number, lanes: number): {
-  bells : ComputedRef<number>[]
-  rows  : ComputedRef<number>[]
+function useEntrance(
+  seen: Ref<boolean>,
+  seeds: number,
+  lanes: number
+): {
+  bells: ComputedRef<number>[]
+  rows: ComputedRef<number>[]
 } {
-  const motion   = useMotion()
+  const motion = useMotion()
   const disabled = computed(() => !motion.value)
-  const shown    = () => seen.value || disabled.value ? 1 : 0
-  const played   = (count: number, glides: number) => Array.from({ length: count }, (_, n) =>
-    useTransition(shown, { delay: n * BEAT, disabled, duration: 2 * glides * BEAT, easing: TRAVEL }))
+  const shown = () => (seen.value || disabled.value ? 1 : 0)
+  const played = (count: number, glides: number) =>
+    Array.from({ length: count }, (_, n) =>
+      useTransition(shown, { delay: n * BEAT, disabled, duration: 2 * glides * BEAT, easing: TRAVEL })
+    )
 
   return { bells: played(lanes, 1), rows: played(seeds, 2) }
 }
@@ -94,22 +108,22 @@ function useEntrance(seen: Ref<boolean>, seeds: number, lanes: number): {
  *   the listeners each side takes, and the width drawn at.
  */
 export function useComparison(
-  box     : Ref<HTMLElement | undefined>,
-  hatch   : string,
-  results : Results = COMMITTED
+  box: Ref<HTMLElement | undefined>,
+  hatch: string,
+  results: Results = COMMITTED
 ) {
-  const groups   = groupsOf(results)
-  const width    = useDrawnWidth(box, 240)
-  const seen     = useElementVisibility(box, { once: true })
-  const fold     = useFold(width)
-  const entrance = useEntrance(seen, Math.max(0, ...groups.map(group => group.runs.length)), groups.length)
+  const groups = groupsOf(results)
+  const width = useDrawnWidth(box, 240)
+  const seen = useElementVisibility(box, { once: true })
+  const fold = useFold(width)
+  const entrance = useEntrance(seen, Math.max(0, ...groups.map((group) => group.runs.length)), groups.length)
 
   return {
-    drawn     : computed(() => lanesOf(groups, width.value, fold.finals.value)),
-    entrance  : entrance,
-    groups    : groups,
-    legend    : results.random === null ? [] : legendOf(groups, results.random, hatch),
-    listeners : fold.listeners,
-    width     : width
+    drawn: computed(() => lanesOf(groups, width.value, fold.finals.value)),
+    entrance: entrance,
+    groups: groups,
+    legend: results.random === null ? [] : legendOf(groups, results.random, hatch),
+    listeners: fold.listeners,
+    width: width
   }
 }

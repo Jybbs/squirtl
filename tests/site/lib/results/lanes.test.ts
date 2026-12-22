@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import * as lanes   from '../../../../docs/.vitepress/lib/results/lanes.ts'
+import * as lanes from '../../../../docs/.vitepress/lib/results/lanes.ts'
 import * as results from '../../../../docs/.vitepress/lib/results/results.ts'
-import FIXTURE      from './fixtures/results.json' with { type: 'json' }
+import FIXTURE from './fixtures/results.json' with { type: 'json' }
 
 /**
  * The groups of the seven runs the fixture holds.
@@ -28,10 +28,12 @@ describe('finalsWidth', () => {
     [null, 247],
     ['finals', 428],
     ['curves', lanes.LANES.tab]
-  ] as const)('gives the last evaluation of a figure 688 pixels wide, %s widened, %d '
-            + 'pixels', (side, width) => {
-    expect(lanes.finalsWidth(688, side)).toBe(width)
-  })
+  ] as const)(
+    'gives the last evaluation of a figure 688 pixels wide, %s widened, %d pixels',
+    (side, width) => {
+      expect(lanes.finalsWidth(688, side)).toBe(width)
+    }
+  )
 })
 
 describe('oddsLine', () => {
@@ -45,15 +47,23 @@ describe('oddsLine', () => {
   ] as const)('reads odds against %s across %j as %s, worded %s', (against, interval, verdict, word) => {
     const line = lanes.oddsLine({ interval, runs: [2, 2], value: 0.5 }, against, 10, 20)
 
-    expect([line.label.text, line.verdict, line.word.text])
-      .toStrictEqual([`VS ${against.toUpperCase()}`, verdict, word])
+    expect([line.label.text, line.verdict, line.word.text]).toStrictEqual([
+      `VS ${against.toUpperCase()}`,
+      verdict,
+      word
+    ])
   })
 })
 
 describe('oddsOf', () => {
   it('places the odds, their interval, and even odds along a track from 0 to 100%', () => {
     expect(lanes.oddsOf({ interval: [0.25, 0.75], runs: [2, 2], value: 0.6 }, 100, 8, 40)).toStrictEqual({
-      at: 124, even: 120, interval: [110, 130], wide: 40, x: 100, y: 8
+      at: 124,
+      even: 120,
+      interval: [110, 130],
+      wide: 40,
+      x: 100,
+      y: 8
     })
   })
 

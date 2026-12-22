@@ -1,8 +1,8 @@
 import { type ComputedRef, type Ref, computed, ref } from 'vue'
 
 import { type Band, cellAt, useBand } from '../../widgets/band.ts'
-import { type Scrub, useScrub }       from '../../widgets/scrub.ts'
-import * as step                      from '../step.ts'
+import { type Scrub, useScrub } from '../../widgets/scrub.ts'
+import * as step from '../step.ts'
 
 /**
  * The positions the sheet stands at, one to each frame of each step.
@@ -15,10 +15,10 @@ const CELLS = step.STEPS.length * step.FRAMES
  * cell on.
  */
 export interface StepPlayback {
-  at    : Ref<number>
-  band  : Band
-  scrub : Scrub
-  where : ComputedRef<ReturnType<typeof step.cellOf>>
+  at: Ref<number>
+  band: Band
+  scrub: Scrub
+  where: ComputedRef<ReturnType<typeof step.cellOf>>
 }
 
 /**
@@ -27,25 +27,35 @@ export interface StepPlayback {
  * picks.
  */
 export function useStepPlayback(box: Ref<HTMLElement | undefined>, label: string): StepPlayback {
-  const at    = ref(CELLS - 1)
+  const at = ref(CELLS - 1)
   const where = computed(() => step.cellOf(at.value))
-  const scrub = useScrub(box, {
-    beat   : () => where.value.f === step.FRAMES ? step.TEMPO.rest : step.TEMPO.tick,
-    done   : () => false,
-    finish : () => { at.value = CELLS - 1 },
-    tick   : () => { at.value = (at.value + 1) % CELLS }
-  }, {
-    at,
-    count    : CELLS,
-    describe : position => step.describe(position),
-    label,
-    page     : step.FRAMES,
-    seek     : position => { at.value = position }
-  })
+  const scrub = useScrub(
+    box,
+    {
+      beat: () => (where.value.f === step.FRAMES ? step.TEMPO.rest : step.TEMPO.tick),
+      done: () => false,
+      finish: () => {
+        at.value = CELLS - 1
+      },
+      tick: () => {
+        at.value = (at.value + 1) % CELLS
+      }
+    },
+    {
+      at,
+      count: CELLS,
+      describe: (position) => step.describe(position),
+      label,
+      page: step.FRAMES,
+      seek: (position) => {
+        at.value = position
+      }
+    }
+  )
 
-  const band = useBand(scrub, event => {
+  const band = useBand(scrub, (event) => {
     const [f, s] = cellAt(event, step.FRAMES, step.STEPS.length)
-    at.value     = s * step.FRAMES + f
+    at.value = s * step.FRAMES + f
   })
 
   return { at, band, scrub, where }

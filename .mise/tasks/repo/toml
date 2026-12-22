@@ -1,0 +1,5 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Validate every TOML file in the checkout with Taplo"
+
+git ls-files --cached --others --exclude-standard -z -- '*.toml' | xargs -0 taplo check
+taplo check - < .mise/mise.lock

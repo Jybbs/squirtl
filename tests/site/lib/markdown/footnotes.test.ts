@@ -1,11 +1,12 @@
 import { createMarkdownRenderer } from 'vitepress'
-import { describe, expect, it }   from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { footnotes }     from '../../../../docs/.vitepress/lib/markdown/footnotes.ts'
+import { footnotes } from '../../../../docs/.vitepress/lib/markdown/footnotes.ts'
 import { freshRenderer } from '../../common/markdown.ts'
 
-const MNIH = '[^mnih2015]: Mnih et al. 2015. "Human." *Nature* 518(7540): 529–533. '
-           + '<https://doi.org/10.1038/nature14236>'
+const MNIH =
+  '[^mnih2015]: Mnih et al. 2015. "Human." *Nature* 518(7540): 529–533. ' +
+  '<https://doi.org/10.1038/nature14236>'
 const PARDO = '[^pardo2018]: Pardo et al. 2018. "Time." arXiv:1. <https://arxiv.org/abs/1>'
 
 /**
@@ -39,8 +40,8 @@ describe('the markers', () => {
     expect(html).toContain('href="#footnote-pardo2018" id="footnote-ref-pardo2018:1">')
     expect(html).not.toContain('[1:1]')
     expect(html).toContain(
-        '<a aria-label="Back to citation 2 of source 1" class="footnote-backref" '
-      + 'href="#footnote-ref-pardo2018:1">'
+      '<a aria-label="Back to citation 2 of source 1" class="footnote-backref" ' +
+        'href="#footnote-ref-pardo2018:1">'
     )
   })
 
@@ -54,7 +55,7 @@ describe('the markers', () => {
 
   it('draws adjacent markers as one run, a link for each numeral around one hidden slab', async () => {
     const html = await rendered(`One.[^mnih2015][^pardo2018]\n\n${MNIH}\n\n${PARDO}\n`)
-    const run  = html.slice(html.indexOf('footnote-run'), html.indexOf('</p>'))
+    const run = html.slice(html.indexOf('footnote-run'), html.indexOf('</p>'))
 
     expect(count(run, 'footnote-run')).toBe(1)
     expect(count(run, 'class="footnote-pane"')).toBe(2)
@@ -74,7 +75,7 @@ describe('the markers', () => {
 
 describe('the definitions', () => {
   it('splits a definition into its opener, name line, paragraph, and ways back', async () => {
-    const html  = await rendered(`One.[^mnih2015] Two.[^mnih2015]\n\n${MNIH}\n`)
+    const html = await rendered(`One.[^mnih2015] Two.[^mnih2015]\n\n${MNIH}\n`)
     const entry = html.slice(html.indexOf('<li id="footnote-mnih2015"'), html.indexOf('</li>'))
 
     expect(entry).toMatch(
@@ -90,19 +91,24 @@ describe('the definitions', () => {
     expect(html).toContain('doi.org/<wbr>10.1038/<wbr>nature14236</span>')
   })
 
-  it('writes the name line and an address with their markup escaped, and leaves a written link as '
-   + 'written', async () => {
-    const html = await rendered(
-        'One.[^smith2020]\n\n[^smith2020]: Smith & Jones 2020. "T." [The page](https://a.example/b/c). '
-      + '<https://a.example/d?e=1&f=2>\n'
-    )
+  it(
+    'writes the name line and an address with their markup escaped, and leaves a written link as ' +
+      'written',
+    async () => {
+      const html = await rendered(
+        'One.[^smith2020]\n\n[^smith2020]: Smith & Jones 2020. "T." [The page](https://a.example/b/c). ' +
+          '<https://a.example/d?e=1&f=2>\n'
+      )
 
-    expect(html).toContain('<strong class="footnote-name">Smith &amp; Jones 2020.</strong>')
-    expect(html).toContain('d?e=1&amp;f=2</span>')
-    expect(count(html, 'footnote-address')).toBe(1)
-    expect(html).toContain('>The page</a>')
-  })
+      expect(html).toContain('<strong class="footnote-name">Smith &amp; Jones 2020.</strong>')
+      expect(html).toContain('d?e=1&amp;f=2</span>')
+      expect(count(html, 'footnote-address')).toBe(1)
+      expect(html).toContain('>The page</a>')
+    }
+  )
+})
 
+describe('footnote lists', () => {
   it('holds the list on the phone, with its art hidden from the accessibility tree', async () => {
     const html = await rendered(`One.[^mnih2015]\n\n${MNIH}\n`)
 

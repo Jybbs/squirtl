@@ -10,8 +10,10 @@ function pixels(glyph: Glyph, className: string): string {
   const rects = runsAt(glyph).map(
     ({ width, x, y }) => `<rect x="${x}" y="${y}" width="${width}" height="1"/>`
   )
-  return `<svg class="${className}" viewBox="0 0 ${TILE} ${TILE}" shape-rendering="crispEdges">`
-       + `${rects.join('')}</svg>`
+  return (
+    `<svg class="${className}" viewBox="0 0 ${TILE} ${TILE}" shape-rendering="crispEdges">` +
+    `${rects.join('')}</svg>`
+  )
 }
 
 const CURSOR = [
@@ -35,7 +37,7 @@ const TAG = /<details(?:\s[^>]*)?>|<summary>(.*?)<\/summary>|<\/details>/gu
  * whole on GitHub.
  */
 export function foldCursors(md: MarkdownRenderer) {
-  md.core.ruler.push('fold-cursors', state => {
+  md.core.ruler.push('fold-cursors', (state) => {
     const folds: boolean[] = []
     for (const token of state.tokens) {
       if (token.type !== 'html_block') continue

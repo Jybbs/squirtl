@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount }                               from '@vue/test-utils'
+import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick }                                        from 'vue'
+import { nextTick } from 'vue'
 
-import * as seam    from '../../../../../docs/.vitepress/lib/identity/seam.ts'
+import * as seam from '../../../../../docs/.vitepress/lib/identity/seam.ts'
 import * as browser from '../../../common/browser.ts'
-import * as input   from '../../../common/input.ts'
+import * as input from '../../../common/input.ts'
 
 const { IdentityLogo } = await import('../../../../../docs/.vitepress/theme/components/identity/logo.tsx')
 
@@ -25,19 +25,18 @@ const seamOf = (wrapper: Awaited<ReturnType<typeof browser.shown>>): string =>
  * Reads the entry each ground's key rings.
  */
 const ringed = (wrapper: Awaited<ReturnType<typeof browser.shown>>): string[] =>
-  wrapper.findAll('.identity-entry[data-on="true"]').map(entry => entry.find('.text-small').text())
+  wrapper.findAll('.identity-entry[data-on="true"]').map((entry) => entry.find('.text-small').text())
 
 describe('IdentityLogo', () => {
   it('draws the logo on both grounds over a key to the trail on each', async () => {
     const wrapper = await browser.shown(IdentityLogo)
 
     expect([
-      wrapper.findAll('.identity-ground-mark').map(ground => ground.attributes('data-scheme')),
+      wrapper.findAll('.identity-ground-mark').map((ground) => ground.attributes('data-scheme')),
       wrapper.findAll('.identity-entry').length
     ]).toStrictEqual([['light', 'dark'], 8])
     expect(wrapper.text()).toBePublishedProse()
   })
-
 })
 
 describe('IdentityLogo’s playback', () => {
@@ -53,23 +52,24 @@ describe('IdentityLogo’s playback', () => {
     expect([held, seamOf(wrapper)]).toStrictEqual(['50%', `${seam.NUDGE[2]}%`])
   })
 
-  it('lights the trail a dot a beat on each ground from the first, the key ringing the oldest '
-   + 'third', async () => {
+  it('lights the trail a dot a beat on each ground from the first, the key ringing the oldest third', async () => {
     const wrapper = await browser.shown(IdentityLogo)
-    const lit     = () =>
-      wrapper.findAll('.identity-dot').filter(dot => dot.attributes('opacity') === '1').length
+    const lit = () =>
+      wrapper.findAll('.identity-dot').filter((dot) => dot.attributes('opacity') === '1').length
 
     const first = lit()
     vi.advanceTimersByTime(seam.TEMPO.fill)
     await nextTick()
 
-    expect([lit() - first, ringed(wrapper)])
-      .toStrictEqual([2, ['The first third, oldest', 'The first third, oldest']])
+    expect([lit() - first, ringed(wrapper)]).toStrictEqual([
+      2,
+      ['The first third, oldest', 'The first third, oldest']
+    ])
   })
 
   it('starts the trail over from its first dot once it has rested after the last', async () => {
     const wrapper = await browser.shown(IdentityLogo)
-    const unlit   = () => wrapper.findAll('.identity-dot[opacity="0.12"]').length
+    const unlit = () => wrapper.findAll('.identity-dot[opacity="0.12"]').length
     const opening = unlit()
 
     vi.advanceTimersByTime(seam.FILLED.length * seam.TEMPO.fill)
@@ -80,23 +80,28 @@ describe('IdentityLogo’s playback', () => {
 
     expect([whole, unlit()]).toStrictEqual([0, opening])
   })
-
 })
 
 describe('IdentityLogo’s stillness and keys', () => {
-  it('stands the seam where it settles and the trail whole under reduced motion, the key ringing the dot '
-   + 'still ahead', async () => {
-    browser.preference.value = 'reduce'
-    const wrapper            = await browser.shown(IdentityLogo)
+  it(
+    'stands the seam where it settles and the trail whole under reduced motion, the key ringing the dot ' +
+      'still ahead',
+    async () => {
+      browser.preference.value = 'reduce'
+      const wrapper = await browser.shown(IdentityLogo)
 
-    expect([seamOf(wrapper), wrapper.findAll('.identity-dot[opacity="0.12"]').length, ringed(wrapper)])
-      .toStrictEqual(['50%', 0, ['The dot still ahead', 'The dot still ahead']])
-  })
+      expect([
+        seamOf(wrapper),
+        wrapper.findAll('.identity-dot[opacity="0.12"]').length,
+        ringed(wrapper)
+      ]).toStrictEqual(['50%', 0, ['The dot still ahead', 'The dot still ahead']])
+    }
+  )
 
   it('moves the seam where the arrow keys take it, reading the share on each ground', async () => {
     browser.preference.value = 'reduce'
-    const wrapper            = await browser.shown(IdentityLogo)
-    const thumb              = wrapper.findAll('[role="slider"]')[0]!
+    const wrapper = await browser.shown(IdentityLogo)
+    const thumb = wrapper.findAll('[role="slider"]')[0]!
 
     await input.pressKeys(thumb, 'ArrowRight')
     await nextTick()

@@ -11,13 +11,13 @@ import type { MarkdownRenderer } from 'vitepress'
  * backticks, which this rule drops.
  */
 export function githubMath(md: MarkdownRenderer) {
-  md.core.ruler.after('block', 'github-math-block', state => {
+  md.core.ruler.after('block', 'github-math-block', (state) => {
     for (const token of state.tokens) {
       if (token.type === 'fence' && token.info.trim() === 'math') token.type = 'math_block'
     }
   })
-  md.core.ruler.after('inline', 'github-math-inline', state => {
-    for (const token of state.tokens.flatMap(block => block.children ?? [])) {
+  md.core.ruler.after('inline', 'github-math-inline', (state) => {
+    for (const token of state.tokens.flatMap((block) => block.children ?? [])) {
       if (token.type !== 'math_inline' || !/^`[^`]+`$/u.test(token.content)) continue
       token.content = token.content.slice(1, -1)
     }

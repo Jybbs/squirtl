@@ -1,7 +1,7 @@
-import { clamp }                                               from '@vueuse/core'
+import { clamp } from '@vueuse/core'
 import { type HTMLAttributes, type PropType, defineComponent } from 'vue'
 
-import type { Band }  from '../../../lib/widgets/band.ts'
+import type { Band } from '../../../lib/widgets/band.ts'
 import type { Scrub } from '../../../lib/widgets/scrub.ts'
 
 /**
@@ -9,9 +9,9 @@ import type { Scrub } from '../../../lib/widgets/scrub.ts'
  * the ones every slider's control and thumb take.
  */
 export interface Parts {
-  control : HTMLAttributes['class']
-  root    : HTMLAttributes['class']
-  thumb   : HTMLAttributes['class']
+  control: HTMLAttributes['class']
+  root: HTMLAttributes['class']
+  thumb: HTMLAttributes['class']
 }
 
 /**
@@ -19,9 +19,9 @@ export interface Parts {
  * control taking no text selection as a pointer drags across it.
  */
 export const OVER: Parts = {
-  control : 'absolute inset-0 select-none',
-  root    : 'absolute inset-0',
-  thumb   : 'absolute inset-0'
+  control: 'absolute inset-0 select-none',
+  root: 'absolute inset-0',
+  thumb: 'absolute inset-0'
 }
 
 /**
@@ -29,9 +29,9 @@ export const OVER: Parts = {
  * thumb laid over the drawing and its ring following the drawing's corners.
  */
 export const AROUND: Parts = {
-  control : 'select-none',
-  root    : 'relative',
-  thumb   : 'absolute inset-0 rounded-1'
+  control: 'select-none',
+  root: 'relative',
+  thumb: 'absolute inset-0 rounded-1'
 }
 
 /**
@@ -41,8 +41,8 @@ export const AROUND: Parts = {
  * through to the drawing.
  */
 export const SCRUB_PARTS = {
-  control : 'cursor-ew-resize touch-pan-y',
-  thumb   : 'focus-ring pointer-events-none'
+  control: 'cursor-ew-resize touch-pan-y',
+  thumb: 'focus-ring pointer-events-none'
 }
 
 /**
@@ -50,11 +50,11 @@ export const SCRUB_PARTS = {
  * control, and a ringed thumb centered on the end of the fill.
  */
 const BAR = {
-  control : 'relative h-6 select-none',
-  fill    : 'absolute top-1/2 left-0 h-1 -translate-y-1/2 rounded-full bg-denim-mark',
-  root    : 'relative',
-  thumb   : 'absolute top-1/2 size-4 -translate-1/2 rounded-full border-ring border-lift bg-denim-mark',
-  track   : 'absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-rule'
+  control: 'relative h-6 select-none',
+  fill: 'absolute top-1/2 left-0 h-1 -translate-y-1/2 rounded-full bg-denim-mark',
+  root: 'relative',
+  thumb: 'absolute top-1/2 size-4 -translate-1/2 rounded-full border-ring border-lift bg-denim-mark',
+  track: 'absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-rule'
 }
 
 /**
@@ -68,31 +68,32 @@ export const Slider = defineComponent({
   name: 'Slider',
 
   props: {
-    at    : { default: null, type: Number as PropType<number | null> },
-    band  : { default: null, type: Object as PropType<Band | null> },
-    parts : { default: () => BAR, type: Object as PropType<Parts> },
-    scrub : { required: true, type: Object as PropType<Scrub> }
+    at: { default: null, type: Number as PropType<number | null> },
+    band: { default: null, type: Object as PropType<Band | null> },
+    parts: { default: () => BAR, type: Object as PropType<Parts> },
+    scrub: { required: true, type: Object as PropType<Scrub> }
   },
 
-  setup: (props, { slots }) => () => {
-    const { at, band, parts, scrub } = props
-    const along                      = at === null ? null : `${100 * clamp(scrub.shareOf(at), 0, 1)}%`
+  setup:
+    (props, { slots }) =>
+    () => {
+      const { at, band, parts, scrub } = props
+      const along = at === null ? null : `${100 * clamp(scrub.shareOf(at), 0, 1)}%`
 
-    return (
-      <div {...scrub.root.value} class={parts.root}>
-        <div {...(band ?? scrub).control.value} class={[SCRUB_PARTS.control, parts.control]}>
-          {along === null ? slots.default?.() : [
-            <span class={BAR.track} />,
-            <span class={BAR.fill} style={{ width: along }} />
-          ]}
+      return (
+        <div {...scrub.root.value} class={parts.root}>
+          <div {...(band ?? scrub).control.value} class={[SCRUB_PARTS.control, parts.control]}>
+            {along === null
+              ? slots.default?.()
+              : [<span class={BAR.track} />, <span class={BAR.fill} style={{ width: along }} />]}
+          </div>
+          <div
+            {...scrub.thumb.value}
+            class={[SCRUB_PARTS.thumb, parts.thumb]}
+            ref={band?.thumb}
+            style={along === null ? undefined : { left: along }}
+          />
         </div>
-        <div
-          {...scrub.thumb.value}
-          class={[SCRUB_PARTS.thumb, parts.thumb]}
-          ref={band?.thumb}
-          style={along === null ? undefined : { left: along }}
-        />
-      </div>
-    )
-  }
+      )
+    }
 })

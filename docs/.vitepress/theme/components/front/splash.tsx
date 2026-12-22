@@ -1,4 +1,4 @@
-import { useData }              from 'vitepress'
+import { useData } from 'vitepress'
 import { defineComponent, ref } from 'vue'
 
 import { useSky } from '../../../lib/front/sky/splash.ts'
@@ -10,8 +10,8 @@ import { useSky } from '../../../lib/front/sky/splash.ts'
  * motion.
  */
 export const Splash = defineComponent({
-  name  : 'Splash',
-  setup : () => {
+  name: 'Splash',
+  setup: () => {
     const canvas = ref<HTMLCanvasElement>()
     useSky(canvas, useData().isDark)
 

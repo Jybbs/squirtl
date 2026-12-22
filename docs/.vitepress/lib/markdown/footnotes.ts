@@ -3,9 +3,9 @@ import type { MarkdownRenderer } from 'vitepress'
 import { BACK_ARROW, PHONE_ART, cell, lone, opener } from '../drawing/phone.ts'
 
 type RuleState = Parameters<Parameters<MarkdownRenderer['core']['ruler']['push']>[1]>[0]
-type Token     = RuleState['tokens'][number]
+type Token = RuleState['tokens'][number]
 
-const SOURCE_KEY  = /^[a-z]+\d{4}[a-z]?$/u
+const SOURCE_KEY = /^[a-z]+\d{4}[a-z]?$/u
 const WORD_JOINER = '⁠'
 
 /**
@@ -43,11 +43,13 @@ function runs(state: RuleState) {
     if (block.type !== 'inline' || !block.children) continue
 
     const children: Token[] = []
-    const held: Token[]     = []
+    const held: Token[] = []
     const flush = () => {
       if (held.length === 0) return
       const numbers = held.map(({ meta }) => meta.id + 1)
-      held.forEach((token, position) => { token.meta.run = { numbers, position } })
+      held.forEach((token, position) => {
+        token.meta.run = { numbers, position }
+      })
       children.push(
         raw(state, 'html_inline', `<span class="footnote-run">${WORD_JOINER}`),
         ...held.splice(0),
@@ -108,18 +110,18 @@ function nameLine(state: RuleState, inline?: Token): Token[] {
  */
 function entries(state: RuleState) {
   const tokens: Token[] = []
-  let   keyed  = false
-  let   opened: Token[] | null = null
+  let keyed = false
+  let opened: Token[] | null = null
 
   for (const token of state.tokens) {
     if (token.type === 'footnote_open') {
       tokens.push(token, raw(state, 'html_block', opener(token.meta.id + 1)))
-      keyed  = SOURCE_KEY.test(token.meta.label ?? '')
+      keyed = SOURCE_KEY.test(token.meta.label ?? '')
       opened = []
     } else if (token.type === 'footnote_close') {
-      const held    = opened!
-      const backs   = held.filter(({ type }) => type === 'footnote_anchor')
-      const blocks  = held.filter(({ type }) => type !== 'footnote_anchor')
+      const held = opened!
+      const backs = held.filter(({ type }) => type === 'footnote_anchor')
+      const blocks = held.filter(({ type }) => type !== 'footnote_anchor')
       const inlines = blocks.filter(({ type }) => type === 'inline')
 
       for (const inline of inlines) breakAddresses(state, inline)
@@ -152,26 +154,30 @@ export function footnotes(md: MarkdownRenderer) {
   rules.footnote_anchor_name = (tokens, index) => anchored(md, tokens[index]!)
 
   rules.footnote_ref = (tokens, index) => {
-    const token  = tokens[index]!
+    const token = tokens[index]!
     const { id, run } = token.meta
     const number = id + 1
-    const mark   = run?.numbers.length > 1 ? cell(number, run.numbers, run.position) : lone(number)
-    const name   = anchored(md, token)
-    return `<sup class="footnote-ref"><a aria-label="Source ${number}" href="#footnote${name}" `
-         + `id="footnote-ref${name}${repeat(token)}">${mark}</a></sup>`
+    const mark = run?.numbers.length > 1 ? cell(number, run.numbers, run.position) : lone(number)
+    const name = anchored(md, token)
+    return (
+      `<sup class="footnote-ref"><a aria-label="Source ${number}" href="#footnote${name}" ` +
+      `id="footnote-ref${name}${repeat(token)}">${mark}</a></sup>`
+    )
   }
 
   rules.footnote_anchor = (tokens, index) => {
     const token = tokens[index]!
     const { id, subId } = token.meta
-    return `<a aria-label="Back to citation ${subId + 1} of source ${id + 1}" class="footnote-backref" `
-         + `href="#footnote-ref${anchored(md, token)}${repeat(token)}">${BACK_ARROW}</a>`
+    return (
+      `<a aria-label="Back to citation ${subId + 1} of source ${id + 1}" class="footnote-backref" ` +
+      `href="#footnote-ref${anchored(md, token)}${repeat(token)}">${BACK_ARROW}</a>`
+    )
   }
 
   rules.footnote_block_open = () =>
-      '<hr class="footnotes-sep"><section class="footnotes footnote-snap"><div class="footnote-phone">'
-    + `<div aria-hidden="true" class="footnote-phone-art">${PHONE_ART}</div>`
-    + '<div class="footnote-phone-body"><div class="footnote-phone-glass"><ol class="footnotes-list">\n'
+    '<hr class="footnotes-sep"><section class="footnotes footnote-snap"><div class="footnote-phone">' +
+    `<div aria-hidden="true" class="footnote-phone-art">${PHONE_ART}</div>` +
+    '<div class="footnote-phone-body"><div class="footnote-phone-glass"><ol class="footnotes-list">\n'
 
   rules.footnote_block_close = () => '</ol></div></div></div></section>\n'
 
