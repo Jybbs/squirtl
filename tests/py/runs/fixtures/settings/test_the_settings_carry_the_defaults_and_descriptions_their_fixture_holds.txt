@@ -192,6 +192,13 @@
           ],
           "description": "The least and the most a window moves forward, each a multiple of\n`window`, between which each move draws uniformly, whose default is the\nincrease multipliers of Mhammedi and Cohan's Table 8."
         },
+        "growth": {
+          "default": 0.0,
+          "description": "The multiple of the presses between a window's latest start and its\nsegment's end that a move back scales by where it exceeds `window`, as\nTCP's slow start in Jacobson 1988 grows its congestion window with the\nwindow it has, whose default of 0 keeps every move back a multiple of\n`window`.",
+          "minimum": 0,
+          "title": "Growth",
+          "type": "number"
+        },
         "multiplier": {
           "default": 2.0,
           "description": "The multiple of the moving average of successful lengths an episode\nfrom a start takes before `buffer` and then truncates, whose default is\nthe early termination multiplier of Mhammedi and Cohan's Table 8.",

@@ -8,6 +8,8 @@ demonstration, covering:
   of the window drawn between the bounds the settings give, held between
   the bedroom and the segment's end, and the count starting again after
   each move
+- A move back scaling with the steps the window has covered at a growth
+  above 0
 - A segment solved at the bedroom once its share reaches the completion
   share, leaving the windows of the rest, and no window once every one is
 - An episode drawn before its window's last move left out of the share
@@ -203,6 +205,39 @@ def test_a_window_moves_by_a_multiple_of_the_window_between_its_bounds():
         latest.append(curriculum.segments[1].latest)
 
     assert latest == [80, 70, 80]
+
+
+@mark.parametrize(
+    ("growth", "latest"),
+    [
+        param(0.0, [80, 70, 60, 50, 60], id="none"),
+        param(0.5, [80, 70, 60, 45, 55], id="half-the-steps-covered"),
+        param(1.0, [80, 70, 50, 10, 20], id="all-the-steps-covered")
+    ]
+)
+def test_a_move_back_grows_with_the_steps_the_window_has_covered(
+    growth : float,
+    latest : list[int]
+):
+    """
+    Asserts that a move back scales by the larger of the window and `growth`
+    times the steps between the latest start and the segment's end, so a
+    growth of 0 moves by the window each time, whereas a move forward scales
+    by the window at any growth.
+    """
+    curriculum = build(
+        back    = (1.0, 1.0),
+        forward = (1.0, 1.0),
+        growth  = growth,
+        window  = 10
+    )
+    moved = []
+
+    for outcome in (True, True, True, True, False):
+        attempt(curriculum, 1, *[outcome] * 4)
+        moved.append(curriculum.segments[1].latest)
+
+    assert moved == latest
 
 
 def test_a_window_moving_back_stops_at_the_bedroom():

@@ -175,7 +175,8 @@ class Curriculum:
         if segment.latest == 0 and share >= settings.completion:
             latest, solved = 0, True
         elif share >= settings.required:
-            move           = self.generator.uniform(*settings.back) * settings.window
+            scale          = settings.scale(segment.end - segment.latest)
+            move           = self.generator.uniform(*settings.back) * scale
             latest, solved = max(0, segment.latest - round(move)), False
         else:
             move           = self.generator.uniform(*settings.forward) * settings.window

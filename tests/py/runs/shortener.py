@@ -365,24 +365,29 @@ def test_shortened_presses_in_another_flag_order_or_short_of_the_goal_raise(
 
 
 @mark.parametrize(
-    ("end", "recent", "steps"),
+    ("end", "growth", "recent", "steps"),
     [
-        param(0, 32, 32, id="one-press"),
-        param(0, 4, 4, id="one-press-in-a-smaller-batch"),
-        param(1, 32, 112, id="two-presses"),
-        param(26, 32, 1296, id="the-first-and-last-batches-cost-more"),
-        param(27, 32, 1365.12, id="the-quadratic-estimate-costs-more"),
-        param(500, 32, 328_000, id="a-long-segment"),
-        param(1000, 32, 1_296_000, id="twice-as-long")
+        param(0, 0, 32, 32, id="one-press"),
+        param(0, 0, 4, 4, id="one-press-in-a-smaller-batch"),
+        param(1, 0, 32, 112, id="two-presses"),
+        param(26, 0, 32, 1296, id="the-first-and-last-batches-cost-more"),
+        param(27, 0, 32, 1365.12, id="the-quadratic-estimate-costs-more"),
+        param(500, 0, 32, 328_000, id="a-long-segment"),
+        param(1000, 0, 32, 1_296_000, id="twice-as-long"),
+        param(1, 1, 32, 112, id="two-presses-while-growing"),
+        param(26, 1, 32, 2664, id="three-batches-while-growing"),
+        param(500, 1, 32, 59_806.25, id="a-long-segment-while-growing")
     ]
 )
 def test_the_steps_a_curriculum_trains_cover_the_first_and_last_batches(
     end    : int,
+    growth : float,
     recent : int,
     steps  : float
 ):
     """
     Asserts that the first and last batches bound the estimate from below
-    until the quadratic cost of moving the window exceeds them.
+    until the cost of moving the window exceeds them, which is quadratic in
+    the segment's end at a growth of 0 and summed batch by batch above it.
     """
-    assert CurriculumSettings(recent=recent).steps(end) == approx(steps)
+    assert CurriculumSettings(growth=growth, recent=recent).steps(end) == approx(steps)

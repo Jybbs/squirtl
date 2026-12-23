@@ -219,6 +219,13 @@ Each of these exits 1 before any directory is made:
 │                               move draws uniformly, whose default is the     │
 │                               increase multipliers of Mhammedi and Cohan's   │
 │                               Table 8. [default: (0.5, 1.0)]                 │
+│ --curriculum.growth FLOAT     The multiple of the presses between a window's │
+│                               latest start and its segment's end that a move │
+│                               back scales by where it exceeds window, as     │
+│                               TCP's slow start in Jacobson 1988 grows its    │
+│                               congestion window with the window it has,      │
+│                               whose default of 0 keeps every move back a     │
+│                               multiple of window. [default: 0.0]             │
 │ --curriculum.multiplier       The multiple of the moving average of          │
 │   FLOAT                       successful lengths an episode from a start     │
 │                               takes before buffer and then truncates, whose  │

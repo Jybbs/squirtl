@@ -213,7 +213,9 @@ class Trained(RunListing):
     def read(cls, directory: Path) -> Self | None:
         """
         Reads what the run `directory` holds measured, or `None` where it
-        searched rather than trained an agent.
+        searched rather than trained an agent, or where no lane takes it,
+        meaning a run at a `--curriculum.growth` above 0 and a run along a
+        demonstration to `EVENT_GOT_POKEDEX`, each still validated.
 
         Raises:
             FileNotFoundError: Where `directory` holds no record.
@@ -267,6 +269,11 @@ class Trained(RunListing):
                 f"{run.settings.agent.algorithm.name} whose episodes at the most "
                 "likely action do not match its agent"
             )
+
+        if run.settings.curriculum.growth or (
+            demonstration and run.settings.environment.goal is Event.EVENT_GOT_POKEDEX
+        ):
+            return None
 
         return cls.of(
             run,

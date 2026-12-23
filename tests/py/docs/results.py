@@ -7,6 +7,7 @@ Pins what `Results` reads from the run directories under
   curriculum across its runs, and random presses' share across every seed
 - The curriculum's runs set against the same agent's runs from the bedroom
 - A missing folder, which holds no run, and a search, which no lane holds
+- A run comparing the curriculum's growth, which no lane holds either
 - A step recorded both before and under a protocol scored once
 - Every estimate holding whatever order the runs' names list in
 - A run reading another cartridge than the default path, following a
@@ -92,6 +93,53 @@ def recorded(
     )
 
     return Path(folder)
+
+
+@mark.parametrize(
+    ("curriculum", "goal", "drawn"),
+    [
+        param({"growth": 1}, "EVENT_GOT_STARTER", False, id="growing"),
+        param(
+            {"demonstration": "data/runs/a"},
+            "EVENT_GOT_POKEDEX",
+            False,
+            id = "along-to-the-pokedex"
+        ),
+        param(
+            {"demonstration": "data/runs/a"},
+            "EVENT_GOT_STARTER",
+            True,
+            id = "along-to-the-starter"
+        ),
+        param({},            "EVENT_GOT_POKEDEX", True,  id="bedroom-to-the-pokedex")
+    ]
+)
+def test_the_lanes_leave_out_each_run_comparing_the_curriculums_growth(
+    checkout   : Callable[[Mapping[str, str]], None],
+    curriculum : Mapping[str, object],
+    drawn      : bool,
+    goal       : str
+):
+    """
+    Asserts that no lane takes a run whose windows grow, or one following a
+    demonstration to the Pokédex, while a run along a demonstration to the
+    starter and a run from the bedroom to the Pokédex each keep theirs.
+    """
+    settings = RunSettings.model_validate(
+        {
+            "curriculum"  : curriculum,
+            "agent"       : {"algorithm": Algorithm.PPO},
+            "environment" : {"goal": goal}
+        }
+    )
+    folder = recorded(
+        checkout = checkout,
+        rewards  = [1.0],
+        second   = 1,
+        settings = settings
+    )
+
+    assert (Trained.read(folder) is not None) is drawn
 
 
 def test_a_missing_folder_holds_no_run(checkout: Callable[[Mapping[str, str]], None]):
