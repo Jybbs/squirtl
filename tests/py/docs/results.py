@@ -101,6 +101,39 @@ def recorded(
     return Path(folder)
 
 
+@mark.parametrize(
+    "curriculum",
+    [
+        param(
+            CurriculumSettings(forward=(0.01, 0.01)),
+            id = "following-no-demonstration"
+        ),
+        param(
+            CurriculumSettings(
+                demonstration = Path("data/runs/demo"),
+                forward       = (0.01, 0.03)
+            ),
+            id = "its-largest-draw-moving-a-step"
+        ),
+        param(
+            CurriculumSettings(
+                demonstration = Path("data/runs/demo"),
+                forward       = (0.04, 0.04)
+            ),
+            id = "moving-one-step"
+        )
+    ]
+)
+def test_a_curriculum_outside_the_held_window_rule_holds_no_windows(
+    curriculum: CurriculumSettings
+):
+    """
+    Asserts that `holds_windows` refuses a curriculum following no
+    demonstration or one whose `forward` range can move a window forward.
+    """
+    assert not holds_windows(curriculum)
+
+
 def test_a_held_window_run_stays_out_of_results_and_still_validates(
     checkout: Callable[[Mapping[str, str]], None]
 ):
@@ -792,6 +825,48 @@ def test_window_comparison_refuses_ppo_runs_ending_at_more_than_one_goal(
     )
 
     with raises(ValueError, match="end at EVENT_GOT_POKEDEX, EVENT_GOT_STARTER"):
+        WindowComparison.read()
+
+
+@mark.parametrize(
+    "curriculum",
+    [
+        param(CurriculumSettings(), id="from-the-bedroom"),
+        param(
+            CurriculumSettings(demonstration=Path("data/runs/demo")),
+            id = "moving-windows"
+        ),
+        param(
+            CurriculumSettings(
+                demonstration = Path("data/runs/demo"),
+                forward       = (0.01, 0.01)
+            ),
+            id = "held-windows"
+        )
+    ]
+)
+def test_window_comparison_refuses_two_ppo_runs_of_one_seed_and_window_rule(
+    checkout   : Callable[[Mapping[str, str]], None],
+    curriculum : CurriculumSettings
+):
+    """
+    Asserts that `WindowComparison.read` refuses two PPO runs sharing a seed
+    and a window rule, naming the folder holding them.
+    """
+    settings = RunSettings(
+        agent      = AgentSettings(algorithm=Algorithm.PPO),
+        curriculum = curriculum
+    )
+    for second in (1, 2):
+        recorded(
+            checkout = checkout,
+            rewards  = [0.75],
+            second   = second,
+            seed     = 1,
+            settings = settings
+        )
+
+    with raises(ValueError, match="under docs/runs share a seed and a window rule"):
         WindowComparison.read()
 
 

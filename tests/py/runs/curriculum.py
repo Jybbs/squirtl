@@ -8,6 +8,7 @@ demonstration, covering:
   of the window drawn between the bounds the settings give, held between
   the bedroom and the segment's end, and the count starting again after
   each move
+- A window held in place where its forward draw rounds to no step
 - A segment solved at the bedroom once its share reaches the completion
   share, leaving the windows of the rest, and no window once every one is
 - An episode drawn before its window's last move left out of the share
@@ -134,6 +135,23 @@ def test_a_curriculum_with_every_segment_solved_gives_no_starts():
     attempt(curriculum, 0, False)
 
     assert (curriculum.starts, curriculum.segments[0].recent) == (None, [])
+
+
+def test_a_forward_range_rounding_to_no_step_holds_the_window():
+    """
+    Asserts that a window moved back once stays at its latest start over a
+    thousand failing windows of episodes where `forward` is 0.01 to 0.01.
+    """
+    curriculum = build(forward=(0.01, 0.01))
+    attempt(curriculum, 0, *[True] * 4)
+    latest = curriculum.segments[0].latest
+    attempt(curriculum, 0, *[False] * 4000)
+
+    assert latest < 40
+    assert (
+        curriculum.segments[0].latest,
+        curriculum.segments[0].moves
+    ) == (latest, 1001)
 
 
 def test_a_syllabus_whose_segments_end_elsewhere_is_refused():

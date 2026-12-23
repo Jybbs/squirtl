@@ -349,10 +349,11 @@ def test_a_run_with_non_default_curriculum_settings_is_left_out_of_the_manifest(
     """
     Asserts that a committed run trained under non-default curriculum
     settings, such as held windows, stays out of the release manifest so it
-    does not collide with the default curriculum run for the same seed.
+    does not collide with the default curriculum run for the same seed, and
+    that a pack reads no directory of it under `data/runs/`.
     """
     held = recorded(4, demonstration=committed[3].name, seed=1)
-    held.record.write_text(
+    Path("docs/runs", held.name, Run.file).write_text(
         held.model_copy(
             update = {
                 "settings": held.settings.model_copy(
@@ -366,6 +367,7 @@ def test_a_run_with_non_default_curriculum_settings_is_left_out_of_the_manifest(
         ).model_dump_json(indent=2),
         encoding = "utf-8"
     )
+    held.directory.rename("data/held")
 
     manifest = ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
 

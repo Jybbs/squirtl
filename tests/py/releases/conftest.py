@@ -16,6 +16,7 @@ from datetime        import UTC, datetime
 from numpy           import zeros
 from pathlib         import Path
 from pytest          import fixture
+from shutil          import copy2
 from torch           import tensor
 
 from squirtl.agent.checkpoint    import ReplayCheckpoint
@@ -38,8 +39,8 @@ def recorded(checkout: Callable[[Mapping[str, str]], None]) -> Recorder:
     on 8 November 2026, on the cartridge and under the demonstration a
     pod's absolute paths name, into `data/runs/`, holding one episode, a
     checkpoint holding replay memory, an evaluation, and a baseline, and
-    lists it under `docs/runs/` where `listed` is set. Where `searches` is
-    set, the run is a search, holding no checkpoint.
+    lists it under `docs/runs/`, its record alone, where `listed` is set.
+    Where `searches` is set, the run is a search, holding no checkpoint.
     """
     checkout({})
 
@@ -99,7 +100,9 @@ def recorded(checkout: Callable[[Mapping[str, str]], None]) -> Recorder:
             ).save(run.checkpoint)
 
         if listed:
-            Path("docs/runs", run.name).mkdir(parents=True)
+            folder = Path("docs/runs", run.name)
+            folder.mkdir(parents=True)
+            copy2(run.record, folder)
 
         return Run.read(run.directory)
 

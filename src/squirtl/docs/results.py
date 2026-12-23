@@ -387,9 +387,9 @@ class Comparison(Record):
 
 class Results(Record):
     """
-    Every training run committed under `docs/runs/`, leaving out each
-    search, beside the comparison of each agent's runs against the random
-    baseline.
+    Every training run committed under `docs/runs/` at the default
+    curriculum settings, leaving out each search, beside the comparison of
+    each agent's runs against the random baseline.
     """
 
     folder: ClassVar[Path] = Path("docs/runs")
@@ -459,8 +459,9 @@ class Results(Record):
     @classmethod
     def read(cls, folder: Path = folder) -> Self:
         """
-        Reads every run directory `folder` holds that trained an agent, none
-        where it is missing, each through `Trained.read`.
+        Reads every run directory `folder` holds that trained an agent at
+        the default curriculum settings, none where it is missing, each
+        through `Trained.read`.
 
         Raises:
             ValueError: Where the runs end their episodes at more than one
@@ -523,7 +524,8 @@ class WindowComparison(Record):
 
         Raises:
             ValueError: Where the PPO runs end their episodes at more than
-                        one goal, or where `validated` refuses a run.
+                        one goal, where two of one window rule share a seed,
+                        or where `validated` refuses a run.
         """
         bedroom : list[WindowRun] = []
         goals   : list[Flag]      = []
@@ -552,6 +554,12 @@ class WindowComparison(Record):
             target.append(WindowRun.of(evaluations, run))
 
         Event.check_shared(goals, f"the PPO runs under {folder}")
+        for group in (bedroom, held, moving):
+            if len({run.seed for run in group}) < len(group):
+                raise ValueError(
+                    f"two PPO runs under {folder} share a seed and a window rule"
+                )
+
         order = attrgetter("seed", "name")
 
         return cls(

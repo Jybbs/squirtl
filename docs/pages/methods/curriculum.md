@@ -21,7 +21,7 @@ The drawing below plays a run made up for it over the site's model of the walk t
 
 ## Holding Windows in Place
 
-Florensa et al.[^florensa2017] draw starts where the agent sometimes succeeds and never return them toward the goal, whereas Mhammedi and Cohan[^mhammedi2026] move a window forward wherever fewer than 20% of its recent episodes succeed. Setting `--curriculum.forward` to `0.01, 0.01` holds each window in place where it would otherwise move forward, since a 25-step window moves by a quarter step, which rounds to none, while every other curriculum setting and the reward stay as they are.
+Florensa et al.[^florensa2017] draw starts where the agent sometimes succeeds and never return them toward the goal, whereas Mhammedi and Cohan[^mhammedi2026] move a window forward wherever fewer than 20% of its recent episodes succeed. Setting `--curriculum.forward 0.01 0.01` holds each window in place where it would otherwise move forward, since a 25-step window moves by a quarter step, which rounds to none, while every other curriculum setting and the reward stay as they are.
 
 The five PPO runs trained along the default curriculum first reach at least 29 of 30 sampled evaluation episodes at 753,664 to 1,261,568 steps, against 262,144 to 507,904 from the bedroom. Comparing them against five PPO seeds trained with `--curriculum.forward 0.01 0.01` scores each run by the step of the first evaluation in which at least 29 of 30 sampled episodes reach the goal. An evaluation about every 250,000 steps cannot separate runs closer than that.
 

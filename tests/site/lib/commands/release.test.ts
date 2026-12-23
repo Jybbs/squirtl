@@ -38,7 +38,7 @@ function isResultsRun(run: {
   if (run.searches) return false
   return Object.entries(SETTINGS.curriculum)
     .filter(([key]) => key !== 'demonstration')
-    .every(([key, value]) => JSON.stringify(run.settings.curriculum[key]) === JSON.stringify(value))
+    .every(([key, value]) => JSON.stringify(run.settings.curriculum[key] ?? value) === JSON.stringify(value))
 }
 
 describe('DEMONSTRATION', () => {

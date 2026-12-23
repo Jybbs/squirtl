@@ -10,10 +10,12 @@ Pins what `squirtl pack` does, covering:
 
 from common.cli import Invoker
 from pathlib    import Path
+from pytest     import mark
 
 from squirtl.releases.schemas import ReleaseManifest
 
 
+@mark.usefixtures("listed")
 def test_a_pack_prints_its_folder_and_lists_the_recommended_run(
     invoke  : Invoker,
     trained : Path
@@ -22,7 +24,6 @@ def test_a_pack_prints_its_folder_and_lists_the_recommended_run(
     Asserts that packing a committed run exits zero, printing `dist/runs`,
     where the manifest lists the run as the one `--recommended-run` names.
     """
-    Path("docs/runs", trained.name).mkdir(parents=True)
     invocation = invoke(["pack", "--recommended-run", trained.name])
     manifest   = ReleaseManifest.model_validate_json(
         (ReleaseManifest.folder / ReleaseManifest.file).read_bytes()
@@ -32,6 +33,7 @@ def test_a_pack_prints_its_folder_and_lists_the_recommended_run(
     assert manifest.recommended.name == trained.name
 
 
+@mark.usefixtures("listed")
 def test_a_run_missing_its_checkpoint_or_the_recommended_run_exits_1(
     invoke  : Invoker,
     trained : Path
@@ -41,7 +43,6 @@ def test_a_run_missing_its_checkpoint_or_the_recommended_run_exits_1(
     trained run, and packing a run whose checkpoint is gone each exit 1,
     logging the reason and writing no tar.
     """
-    Path("docs/runs", trained.name).mkdir(parents=True)
     recommended = invoke(["pack"])
     (trained / "checkpoint.npz").unlink()
     missing = invoke(["pack", "--recommended-run", trained.name])
@@ -54,6 +55,7 @@ def test_a_run_missing_its_checkpoint_or_the_recommended_run_exits_1(
     ) == (1, True, False)
 
 
+@mark.usefixtures("listed")
 def test_a_run_with_a_line_holding_no_episode_exits_1_naming_the_line(
     invoke  : Invoker,
     trained : Path
@@ -63,7 +65,6 @@ def test_a_run_with_a_line_holding_no_episode_exits_1_naming_the_line(
     name since retired exits 1, logging the line of its episodes, and writes
     no tar.
     """
-    Path("docs/runs", trained.name).mkdir(parents=True)
     episodes = trained / "episodes.jsonl"
     episodes.write_text(
         episodes.read_text(encoding="utf-8").replace('"goal"', '"starter"', 1),
