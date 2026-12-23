@@ -265,6 +265,9 @@ class Trained(RunListing):
         if not (baselines := run.baselines):
             raise ValueError(f"{run.directory} holds no baseline")
 
+        if any(row.step is None for row in run.evaluated):
+            raise ValueError(f"{run.directory} holds an evaluation without a step")
+
         paired = [row for row in run.evaluated_by() if row.protocol in baselines]
         tagged = {row.step for row in paired if row.protocol}
 
@@ -276,9 +279,6 @@ class Trained(RunListing):
             raise ValueError(f"{run.directory} holds no evaluation")
 
         scores = tuple(map(Score.of, evaluations))
-
-        if any(score.step is None for score in scores):
-            raise ValueError(f"{run.directory} holds an evaluation without a step")
 
         if any(
             (score.argmax is None) is run.settings.agent.algorithm.sampled

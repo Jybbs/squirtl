@@ -11,8 +11,9 @@ Pins what `Results` reads from the run directories under
 - Every estimate holding whatever order the runs' names list in
 - A run reading another cartridge than the default path, following a
   demonstration at an absolute path, holding no evaluation of the agent or
-  of the random baseline, or holding episodes at the most likely action
-  that do not match its agent, which `Trained.read` refuses
+  of the random baseline, holding any evaluation without a step, or holding
+  episodes at the most likely action that do not match its agent, which
+  `Trained.read` refuses
 - The goal each run ended its episodes at, and runs ending at more than one,
   which `Results.read` refuses
 - The run `ReleaseSettings` recommends by default, one of the runs
@@ -47,10 +48,10 @@ def recorded(
     checkout : Callable[[Mapping[str, str]], None],
     rewards  : Iterable[float],
     second   : int,
-    baseline : Iterable[float]      = (0.125,),
-    seed     : int | None           = None,
-    settings : RunSettings          = RunSettings(),
-    steps    : Iterable[int] | None = None
+    baseline : Iterable[float] = (0.125,),
+    seed     : int | None      = None,
+    settings : RunSettings     = RunSettings(),
+    steps    : Iterable[int | None] | None = None
 ) -> Path:
     """
     Writes under `docs/runs/` a run started `second` seconds past midnight
@@ -171,18 +172,27 @@ def test_a_run_groups_the_truncated_episodes_of_its_last_evaluation_alone(
     ) == ([(1, None)], ())
 
 
+@mark.parametrize(
+    "steps",
+    [
+        param([None],    id="every-row"),
+        param([1, None], id="one-row-beside-a-stepped-one")
+    ]
+)
 def test_a_run_holding_an_evaluation_without_a_step_is_refused(
-    checkout: Callable[[Mapping[str, str]], None]
+    checkout : Callable[[Mapping[str, str]], None],
+    steps    : list[int | None]
 ):
     """
-    Pins that a run whose evaluation records no step is refused, since each
-    lane states the step of its runs' last evaluation.
+    Pins that a run holding any evaluation that records no step is refused,
+    since each lane states the step of its runs' last evaluation.
     """
-    folder     = recorded(checkout, [0.75], 1)
-    evaluation = Evaluation.model_validate_json(
-        (folder / "evaluations.jsonl").read_text()
-    ).model_copy(update={"step": None})
-    (folder / "evaluations.jsonl").write_text(evaluation.model_dump_json() + "\n")
+    folder = recorded(
+        checkout = checkout,
+        rewards  = [0.75] * len(steps),
+        second   = 1,
+        steps    = steps
+    )
 
     with raises(ValueError, match="holds an evaluation without a step"):
         Trained.read(folder)
