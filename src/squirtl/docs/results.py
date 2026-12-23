@@ -340,7 +340,9 @@ class Comparison(Record):
     """
     The runs of each start that would carry the 95% interval of the
     probability of beating the runs from the bedroom clear of even odds were
-    the measured probability the true one, or `None` where `bedroom` is.
+    the measured probability the true one, or `None` where `bedroom` is,
+    where that probability is even odds, or where either start holds fewer
+    than two runs.
     """
 
     @property
