@@ -309,6 +309,11 @@ class Run(Record):
             },
             mode = "json"
         )
+
+        # One cell a square hashes without `grid_cells`, as a record naming none does.
+        if settings["environment"]["grid_cells"] == 1:
+            del settings["environment"]["grid_cells"]
+
         settings["seed"] = self.settings.seeds[Stream.EVALUATION]
         return EvaluationProtocol(
             console  = self.digest,

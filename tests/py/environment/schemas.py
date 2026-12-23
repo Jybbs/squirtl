@@ -20,6 +20,8 @@ Pins the records the environment reads and writes, covering:
   each later one, and limits an episode at the multiple of it plus the buffer
 - A snapshot written in JSON and read back, its compressed bytes and its
   tally among it
+- The defaults of `grid_size` and `grid_cells`, and a value of either that
+  is not positive, which is refused
 """
 
 from base64              import urlsafe_b64decode

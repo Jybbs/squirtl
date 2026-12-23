@@ -98,7 +98,7 @@ class Progress:
         """
         return fsum(self.shares.values())
 
-    def grid(self, size: int, cells: int = 1) -> ndarray:
+    def grid(self, size: int, cells: int = 2) -> ndarray:
         """
         Marks each position the episode has reached on the player's map in
         a grid of `size` by `size` squares repeated into `cells` by `cells`

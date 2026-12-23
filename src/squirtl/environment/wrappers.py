@@ -281,7 +281,7 @@ class ProgressObservation(ObservationWrapper, RecordConstructorArgs):
     - `GRID`, one deep, from `Progress.grid`, marking each position reached
     """
 
-    def __init__(self, env: Env, size: int, cells: int = 1):
+    def __init__(self, env: Env, size: int, cells: int = 2):
         """
         Wraps `env`, whose observation is the frame stack, with a grid of
         `size` squares a side at `cells` cells per square along each side.
