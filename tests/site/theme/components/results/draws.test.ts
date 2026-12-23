@@ -101,7 +101,9 @@ describe('ResultsDraws seeds and flag snapping', () => {
     expect(wrapper.text()).toContain('S3 SQ')
     expect(wrapper.text()).toContain('540/380')
     expect(wrapper.text()).toContain('UNSET')
-    expect(wrapper.findAll('.results-draws-f-unset').length).toBeGreaterThan(0)
+    expect(
+      wrapper.findAll('.results-draws-f-unset').map((dot) => dot.classes().includes('text-heath-mark'))
+    ).toStrictEqual([true, true])
 
     await seeds[3]!.trigger('click')
     await nextTick()
@@ -190,6 +192,7 @@ describe('ResultsDraws schemes and custom verdicts', () => {
       },
       rooms: {
         ...EXAMPLE_DRAWS_INPUT.rooms,
+        house: [EXAMPLE_DRAWS_INPUT.rooms.house[0], EXAMPLE_DRAWS_INPUT.rooms.house[0]],
         lab: [EXAMPLE_DRAWS_INPUT.rooms.lab[1], EXAMPLE_DRAWS_INPUT.rooms.lab[0]]
       }
     })
@@ -198,7 +201,13 @@ describe('ResultsDraws schemes and custom verdicts', () => {
     expect(wrapper.text()).toContain('UNSET')
     const unset = wrapper.get('.results-draws-goal').findAll('.results-draws-f-unset')
     expect(unset.map((dot) => dot.classes().includes('text-denim-mark'))).toStrictEqual([true])
-    expect(wrapper.findAll('.results-draws-room-tab')[1]!.text()).toMatch(/−\d+ SQ/u)
+    expect(unset[0]!.attributes('style')).toContain('left: 98%')
+    const tabs = wrapper.findAll('.results-draws-room-tab')
+    expect(tabs[1]!.text()).toMatch(/−\d+ SQ/u)
+    expect(tabs[2]!.text()).toBe('HOUSE0 SQ')
+    await tabs[1]!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.results-draws-badge').text()).toBe('−23 SQ · 63% VS 90%')
 
     dark.value = true
     await flushPromises()

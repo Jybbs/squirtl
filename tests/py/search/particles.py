@@ -114,15 +114,18 @@ def test_a_group_below_the_winner_moves_to_a_square_holding_the_winners_flags(
     search.groups[1].reset(particle(8, 0.1, 0.1, events=flag))
     search.winner = particle(7, 0.1, 0.5, events=flag)
 
+    kept   = []
     played = []
     roller = search.roll
 
     def spy(rollouts: Iterable[SearchRollout]) -> Iterable[Ending]:
         """
-        Records the square of each rollout's start through its snapshot.
+        Records the square of each rollout's start through its snapshot, and
+        the states the tree keeps as the rollouts start.
         """
         rollouts = [*rollouts]
         played.extend(rollout.snapshot.tally.position.x for rollout in rollouts)
+        kept.extend(search.tree.states)
 
         return roller(rollouts)
 
@@ -130,6 +133,7 @@ def test_a_group_below_the_winner_moves_to_a_square_holding_the_winners_flags(
     drive(search)
 
     assert played == [6, 6, 8, 8]
+    assert 6 in kept
 
 
 def test_a_group_reset_moves_every_particle_to_one():

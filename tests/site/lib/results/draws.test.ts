@@ -188,6 +188,9 @@ describe('draws room topology', () => {
     expect(roomCountAt(lab, 0, DEFAULT_DRAWS.end, 0, DEFAULT_DRAWS)).toBeGreaterThan(0)
     expect(roomTileSeeds(lab, lab.tiles[0]!, 0, DEFAULT_DRAWS.end, 0, DEFAULT_DRAWS)).toBe(5)
     expect(roomTileSeeds(lab, lab.tiles[0]!, 0, 0, 0, DEFAULT_DRAWS)).toBe(0)
+    expect(
+      DEFAULT_DRAWS.seeds.map((_, k) => roomCountAt(lab, 0, DEFAULT_DRAWS.end, k, DEFAULT_DRAWS))
+    ).toStrictEqual([71, 76, 68, 75, 79])
     expect(totalRoomSquaresAt(0, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS)).toBeGreaterThan(
       totalRoomSquaresAt(1, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS)
     )
