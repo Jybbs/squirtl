@@ -26,7 +26,7 @@ from squirtl.agent.schemas         import Algorithm, Measures, Update
 from squirtl.emulator.schemas      import Cartridge
 from squirtl.environment.overworld import Overworld
 from squirtl.environment.schemas   import Outcome, Pace, Recording
-from squirtl.environment.workers   import ignore_interrupts
+from squirtl.environment.workers   import ignore_interrupts, shared_digest
 from squirtl.reward.schemas        import RewardSettings
 from squirtl.runs.benchmark        import Benchmark
 from squirtl.runs.curriculum       import Curriculum
@@ -57,8 +57,10 @@ class Trainer(Driver):
         Puts back the signal handlers as `Driver` does and closes the
         environment, whether or not the `with` block raised.
         """
-        super().__exit__(*raised)
-        self.env.close()
+        try:
+            super().__exit__(*raised)
+        finally:
+            self.close(any(raised))
 
     def __init__(
         self,
@@ -86,20 +88,29 @@ class Trainer(Driver):
         self.cartridge = cartridge
         self.settings  = settings
         self.env       = self.make()
-        self.agent     = self.build()
+        try:
+            digest = self.digest
+            if handover:
+                handover.previous.check(digest)
 
-        if handover:
-            self.restore(handover.checkpoint)
+            self.agent     = self.build()
+            self.evaluated = 0
+            self.finished  = 0
 
-        self.evaluated = 0
-        self.finished  = 0
+            if handover:
+                self.restore(handover.checkpoint)
+            else:
+                self.initialize()
 
-        super().__init__(
-            Run.start(self.digest, settings, started, handover and handover.name)
-        )
+            super().__init__(
+                Run.start(digest, settings, started, handover and handover.name)
+            )
 
-        if handover:
-            self.inherit(handover)
+            if handover:
+                self.inherit(handover)
+        except BaseException:
+            self.close(True)
+            raise
 
     def __iter__(self) -> Iterator[int]:
         """
@@ -237,6 +248,15 @@ class Trainer(Driver):
         its last checkpoint, which a resumed run carries over.
         """
 
+    def close(self, failed: bool):
+        """
+        Releases the environment, including workers interrupted mid-step.
+        """
+        if failed and isinstance(self.env, VectorEnv):
+            self.env.close(terminate=True)
+        else:
+            self.env.close()
+
     def evaluate(self):
         """
         Evaluates the agent at its step through `Benchmark.from_run`,
@@ -288,13 +308,14 @@ class Trainer(Driver):
                 f"{previous.settings.steps:,} steps"
             )
 
-        return Handover(
-            baseline    = previous.baselined,
-            checkpoint  = checkpoint,
-            episodes    = trainer.carried(checkpoint, previous),
-            evaluations = list(previous.evaluated_by(checkpoint.step)),
-            name        = previous.name
-        )
+        with previous.locked():
+            return Handover(
+                baselines   = previous.baselines,
+                checkpoint  = checkpoint,
+                episodes    = trainer.carried(checkpoint, previous),
+                evaluations = list(previous.evaluated_by(checkpoint.step)),
+                previous    = previous
+            )
 
     def inherit(self, handover: Handover):
         """
@@ -315,6 +336,12 @@ class Trainer(Driver):
             self.saved,
             self.finished
         )
+
+    def initialize(self):
+        """
+        Prepares the first observations where a trainer starts its
+        environments before its first call to `play`.
+        """
 
     @abstractmethod
     def make(self) -> Env | VectorEnv:
@@ -508,19 +535,6 @@ class RolloutTrainer(Trainer):
     checkpoint_class = VectorCheckpoint
     pause            = "rollout's update"
 
-    def __exit__(self, *raised: object):
-        """
-        Terminates the workers where the `with` block raised, then ends as
-        `Trainer` does. `AsyncVectorEnv.close` otherwise calls `step_wait`
-        again to finish a pending step, and an interrupt raised inside
-        `step_wait` leaves some of the workers' pipes already read, so that
-        call blocks forever on a pipe no worker writes to again.
-        """
-        if any(raised):
-            self.env.close(terminate=True)
-
-        super().__exit__(*raised)
-
     def __init__(
         self,
         cartridge : Cartridge,
@@ -540,10 +554,6 @@ class RolloutTrainer(Trainer):
         )
 
         super().__init__(cartridge, settings, started, handover)
-
-        if handover is None:
-            self.offer()
-            self.observations, _ = self.env.reset(seed=self.seeds)
 
     @property
     def checkpointed(self) -> VectorCheckpoint:
@@ -606,10 +616,9 @@ class RolloutTrainer(Trainer):
     @property
     def digest(self) -> str:
         """
-        Reads the first environment's `digest`, which every environment
-        shares.
+        Checks that every worker started from the same console state.
         """
-        return self.env.unwrapped.get_attr("digest")[0]
+        return shared_digest(self.env.unwrapped.get_attr("digest"))
 
     @property
     def seeds(self) -> list[int]:
@@ -674,6 +683,13 @@ class RolloutTrainer(Trainer):
 
         return generator
 
+    def initialize(self):
+        """
+        Resets every environment under its seed at the start of a new run.
+        """
+        self.offer()
+        self.observations, _ = self.env.reset(seed=self.seeds)
+
     def make(self) -> NormalizeReward:
         """
         Makes the environments through `gymnasium.make_vec`, each
@@ -683,19 +699,21 @@ class RolloutTrainer(Trainer):
         """
         agent = self.settings.agent
 
-        return NormalizeReward(
-            make_vec(
-                self.specification,
-                num_envs      = agent.environments,
-                vector_kwargs = {
-                    "autoreset_mode"  : AutoresetMode.SAME_STEP,
-                    "max_concurrency" : agent.max_concurrency,
-                    "worker"          : ignore_interrupts
-                },
-                vectorization_mode = "async"
-            ),
-            gamma = agent.discount
+        vector = make_vec(
+            self.specification,
+            num_envs      = agent.environments,
+            vector_kwargs = {
+                "autoreset_mode"  : AutoresetMode.SAME_STEP,
+                "max_concurrency" : agent.max_concurrency,
+                "worker"          : ignore_interrupts
+            },
+            vectorization_mode = "async"
         )
+        try:
+            return NormalizeReward(vector, gamma=agent.discount)
+        except BaseException:
+            vector.close(terminate=True)
+            raise
 
     def offer(self):
         """

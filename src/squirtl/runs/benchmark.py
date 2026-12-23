@@ -46,42 +46,63 @@ class Benchmark(Record):
                         leaves the console in a state of another digest than
                         the one `run` recorded, before any episode.
         """
-        agent = next(
-            (
-                evaluation
-                for evaluation in run.evaluated
-                if evaluation.step == weights.step
-            ),
-            None
-        )
-        baseline = run.baselined
+        protocol = run.protocol
+        digest   = weights.digest
+        key      = weights.step, digest, protocol
 
-        if agent is None or baseline is None:
-            settings = run.settings
+        def recorded() -> tuple[Evaluation | None, Evaluation | None]:
+            """
+            Looks up only results carrying the exact identities requested.
+            """
+            agent = next(
+                (
+                    row for row in run.evaluated
+                    if (row.step, row.model_digest, row.protocol) == key
+                ),
+                None
+            )
+            return agent, run.baselines.get(protocol)
 
-            with Evaluator(
-                settings.agent.algorithm,
-                settings.agent.device,
-                settings.seeds[Stream.EVALUATION],
-                settings.evaluation,
-                Overworld.specification(
-                    cartridge,
-                    settings.emulator,
-                    settings.environment,
-                    settings.reward
+        with run.locked():
+            agent, baseline = recorded()
+
+        if agent is not None and baseline is not None:
+            return cls(agent=agent, baseline=baseline)
+
+        settings = run.settings
+        with Evaluator(
+            settings.agent.algorithm,
+            settings.agent.device,
+            settings.seeds[Stream.EVALUATION],
+            settings.evaluation,
+            Overworld.specification(
+                cartridge,
+                settings.emulator,
+                settings.environment,
+                settings.reward
+            )
+        ) as evaluator:
+            run.check(evaluator.digest)
+
+            if agent is None:
+                agent = evaluator.evaluate(weights).model_copy(
+                    update = {"model_digest": digest, "protocol": protocol}
                 )
-            ) as evaluator:
-                run.check(evaluator.digest)
 
-                if agent is None:
-                    agent = evaluator.evaluate(weights)
-                    run.append(run.evaluations, agent)
+            if baseline is None:
+                baseline = evaluator.baseline().model_copy(
+                    update = {"protocol": protocol}
+                )
 
-                if baseline is None:
-                    baseline = evaluator.baseline()
-                    run.baseline.write_text(
-                        baseline.model_dump_json(),
-                        encoding = "utf-8"
-                    )
+        # Run episodes outside the lock. A faster writer may have published
+        # the same result or baseline while this evaluator played.
+        with run.locked():
+            published, paired = recorded()
+            if paired is None:
+                run.save_baseline(baseline)
 
-        return cls(agent=agent, baseline=baseline)
+            if published is None:
+                run.append(run.evaluations, agent)
+                run.sync(run.evaluations)
+
+            return cls(agent=published or agent, baseline=paired or baseline)
