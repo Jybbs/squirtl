@@ -360,6 +360,15 @@ class AgentSettings(Record):
         """
         return {Algorithm.PPO: self.ppo, Algorithm.PQN: self.pqn}.get(self.algorithm)
 
+    @property
+    def stride(self) -> int:
+        """
+        Reads the steps a run takes each time one of its environments takes
+        one, which is 1 for the deep Q-network, whose run plays a single
+        environment, and `environments` for PQN and PPO.
+        """
+        return self.environments if self.hyperparameters else 1
+
     @model_validator(mode="after")
     def verify(self) -> Self:
         """

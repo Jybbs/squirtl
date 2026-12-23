@@ -844,3 +844,5 @@ def test_each_iteration_writes_a_line_and_the_path_it_leaves(
     assert lines[-1].presses == built.step
     assert lines[-1].reward == built.search.winner.reward
     assert lines[-1].length == len(built.search.demonstration.presses)
+    assert lines[-1].firsts == built.search.firsts
+    assert lines[-1].firsts

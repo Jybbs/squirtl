@@ -16,6 +16,7 @@ from typing   import Self
 
 from squirtl.emulator.schemas    import Range, Record, UnitInterval, processors
 from squirtl.environment.schemas import Snapshot
+from squirtl.reward.schemas      import Flag
 
 
 class Demotion(Record):
@@ -230,6 +231,13 @@ class Iteration(Record):
     The wall time of the iteration, in seconds.
     """
 
+    firsts: dict[Flag, PositiveInt] | None = None
+    """
+    The presses the search's rollouts had taken when one first set each
+    flag set by the iteration's end, or `None` for a line recorded without
+    them.
+    """
+
 
 class Particle(Record):
     """
@@ -323,4 +331,10 @@ class Frontier(Record):
     winner: Particle
     """
     The best particle across the groups so far.
+    """
+
+    firsts: dict[Flag, PositiveInt] | None = None
+    """
+    The presses the search's rollouts had taken when one first set each
+    flag, or `None` for a checkpoint written without them.
     """

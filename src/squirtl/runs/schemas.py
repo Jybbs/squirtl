@@ -24,15 +24,23 @@ from mmap            import ACCESS_READ, mmap
 from operator        import attrgetter
 from os              import O_RDONLY, SEEK_END, close, open as os_open, pread
 from pathlib         import Path
-from pydantic        import AwareDatetime, PrivateAttr, StringConstraints, ValidationError
-from subprocess      import check_output
-from typing          import Annotated, ClassVar, Self
+from pydantic        import (
+    AwareDatetime,
+    PositiveInt,
+    PrivateAttr,
+    StringConstraints,
+    ValidationError
+)
+from subprocess import check_output
+from typing     import Annotated, ClassVar, Self
 
 from squirtl.agent.schemas       import Algorithm, PolicyUpdate, Update, flush, publishing
 from squirtl.emulator.schemas    import Record, failures
 from squirtl.environment.schemas import Outcome, Recording
 from squirtl.evaluation.schemas  import Evaluation, EvaluationProtocol
+from squirtl.reward.schemas      import Event
 from squirtl.runs.settings       import RunSettings, Stream
+from squirtl.search.schemas      import Iteration
 
 type Hexadecimal = Annotated[
     str, StringConstraints(pattern=r"^[0-9a-f]+$", strip_whitespace=True)
@@ -587,6 +595,30 @@ class Run(Record):
         finally:
             close(directory)
 
+    def presses_to(self, flag: Event) -> tuple[int, bool]:
+        """
+        Reads the presses the search had taken when it first set `flag`, as
+        the last line of its `iterations` records them.
+
+        Returns:
+            The presses, or those the search ended at where it never set the
+            flag, beside whether it set it.
+
+        Raises:
+            ValueError: Where the run holds no iteration or its last one
+                        records no first presses, as a training run and a
+                        packed search hold none.
+        """
+        last = deque(self.lines(self.iterations), maxlen=1)
+
+        if (
+            not last
+            or (iteration := Iteration.model_validate_json(last[0])).firsts is None
+        ):
+            raise ValueError(f"{self.iterations} records no presses to each flag")
+
+        return iteration.firsts.get(flag, iteration.presses), flag in iteration.firsts
+
     @classmethod
     def read(cls, directory: Path) -> Self:
         """
@@ -667,6 +699,37 @@ class Run(Record):
 
         return run
 
+    def steps_to(self, flag: Event) -> tuple[int, bool]:
+        """
+        Reads the steps the run had taken when one of its training episodes
+        first set `flag`, counted back from the step each line of its
+        `episodes` was recorded at. An episode the run's `steps` cut short
+        records no line, so a flag set in that episode alone goes unread.
+
+        Returns:
+            The steps, or those the last line was recorded at where no
+            episode set the flag, beside whether one set it.
+
+        Raises:
+            ValueError: Where the run holds no episode or one recorded
+                        without its step.
+        """
+        ends = [
+            (episode.step, episode.length, episode.flags.get(flag))
+            for episode in self.recorded
+        ]
+
+        if not ends or any(step is None for step, _, _ in ends):
+            raise ValueError(f"{self.episodes} records no steps to each flag")
+
+        firsts = [
+            step - (length - first) * self.settings.agent.stride
+            for step, length, first in ends
+            if first is not None
+        ]
+
+        return (min(firsts), True) if firsts else (ends[-1][0], False)
+
     def sync(self, path: Path):
         """
         Writes `path`, one of the run's files, through to disk, so nothing
@@ -674,6 +737,24 @@ class Run(Record):
         """
         with path.open("ab") as file:
             flush(file.fileno())
+
+    def time_to(self, flag: Event) -> tuple[int, bool]:
+        """
+        Reads the time the run took to first set `flag`, in the presses of
+        a search as `presses_to` reads them and otherwise in the steps of a
+        training run as `steps_to` does.
+
+        Returns:
+            The count, beside whether the run set the flag.
+
+        Raises:
+            ValueError: As `presses_to` and `steps_to` do.
+        """
+        return (
+            self.presses_to(flag)
+            if self.searches
+            else self.steps_to(flag)
+        )
 
 
 class RunListing(Record):
@@ -748,4 +829,10 @@ class Episode(Outcome):
     Each measure of the agent's updates averaged over those taken while the
     episode played, the loss and the value for the deep Q-network and PQN
     and PPO's own for PPO, or `None` where none ran.
+    """
+
+    step: PositiveInt | None = None
+    """
+    The steps the run had taken across its environments when the episode
+    ended, or `None` for a search's winner and a line recorded without them.
     """

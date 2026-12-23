@@ -289,6 +289,7 @@ class Searcher(Driver):
         tree      = self.search.tree
         iteration = Iteration(
             demotions = self.search.demotions,
+            firsts    = self.search.firsts,
             length    = len(self.search.demonstration.presses),
             loss      = loss,
             memory    = tree.nbytes,

@@ -25,6 +25,12 @@ Pins the records one run writes, covering:
 - A run refusing a digest other than the one it recorded, and the listing
   naming it among other runs
 - A search refused where a trained run is read
+- A search's presses to a flag, censored at its end where it never set it,
+  and a run recording none, which is refused
+- A training run's steps to a flag, counted back from its episodes, and a
+  run recording none, which is refused
+- The time a run took to a flag, a search's presses or a training run's
+  steps, and a packed search, which is refused
 - A run's check of its episodes, refusing the first line that does not
   parse as an episode by its number and passing a log whose finished lines
   all do
@@ -34,6 +40,8 @@ Pins the records one run writes, covering:
 
 from collections.abc   import Callable, Mapping
 from common.evaluation import played
+from common.records    import idled
+from common.search     import iterated
 from datetime          import UTC, datetime
 from functools         import reduce
 from hashlib           import sha256
@@ -426,6 +434,165 @@ def test_a_run_reads_its_baseline_only_once_it_has_played_one(run: Run):
     run.baseline.write_text(baseline.model_dump_json(), encoding="utf-8")
 
     assert run.baselined == baseline
+
+
+@mark.parametrize(
+    ("flag", "read"),
+    [
+        param(Event.EVENT_GOT_STARTER, (12, True), id="set"),
+        param(Event.EVENT_GOT_POKEDEX, (30, False), id="never-set")
+    ]
+)
+@mark.usefixtures("clone")
+def test_a_searchs_presses_to_a_flag_are_censored_at_its_end(
+    flag : Event,
+    read : tuple[int, bool],
+    run  : Run
+):
+    """
+    Asserts that a search's presses to a flag come from its last iteration,
+    and that a flag it never set reads the presses it ended at as censored.
+    """
+    run.directory.mkdir(parents=True)
+    run.iterations.write_text(
+        iterated({}, 10) + iterated({Event.EVENT_GOT_STARTER: 12}, 30),
+        encoding = "utf-8"
+    )
+
+    assert run.presses_to(flag) == read
+
+
+@mark.parametrize(
+    "lines",
+    [
+        param("", id="no-iteration"),
+        param(iterated(None, 10), id="no-first-presses")
+    ]
+)
+@mark.usefixtures("clone")
+def test_a_run_recording_no_first_presses_is_refused(lines: str, run: Run):
+    """
+    Asserts that a run holding no iteration, or one recorded without the
+    first presses to each flag, gives no presses rather than censoring them.
+    """
+    run.directory.mkdir(parents=True)
+    run.iterations.write_text(lines, encoding="utf-8")
+
+    with raises(ValueError, match="records no presses to each flag"):
+        run.presses_to(Event.EVENT_GOT_STARTER)
+
+
+@mark.parametrize(
+    ("algorithm", "flag", "read"),
+    [
+        param(
+            Algorithm.DQN,
+            Event.EVENT_GOT_STARTER,
+            (118, True),
+            id = "one-environment"
+        ),
+        param(Algorithm.PPO, Event.EVENT_GOT_STARTER, (48, True), id="eight-together"),
+        param(Algorithm.PPO, Event.EVENT_GOT_POKEDEX, (160, False), id="never-set")
+    ]
+)
+@mark.usefixtures("clone")
+def test_a_training_runs_steps_to_a_flag_count_back_from_its_episodes(
+    algorithm : Algorithm,
+    flag      : Event,
+    read      : tuple[int, bool],
+    run       : Run
+):
+    """
+    Asserts that a training run's steps to a flag are the earliest any of
+    its episodes set it, each later step of an episode counting as many of
+    the run's as its agent steps environments, and that a flag no episode
+    set reads the step the last line was recorded at as censored.
+    """
+    training = run.model_copy(
+        update = {"settings": RunSettings(agent=AgentSettings(algorithm=algorithm))}
+    )
+    training.directory.mkdir(parents=True)
+    training.append(
+        training.episodes,
+        idled().model_copy(
+            update = {"step": 120, "flags": {Event.EVENT_GOT_STARTER: 12}}
+        ),
+        idled().model_copy(
+            update = {"step": 128, "flags": {Event.EVENT_GOT_STARTER: 3}}
+        ),
+        idled().model_copy(update={"step": 160})
+    )
+
+    assert training.steps_to(flag) == read
+
+
+@mark.parametrize(
+    "lines",
+    [
+        param((), id="no-episode"),
+        param((idled(),), id="no-step")
+    ]
+)
+@mark.usefixtures("clone")
+def test_a_run_recording_no_steps_is_refused(lines: tuple[Episode, ...], run: Run):
+    """
+    Asserts that a run holding no episode, or one recorded without its step,
+    gives no steps rather than censoring them.
+    """
+    run.directory.mkdir(parents=True)
+    run.append(run.episodes, *lines)
+
+    with raises(ValueError, match="records no steps to each flag"):
+        run.steps_to(Event.EVENT_GOT_STARTER)
+
+
+@mark.usefixtures("clone")
+def test_a_run_holding_no_search_takes_its_steps_as_its_time_to_a_flag(run: Run):
+    """
+    Asserts that the time to a flag of a training run is its steps to the
+    flag.
+    """
+    run.directory.mkdir(parents=True)
+    run.append(
+        run.episodes,
+        idled().model_copy(
+            update = {"step": 40, "flags": {Event.EVENT_GOT_STARTER: 12}}
+        )
+    )
+
+    assert run.time_to(Event.EVENT_GOT_STARTER) == (39, True)
+
+
+@mark.usefixtures("clone")
+def test_a_search_takes_its_presses_as_its_time_to_a_flag(run: Run):
+    """
+    Asserts that the time to a flag of a search is its presses to the flag.
+    """
+    search = run.model_copy(update={"searches": True})
+    search.directory.mkdir(parents=True)
+    search.iterations.write_text(
+        iterated({Event.EVENT_GOT_STARTER: 12}, 30),
+        encoding = "utf-8"
+    )
+
+    assert search.time_to(Event.EVENT_GOT_STARTER) == (12, True)
+
+
+@mark.usefixtures("clone")
+def test_a_packed_searchs_time_to_a_flag_is_refused_for_its_presses(run: Run):
+    """
+    Asserts that a search packed without its iterations is refused for the
+    presses it does not record, never read for the steps of a training run.
+    """
+    search = run.model_copy(update={"searches": True})
+    search.directory.mkdir(parents=True)
+    search.append(
+        search.episodes,
+        idled().model_copy(update={"flags": {Event.EVENT_GOT_STARTER: 12}})
+    )
+
+    with raises(ValueError, match="records no presses to each flag"):
+        search.time_to(Event.EVENT_GOT_STARTER)
 
 
 @mark.usefixtures("clone")

@@ -900,6 +900,7 @@ def test_each_environments_episode_writes_a_line_as_its_last_step_returns(
         line.length,
         len(line.recording.presses)
     ) for line in lines] == [(6, 6)] * 4
+    assert [line.step for line in lines] == [12, 12, 24, 24]
     assert {type(line.update) for line in lines} == {algorithm.measures}
     assert {line.epsilon is None for line in lines} == {algorithm.sampled}
 

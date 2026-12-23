@@ -10,8 +10,9 @@ Defines what the tests of a search build from:
   searcher to its end, stopping it where `stop_at_thirty` writes its `stop`
   or where `terminate_at_twenty` signals its process group
 - `assert_same_checkpoint`, which compares what two searches hold
-- `iterations`, which reads each iteration a run records, and `lines`, which
-  reads them apart from their wall time
+- `iterated`, which writes one iteration's line, `iterations`, which reads
+  each iteration a run records, and `lines`, which reads them apart from
+  their wall time
 """
 
 from collections.abc  import Callable, Iterable, Iterator
@@ -171,6 +172,25 @@ def finish(
             stop(presses, searcher)
 
     return searcher.run
+
+
+def iterated(firsts: dict[Event, int] | None, presses: int) -> str:
+    """
+    Writes the line of an iteration ending at `presses` whose search records
+    `firsts`.
+    """
+    return Iteration(
+        demotions = [],
+        firsts    = firsts,
+        length    = 1,
+        loss      = None,
+        memory    = 1,
+        nodes     = 1,
+        positions = 1,
+        presses   = presses,
+        reward    = 0.0,
+        seconds   = 1.0
+    ).model_dump_json() + "\n"
 
 
 def iterations(run: Run) -> list[Iteration]:
