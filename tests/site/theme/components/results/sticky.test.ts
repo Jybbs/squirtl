@@ -69,4 +69,13 @@ describe('ResultsSticky', () => {
     expect(seeds[1]!.text()).toContain('80%')
     expect(seeds[1]!.text()).toContain('420 steps')
   })
+
+  it('draws each lane’s tiles in seed order whatever order the runs arrive in', () => {
+    const recorded = recordedFixture()
+    const reversed = { ...recorded, runs: recorded.runs.toReversed() }
+    const wrapper = mount(ResultsSticky, { props: { results: reversed } })
+    const labels = wrapper.findAll('.results-sticky-seed > span:first-child').map((label) => label.text())
+
+    expect(labels).toStrictEqual(['Seed 1', 'Seed 2', 'Seed 3', 'Seed 4', 'Seed 5', 'Seed 6', 'Seed 7'])
+  })
 })

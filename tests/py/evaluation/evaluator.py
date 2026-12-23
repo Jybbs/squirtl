@@ -203,19 +203,27 @@ def test_sticky_actions_change_outcomes_compared_to_greedy_play(
     evaluator: Callable[..., Evaluator]
 ):
     """
-    Asserts that sticky actions actually repeat prior presses across
-    episodes of `Tally`, yielding lower returns than pure greedy play where
-    step 0 chooses action 0 and later steps choose action 6.
+    Asserts that each repeat takes the press actually played on the step
+    before, not the policy's choice there, so each episode of `Tally`, where
+    step 0 chooses action 0 and later steps choose action 6, returns what
+    its space's draws replay, differing from greedy play.
     """
-    built  = evaluator(environments=2, episodes=10)
-    greedy = built.play(Policy(epsilon=0.0, network=value_the_step, sticky=0.0))
-    sticky = built.play(Policy(epsilon=0.0, network=value_the_step, sticky=0.25))
+    built    = evaluator(environments=2, episodes=100)
+    greedy   = built.play(Policy(epsilon=0.0, network=value_the_step, sticky=0.0))
+    sticky   = built.play(Policy(epsilon=0.0, network=value_the_step, sticky=0.25))
+    replayed = []
+
+    for number, stuck in enumerate(sticky):
+        space   = Discrete(7, seed=built.seeds(number)[1])
+        presses = [0]
+
+        while len(presses) < stuck.length:
+            presses.append(presses[-1] if space.np_random.random() < 0.25 else 6)
+
+        replayed.append(sum(presses))
 
     assert [each.reward for each in sticky] != [each.reward for each in greedy]
-    assert all(
-        stuck.reward <= plain.reward
-        for stuck, plain in zip(sticky, greedy, strict=True)
-    )
+    assert [each.reward for each in sticky] == replayed
 
 
 def test_a_policy_takes_the_largest_logit_of_ppos_network_at_no_chance():

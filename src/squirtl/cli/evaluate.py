@@ -49,7 +49,9 @@ def evaluate(
     from its policy and plays the same episodes again taking its most likely
     action at every step. Every agent plays them once more at its most
     likely action under sticky actions, repeating the previous step's action
-    with probability 0.25.
+    with probability 0.25. An evaluation the run recorded before this play,
+    under the same step, weights, and protocol, is read as it stands and has
+    no sticky play.
 
     The runs are the ones the directories hold, or the runs `--release`
     attaches, each fetched into `data/runs/` where it is missing there.

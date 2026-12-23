@@ -108,18 +108,18 @@ function takeawayOf(lanes: readonly StickyLane[], recorded: number, runs: number
 
   const withData = lanes.filter((lane) => lane.reached !== null)
   const best = leaderOf(withData)
+  const coverage = recorded === runs ? `all ${count(runs)}` : `${count(recorded)} of ${count(runs)}`
   const scope =
-    recorded === runs
-      ? `Across all ${count(runs)} committed ${runs === 1 ? 'run' : 'runs'}`
-      : `Across ${count(recorded)} of ${count(runs)} committed runs`
-  const tail = recorded < runs ? '; earlier runs lack this play' : ''
+    runs === 1
+      ? 'In the only committed run, at its last evaluation'
+      : `Across ${coverage} committed runs, interquartile mean at each run’s last evaluation`
+  const tail = recorded < runs ? ', since earlier runs lack this play' : ''
+  const says = `${scope} under repeat probability 0.25${tail}.`
 
   if (best.reached === 0)
     return {
-      head: 'No agent reaches the goal under sticky actions at its last evaluation.',
-      says:
-        `${scope}, every recorded sticky-action play at repeat probability 0.25 ended without ` +
-        `reaching the goal${tail}.`
+      head: 'Every recorded agent’s interquartile mean share reaching the goal under sticky actions is 0%.',
+      says: says
     }
 
   const steps = best.steps === null ? '' : ` in ${count(Math.round(best.steps))} steps`
@@ -127,7 +127,7 @@ function takeawayOf(lanes: readonly StickyLane[], recorded: number, runs: number
     head:
       `${best.group.name} reaches the goal in ${Math.round(best.reached! * 100)}% of ` +
       `sticky-action episodes${steps}.`,
-    says: `${scope}, interquartile mean at each run’s last evaluation under repeat probability 0.25${tail}.`
+    says: says
   }
 }
 

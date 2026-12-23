@@ -76,6 +76,21 @@ function noneReached(): results.Results {
 }
 
 /**
+ * Builds five DQN runs of which one seed reaches the goal under sticky actions,
+ * a share the interquartile mean trims.
+ */
+function oneSeedReaching(): results.Results {
+  return {
+    comparisons: [RESULTS.comparisons[0]!],
+    random: RESULTS.random,
+    runs: [1, 2, 3, 4, 5].map((seed) => {
+      const play = seed === 1 ? { reached: 0.2, steps: 812 } : { reached: 0, steps: null }
+      return Object.assign(replaceLast(RESULTS.runs[0]!, play), { name: `dqn-bedroom-${seed}`, seed: seed })
+    })
+  }
+}
+
+/**
  * Finds the first PPO bedroom run's name in `RESULTS`.
  */
 const FIRST_PPO_BEDROOM = RESULTS.runs.find((run) => run.agent === 'ppo' && !run.curriculum)!.name
@@ -143,16 +158,30 @@ describe('stickyOf’s takeaway', () => {
     expect([laid.recorded, laid.runs, lane.recorded, lane.reached, lane.steps]).toStrictEqual([
       1, 7, 1, 0.6, 350.4
     ])
-    expect(laid.takeaway.says).toContain('Across 1 of 7 committed runs')
-    expect(laid.takeaway.says).toContain('earlier runs lack this play')
+    expect(laid.takeaway.says).toBe(
+      'Across 1 of 7 committed runs, interquartile mean at each run’s last evaluation under ' +
+        'repeat probability 0.25, since earlier runs lack this play.'
+    )
   })
 
-  it('reports when every recorded sticky play reaches no goal', () => {
+  it('reads one committed run as one run where its sticky play reaches no goal', () => {
     expect(sticky.stickyOf(noneReached())!.takeaway).toStrictEqual({
-      head: 'No agent reaches the goal under sticky actions at its last evaluation.',
+      head: 'Every recorded agent’s interquartile mean share reaching the goal under sticky actions is 0%.',
+      says: 'In the only committed run, at its last evaluation under repeat probability 0.25.'
+    })
+  })
+
+  it('claims only a 0% interquartile mean where one seed of a lane reaches the goal', () => {
+    const laid = sticky.stickyOf(oneSeedReaching())!
+
+    expect(laid.lanes.map((lane) => [lane.reached, lane.seeds.map((seed) => seed.reached)])).toStrictEqual([
+      [0, [0.2, 0, 0, 0, 0]]
+    ])
+    expect(laid.takeaway).toStrictEqual({
+      head: 'Every recorded agent’s interquartile mean share reaching the goal under sticky actions is 0%.',
       says:
-        'Across all 1 committed run, every recorded sticky-action play at repeat probability ' +
-        '0.25 ended without reaching the goal.'
+        'Across all 5 committed runs, interquartile mean at each run’s last evaluation under ' +
+        'repeat probability 0.25.'
     })
   })
 })
