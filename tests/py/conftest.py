@@ -42,8 +42,9 @@ from squirtl.reward.schemas   import Event, RewardSettings
 
 CLEARED = (
     "COLORTERM", "FORCE_COLOR", "GITHUB_ACTIONS", "GITHUB_OUTPUT",
-    "GITHUB_STEP_SUMMARY", "LINES", "NO_COLOR", "TTY_COMPATIBLE",
-    "TTY_INTERACTIVE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
+    "GITHUB_STEP_SUMMARY", "LINES", "NO_COLOR",
+    "SQUIRTL_TOML_STAGED", "TTY_COMPATIBLE", "TTY_INTERACTIVE",
+    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
 )
 MOVES = {
     Button.DOWN  : (0, 1),
@@ -150,6 +151,8 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
       and `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY`, naming the files the
       runner collects a workflow step's outputs and a workflow run's summary
       page from
+    - `SQUIRTL_TOML_STAGED`, which the pre-commit hook sets so the
+      `repo:toml` task reads each file from the index
     - The XDG variables, naming the directories where a tool keeps its
       configuration, data, and state
 
