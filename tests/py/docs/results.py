@@ -45,16 +45,17 @@ def recorded(
     rewards  : Iterable[float],
     second   : int,
     baseline : Iterable[float] = (0.125,),
+    episodes : int             = 1,
     seed     : int | None      = None,
     settings : RunSettings     = RunSettings()
 ) -> Path:
     """
     Writes under `docs/runs/` a run started `second` seconds past midnight
     UTC on 4 October 2026 under the seed `seed`, or `second` where none is
-    given, holding one evaluation per return in `rewards`, each a single
-    episode reaching the run's goal where its return passes 0.5, beside a
+    given, holding one evaluation per return in `rewards`, each `episodes`
+    alike reaching the run's goal where its return passes 0.5, beside a
     baseline of one episode per return in `baseline`, each reaching the goal
-    where its return passes 0.5, and for PPO the same episode again at its
+    where its return passes 0.5, and for PPO the same episodes again at its
     most likely action.
     """
     run = Run(
@@ -78,11 +79,11 @@ def recorded(
             ).model_dump_json(),
             f"{folder}/evaluations.jsonl" : "".join(
                 Evaluation(
-                    argmax = [outcome(reward, terminated=reward > 0.5)]
+                    argmax = [outcome(reward, terminated=reward > 0.5)] * episodes
                     if settings.agent.algorithm.sampled
                     else None,
                     goal     = settings.environment.goal,
-                    outcomes = [outcome(reward, terminated=reward > 0.5)],
+                    outcomes = [outcome(reward, terminated=reward > 0.5)] * episodes,
                     step     = step
                 ).model_dump_json() + "\n"
                 for step, reward in enumerate(rewards, start=1)
@@ -471,16 +472,26 @@ def test_shares_every_run_holds_alike_take_the_exact_binomial_interval(
     """
     Pins that runs reaching their goal in every episode, and the baseline
     reaching it in none, carry the exact binomial interval over the pooled
-    episodes, here three, in place of a zero-width bootstrap interval.
+    episodes, here 12 of each agent and six of the baseline, whose episodes
+    under a seed two agents share count once.
     """
-    for second in (1, 2, 3):
-        recorded(checkout, [0.75], second)
+    for second, algorithm in enumerate((Algorithm.DQN, Algorithm.PQN) * 3):
+        recorded(
+            baseline = (0.125, 0.125),
+            checkout = checkout,
+            episodes = 4,
+            rewards  = [0.75],
+            second   = second,
+            seed     = second // 2,
+            settings = RunSettings(agent=AgentSettings(algorithm=algorithm))
+        )
 
-    comparison, *_ = (results := Results.read()).comparisons
+    results = Results.read()
 
-    assert comparison.reached.interval == approx((0.025 ** (1 / 3), 1.0))
-    assert comparison.baseline.interval == approx((0.0, 1 - 0.025 ** (1 / 3)))
-    assert results.random.interval == comparison.baseline.interval
+    for comparison in results.comparisons:
+        assert comparison.reached.interval == approx((0.025 ** (1 / 12), 1.0))
+        assert comparison.baseline.interval == approx((0.0, 1 - 0.025 ** (1 / 6)))
+    assert results.random.interval == approx((0.0, 1 - 0.025 ** (1 / 6)))
 
 
 def test_the_curriculum_compares_against_the_same_agents_runs_from_the_bedroom(
