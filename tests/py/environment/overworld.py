@@ -433,9 +433,10 @@ def test_the_environment_is_made_through_its_spec_with_gymnasiums_wrappers(
     Asserts that the environment's spec names it, every wrapper shaping its
     observation, and the two recording each episode, in the order each wraps
     the last, and that `gymnasium.make` remakes from it an environment of an
-    equal spec.
+    equal spec and observation space.
     """
-    spec = made().spec
+    env  = made()
+    spec = env.spec
 
     assert (
         spec.id, spec.max_episode_steps,
@@ -451,6 +452,7 @@ def test_the_environment_is_made_through_its_spec_with_gymnasiums_wrappers(
 
     with make(spec) as remade:
         assert remade.spec == spec
+        assert remade.observation_space == env.observation_space
 
 
 def test_the_frame_a_step_observes_is_gymnasiums_grayscale_of_its_render(

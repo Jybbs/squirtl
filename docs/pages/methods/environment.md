@@ -17,7 +17,7 @@ The agent chooses among seven actions each step, no press, A, B, and the four di
 The agent never reads where Blue stands. Each observation holds three entries:
 
 - The last four frames of the screen in gray, each shrunk to 72 by 80 pixels by averaging the block of pixels each cell covers, the half-resolution screen Pleines et al.[^pleines2025] observe
-- A grid of 24 by 24 squares centered on Blue, marking each square of the current map the episode has reached and repeating each square into 2 by 2 cells (`--environment.grid-size` and `--environment.grid-cells`), the 48 by 48 crop Pleines et al. observe
+- A grid of 24 by 24 squares centered on Blue, marking each square of the current map the episode has reached and repeating each square into 2 by 2 cells (`--environment.grid-size` and `--environment.grid-cells`), the 24 by 24 crop Pleines et al. observe, which fills a 48 by 48 entry
 - A flag for each event `Event` declares, from Oak appearing in Pallet Town to the Pokédex, set once the game sets it
 
 ## The End of an Episode
