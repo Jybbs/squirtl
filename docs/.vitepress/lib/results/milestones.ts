@@ -100,7 +100,8 @@ export function arcOf(share: number, reached: number, total: number): number {
 /**
  * Writes `share` as a whole percent.
  */
-export const percentOf = (share: number): string => `${Math.round(share * 100)}%`
+export const percentOf = (share: number): string =>
+  `${share > 0 && share < 1 ? Math.min(99, Math.max(1, Math.round(share * 100))) : share * 100}%`
 
 /**
  * Writes how many of `entry`'s last-evaluation episodes set the flag at `step`.
@@ -120,7 +121,12 @@ export const runsOf = (entry: Reached, step: number): string =>
  * fared on the flag at `step`.
  */
 export function takeawayOf(groups: readonly Reached[], step: number): string {
-  const every = groups.length === 1 ? 'the only group' : `all ${groups.length} groups`
+  const every =
+    groups.length === 1
+      ? 'the only group'
+      : groups.length === 2
+        ? 'both groups'
+        : `all ${groups.length} groups`
   const hits = groups.filter((entry) => entry.counts[step]! > 0)
   if (hits.length === 0) {
     const episodes = groups[0]!.episodes

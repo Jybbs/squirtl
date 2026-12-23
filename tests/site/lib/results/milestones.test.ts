@@ -77,6 +77,17 @@ describe('arcOf', () => {
   })
 })
 
+describe('percentOf', () => {
+  it.each([
+    [299, '99%'],
+    [1, '1%'],
+    [0, '0%'],
+    [300, '100%']
+  ])('writes %i of 300 episodes as %s', (hits, percent) => {
+    expect(milestones.percentOf(hits / 300)).toBe(percent)
+  })
+})
+
 describe('frontier layout', () => {
   it('places the frontier divider only when some flags are reached and others lie ahead', () => {
     expect([
@@ -126,7 +137,7 @@ describe('milestones formatting', () => {
           'The remaining group set it in no episode.'
       )
       expect(zeroMix).toBe('No run set it at its last evaluation, with all 5 groups at 0%.')
-      expect(zeroEq).toBe('No run set it at its last evaluation, with all 2 groups at 0 of 60 episodes.')
+      expect(zeroEq).toBe('No run set it at its last evaluation, with both groups at 0 of 60 episodes.')
       expect(allHit).toBe(
         'All 3 groups set this flag at the last evaluation: ' +
           'PPO (60/60), PPO, curriculum (59/60), and Deep Q-network (30/30).'
