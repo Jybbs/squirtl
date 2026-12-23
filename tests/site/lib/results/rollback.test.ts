@@ -198,10 +198,7 @@ describe('rollbackOf edge cases', () => {
  * The comparison narrowed to the Pokédex, set at `doubling` and `fixedRange`
  * presses.
  */
-const pokedex = (
-  doubling: readonly number[],
-  fixedRange: readonly number[]
-): RollbackComparison => ({
+const pokedex = (doubling: readonly number[], fixedRange: readonly number[]): RollbackComparison => ({
   ...COMPARISON,
   flags: [{ event: 'EVENT_GOT_POKEDEX', presses: [doubling, fixedRange] }]
 })

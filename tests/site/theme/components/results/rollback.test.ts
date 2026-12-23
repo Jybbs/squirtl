@@ -66,6 +66,22 @@ const COMPARISON: RollbackComparison = {
 }
 
 /**
+ * Mounts the comparison and plays it to step 549 of the scrub, short of the
+ * run's end.
+ */
+async function midRace() {
+  const callbacks = stubFrames()
+  const wrapper = mount(ResultsRollback, { attachTo: document.body, props: { comparison: COMPARISON } })
+
+  await wrapper.get('.results-rollback-play').trigger('click')
+  await nextTick()
+  callbacks.pop()!(1000 + (RACE.length * 549) / RACE.steps)
+  await nextTick()
+
+  return wrapper
+}
+
+/**
  * Captures animation-frame callbacks under a fixed clock for playback tests.
  */
 function stubFrames() {
@@ -107,19 +123,11 @@ describe('ResultsRollback layout', () => {
       5
     ])
   })
+})
 
-  it('draws the counts, bars, dots, lane, and ticks as they stand at a mid-race cursor', async () => {
-    const callbacks = stubFrames()
-    const wrapper = mount(ResultsRollback, { attachTo: document.body, props: { comparison: COMPARISON } })
-
-    await wrapper.get('.results-rollback-play').trigger('click')
-    await nextTick()
-    callbacks.pop()!(1000 + (RACE.length * 549) / RACE.steps)
-    await nextTick()
-
-    const seeds = wrapper.findAll('.results-rollback-seed')
-    const rows = wrapper.findAll('.results-rollback-flag')
-    const tracks = rows.map((row) => row.get('.results-rollback-track-box'))
+describe('ResultsRollback mid-race', () => {
+  it('counts each seed’s rollbacks and deepest depth so far and fills their bars to scale', async () => {
+    const seeds = (await midRace()).findAll('.results-rollback-seed')
 
     expect(
       seeds.map((seed) => seed.findAll('.results-rollback-bar-row').map((bar) => bar.text()))
@@ -140,6 +148,13 @@ describe('ResultsRollback layout', () => {
         ['50', '50', '100', '12.5']
       ].map((widths) => widths.map((width) => `inline-size: ${width}%;`))
     )
+  })
+})
+
+describe('ResultsRollback mid-race flag rows', () => {
+  it('lands only the runs the cursor has reached, beside each range’s count', async () => {
+    const rows = (await midRace()).findAll('.results-rollback-flag')
+
     expect(
       rows.map((row) => row.findAll('.results-rollback-stats .whitespace-nowrap').map((set) => set.text()))
     ).toStrictEqual([
@@ -147,6 +162,11 @@ describe('ResultsRollback layout', () => {
       ['DOUBLING 2 OF 5', 'FIXED 0 OF 5']
     ])
     expect(rows.map((row) => row.findAll('.results-rollback-land').length)).toStrictEqual([10, 2])
+  })
+
+  it('draws the NOT SET lane where a seed never set the flag, and the axis ticks', async () => {
+    const tracks = (await midRace()).findAll('.results-rollback-track-box')
+
     expect(tracks.map((track) => track.findAll('rect').length)).toStrictEqual([0, 1])
     expect(tracks[1]!.findAll('text').map((label) => label.text())).toStrictEqual([
       'S1',
