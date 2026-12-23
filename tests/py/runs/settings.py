@@ -205,6 +205,34 @@ def test_the_settings_take_a_demonstration_for_pqn_and_ppo(algorithm: Algorithm)
     )
 
 
+@mark.parametrize(
+    ("named", "read", "written"),
+    [
+        param(None, None, None, id="none"),
+        param("a", (Path("a"),), "a", id="one-named-alone"),
+        param(["a"], (Path("a"),), "a", id="one-listed"),
+        param(["b", "a"], (Path("b"), Path("a")), ["b", "a"], id="several-in-order")
+    ]
+)
+def test_the_settings_read_one_directory_as_the_only_demonstration(
+    named   : str | list[str] | None,
+    read    : tuple[Path, ...] | None,
+    written : str | list[str] | None
+):
+    """
+    Asserts that the curriculum's settings read a directory named alone as
+    the only demonstration and several in their order, and record a single
+    one as the directory alone, as a `run.json` of one demonstration holds
+    it.
+    """
+    settings = CurriculumSettings.model_validate({"demonstration": named})
+
+    assert (
+        settings.demonstration,
+        settings.model_dump(mode="json")["demonstration"]
+    ) == (read, written)
+
+
 def test_the_searchs_stream_leaves_the_seed_of_every_earlier_one_as_it_was():
     """
     Asserts that the search's stream comes last among the streams, since
@@ -246,3 +274,12 @@ def test_the_settings_refuse_a_negative_seed():
     """
     with raises(ValidationError, match="greater than or equal to 0"):
         RunSettings(seed=-1)
+
+
+def test_the_settings_refuse_an_empty_list_of_demonstrations():
+    """
+    Asserts that naming no directory in a list is refused, since a run
+    either follows a demonstration or names none.
+    """
+    with raises(ValidationError, match="at least 1 item"):
+        CurriculumSettings.model_validate({"demonstration": []})

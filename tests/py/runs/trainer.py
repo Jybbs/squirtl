@@ -626,7 +626,7 @@ def test_a_resume_whose_demonstration_ends_elsewhere_is_refused_before_any_direc
 
     with raises(
         ValueError,
-        match = r"end at steps \[5, 9, 13\], .* end at steps \[4, 8, 12\]"
+        match = r"end at steps \[\[5, 9, 13\]\], .* end at steps \[\[4, 8, 12\]\]"
     ):
         along(
             algorithm    = Algorithm.PPO,
@@ -1684,7 +1684,7 @@ def test_a_rollout_run_has_its_curriculum_take_in_each_episode_it_records(
         )
     )
     ends       = [4, 8, 12]
-    curriculum = Curriculum(ends, run.settings.seeds[Stream.WINDOW], settings)
+    curriculum = Curriculum([ends], run.settings.seeds[Stream.WINDOW], settings)
 
     for line in run.recorded:
         if takeover := line.recording.takeover:
@@ -1726,6 +1726,39 @@ def test_a_rollout_run_along_a_demonstration_resumes_as_one_never_stopped(
         resumed  = finish(start(resumes=stopped)),
         unbroken = unbroken(("along", algorithm), lambda: finish(start()))
     )
+
+
+@mark.slow
+def test_a_rollout_run_along_two_demonstrations_keeps_each_through_a_resume(
+    paired  : tuple[Path, Path],
+    rolling : Callable[..., Trainer],
+    timed   : Cartridge
+):
+    """
+    Asserts that a run along two demonstrations checkpoints the segments of
+    each, records each episode along the presses of the demonstration its
+    segment belongs to, both among them, and stopped halfway and resumed
+    ends as a run that never stopped.
+    """
+    start   = partial(along, Algorithm.PPO, paired, rolling, timed)
+    stopped = finish(
+        trainer = start(),
+        stop    = lambda step, trainer: step == 14 and trainer.run.stop.touch()
+    )
+    unbroken = finish(start())
+    taken    = [line.recording for line in unbroken.recorded if line.recording.takeover]
+    followed = [recording.takeover.segment // 3 for recording in taken]
+
+    assert [
+        segment.demonstration
+        for segment in VectorCheckpoint.from_path(unbroken.checkpoint).syllabus.segments
+    ] == [0, 0, 0, 1, 1, 1]
+    assert set(followed) == {0, 1}
+    assert [recording.presses[: recording.takeover.step] for recording in taken] == [
+        (bytes(13), bytes([1]) * 13)[demonstration][: recording.takeover.step]
+        for demonstration, recording in zip(followed, taken, strict=True)
+    ]
+    assert_ended_alike(resumed=finish(start(resumes=stopped)), unbroken=unbroken)
 
 
 def test_the_run_puts_each_signals_handler_back_once_it_ends(

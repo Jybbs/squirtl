@@ -13,7 +13,8 @@ from enum         import StrEnum, auto
 from numpy        import uint64
 from numpy.random import SeedSequence
 from pathlib      import Path
-from pydantic     import Field, NonNegativeFloat, NonNegativeInt, PositiveFloat, PositiveInt, model_validator
+from pydantic     import Field, NonNegativeFloat, NonNegativeInt, PositiveFloat, PositiveInt, field_serializer
+from pydantic     import field_validator, model_validator
 from statistics   import fmean
 from typing       import Annotated, ClassVar, Self
 
@@ -28,7 +29,7 @@ from squirtl.search.schemas      import SearchSettings
 class CurriculumSettings(Record):
     """
     The settings of the curriculum that starts each training episode
-    along a demonstration and moves the start back toward Blue's
+    along one of its demonstrations and moves the start back toward Blue's
     bedroom, each a field of `RunSettings.curriculum` and a key under
     `[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but
     `demonstration` is the one Mhammedi and Cohan's Table 8 sets for the
@@ -56,11 +57,13 @@ class CurriculumSettings(Record):
     is the completion threshold of Mhammedi and Cohan's Table 8.
     """
 
-    demonstration: Path | None = None
+    demonstration: Annotated[tuple[Path, ...], Field(min_length=1)] | None = None
     """
-    The directory of the run whose shortest episode reaching the goal each
-    training episode starts along, a run ending its episodes at the same
-    goal, or `None` to start every episode in Blue's bedroom.
+    The directory of each run whose shortest episode reaching the goal is a
+    demonstration, the flag repeated to name several runs ending their
+    episodes at the same goal. Each training episode starts along one, chosen
+    uniformly among those with a segment left to solve, and `None` starts
+    every episode in Blue's bedroom.
     """
 
     forward: Range[PositiveFloat] = (0.5, 1.0)
@@ -112,6 +115,29 @@ class CurriculumSettings(Record):
     its latest start, whose default is the start delta window of Mhammedi
     and Cohan's Table 8.
     """
+
+    @field_validator("demonstration", mode="before")
+    @classmethod
+    def listed(cls, directories: object) -> object:
+        """
+        Reads one directory named alone, as a `run.json` or `pyproject.toml`
+        may hold it, as the only one of several.
+        """
+        if isinstance(directories, str | Path):
+            return (directories,)
+
+        return directories
+
+    @field_serializer("demonstration", when_used="json")
+    def condensed(self, directories: tuple[Path, ...] | None) -> object:
+        """
+        Writes a single directory alone rather than as a list of one, so a
+        record naming one demonstration keeps the same bytes.
+        """
+        if directories and len(directories) == 1:
+            return directories[0]
+
+        return directories
 
     def steps(self, end: int) -> float:
         """
@@ -272,15 +298,15 @@ class RunSettings(Record):
             for stream, child in zip(Stream, SeedSequence(self.seed).spawn(len(Stream)))
         }
 
-    def following(self, directory: Path) -> Self:
+    def following(self, directories: tuple[Path, ...] | None) -> Self:
         """
-        Copies the settings with the curriculum following the run
-        `directory` holds.
+        Copies the settings with the curriculum following the runs
+        `directories` hold.
         """
         return self.model_copy(
             update = {
                 "curriculum": self.curriculum.model_copy(
-                    update = {"demonstration": directory}
+                    update = {"demonstration": directories}
                 )
             }
         )
@@ -300,7 +326,7 @@ class RunSettings(Record):
         if self.curriculum.demonstration and self.agent.algorithm is Algorithm.DQN:
             raise ValueError(
                 f"the deep Q-network starts every episode in Blue's bedroom, so it "
-                f"takes no demonstration such as {self.curriculum.demonstration}"
+                f"takes no demonstration such as {self.curriculum.demonstration[0]}"
             )
 
         if (ceiling := self.reward.ceiling(goal := self.environment.goal)) > 1:

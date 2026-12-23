@@ -1,12 +1,14 @@
 """
-Defines `Curriculum`, which moves the window each segment of a demonstration
-draws its starts from back toward Blue's bedroom as Mhammedi and Cohan's
-Appendix B moves it, beside the records a checkpoint keeps of it, `Segment`
-and `Syllabus`.
+Defines `Curriculum`, which moves the window each segment of each
+demonstration draws its starts from back toward Blue's bedroom as Mhammedi
+and Cohan's Appendix B moves it, beside the records a checkpoint keeps of
+it, `Segment` and `Syllabus`.
 """
 
+from itertools    import groupby
 from loguru       import logger
 from numpy.random import default_rng
+from operator     import attrgetter
 from statistics   import fmean
 
 from squirtl.emulator.schemas    import Record
@@ -16,7 +18,7 @@ from squirtl.runs.settings       import CurriculumSettings
 
 class Segment(Record):
     """
-    One segment of the demonstration, from its start up to the step whose
+    One segment of a demonstration, from its start up to the step whose
     press first sets one of the flags the reward pays, beside the window its
     episodes start from.
     """
@@ -28,6 +30,12 @@ class Segment(Record):
     """
 
     latest: int
+    """
+    The demonstration the segment splits, counted from 0 in the order the
+    settings name them.
+    """
+
+    demonstration: int = 0
     """
     The latest step the segment's window starts an episode at, from `end`
     back to 0.
@@ -72,28 +80,34 @@ class Syllabus(Record):
 
     segments: list[Segment]
     """
-    Each segment, in the order the demonstration reaches their ends.
+    Each segment, demonstration by demonstration, in the order each
+    demonstration reaches their ends.
     """
 
 
 class Curriculum:
     """
-    The windows of the segments of one demonstration, each moving back
+    The windows of the segments of each demonstration, each moving back
     toward Blue's bedroom once enough of the recent episodes from it succeed
     and forward where too few do, beside the moving average of the lengths
     of the episodes that succeeded, which caps each episode's length.
     """
 
-    def __init__(self, ends: list[int], seed: int, settings: CurriculumSettings):
+    def __init__(self, ends: list[list[int]], seed: int, settings: CurriculumSettings):
         """
-        Starts each segment's window at the step of the demonstration whose
-        press sets its flag, which `ends` lists, with the generator moving
-        each window seeded at `seed`.
+        Starts each segment's window at the step of its demonstration whose
+        press sets its flag, which `ends` lists for each demonstration, with
+        the generator moving each window seeded at `seed`. The segments are
+        numbered from 0 across the demonstrations in turn.
         """
         self.average   = None
         self.generator = default_rng(seed)
-        self.segments  = [Segment(end=end, latest=end) for end in ends]
-        self.settings  = settings
+        self.segments  = [
+            Segment(demonstration=demonstration, end=end, latest=end)
+            for demonstration, steps in enumerate(ends)
+            for end in steps
+        ]
+        self.settings = settings
 
     @property
     def limit(self) -> int:
@@ -182,10 +196,11 @@ class Curriculum:
             latest, solved = min(segment.end, segment.latest + round(move)), False
 
         self.segments[number] = Segment(
-            end    = segment.end,
-            latest = latest,
-            moves  = segment.moves + 1,
-            solved = solved
+            demonstration = segment.demonstration,
+            end           = segment.end,
+            latest        = latest,
+            moves         = segment.moves + 1,
+            solved        = solved
         )
 
         logger.info(
@@ -202,18 +217,22 @@ class Curriculum:
         `syllabus` holds.
 
         Raises:
-            ValueError: Where the segments of `syllabus` end at other steps
-                        than the demonstration's do now.
+            ValueError: Where the segments of `syllabus` end at other steps,
+                        demonstration by demonstration, than the segments of
+                        the demonstrations do now.
         """
         ends, taken = (
-            [segment.end for segment in segments]
+            [
+                [segment.end for segment in group]
+                for _, group in groupby(segments, attrgetter("demonstration"))
+            ]
             for segments in (self.segments, syllabus.segments)
         )
 
         if taken != ends:
             raise ValueError(
                 f"the checkpoint's segments end at steps {taken}, whereas the "
-                f"demonstration's now end at steps {ends}"
+                f"demonstrations' now end at steps {ends}"
             )
 
         self.average = syllabus.average

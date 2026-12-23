@@ -20,7 +20,9 @@ Pins what `squirtl train` does, covering:
 
 from collections.abc import Callable
 from common.cli      import Invoker
+from common.records  import idled
 from common.releases import GitHub
+from datetime        import UTC, datetime
 from os              import truncate
 from pathlib         import Path
 from pytest          import MonkeyPatch, mark, param
@@ -31,6 +33,7 @@ from squirtl.emulator.schemas import Cartridge
 from squirtl.releases.schemas import ReleaseManifest
 from squirtl.runs.handover    import VectorCheckpoint
 from squirtl.runs.schemas     import Run
+from squirtl.runs.settings    import RunSettings
 from squirtl.runs.trainer     import Trainer
 
 
@@ -422,8 +425,13 @@ def test_a_committed_demonstration_no_release_attaches_exits_1_naming_it(
     assert not any(Path("data/runs").iterdir())
 
 
+@mark.parametrize(
+    "beside",
+    [param(0, id="alone"), param(1, id="after-one-holding-its-episodes")]
+)
 @mark.usefixtures("accepted")
 def test_a_committed_demonstration_starts_along_the_episodes_its_release_holds(
+    beside    : int,
     committed : Run,
     github    : GitHub,
     invoke    : Invoker,
@@ -434,18 +442,26 @@ def test_a_committed_demonstration_starts_along_the_episodes_its_release_holds(
     Asserts that a run of PPO along a run `docs/runs/` commits without
     its episodes fetches them from the release attaching that run into
     `data/runs/`, records that copy as its demonstration, and starts
-    episodes along it on the cartridge `timed` writes.
+    episodes along it on the cartridge `timed` writes, and that a second
+    demonstration holding its episodes keeps its own directory and place.
     """
     Path("docs/runs", trained.name).mkdir()
     github.publish(ReleaseManifest.pack(ReleaseSettings(recommended_run=trained.name)))
     committed.directory.rename(Path("data/held"))
+    second = Run.start("0", RunSettings(), datetime(2026, 10, 2, tzinfo=UTC))
+    second.append(second.episodes, idled())
+    held = [second.directory.rename(Path("data/second"))][:beside]
 
     invocation = invoke(
         [
-            "train", "--agent.algorithm", "ppo", "--agent.device",
-            "cpu", "--agent.environments", "2", "--agent.ppo.minibatches",
-            "2", "--agent.ppo.rollout-steps", "4",
-            "--checkpoint-steps", "8", "--curriculum.demonstration",
+            "train", "--agent.algorithm", "ppo", "--agent.device", "cpu",
+            "--agent.environments", "2", "--agent.ppo.minibatches", "2",
+            "--agent.ppo.rollout-steps", "4", "--checkpoint-steps", "8",
+            *[flag for each in held for flag in (
+                "--curriculum.demonstration",
+                str(each)
+            )],
+            "--curriculum.demonstration",
             f"docs/runs/{committed.name}",
             "--curriculum.recent", "2", "--curriculum.window",
             "2", "--environment.frames-per-step", "64",
@@ -458,7 +474,7 @@ def test_a_committed_demonstration_starts_along_the_episodes_its_release_holds(
 
     assert (invocation.code, run.settings.curriculum.demonstration) == (
         0,
-        Path("data/runs", committed.name)
+        (*held, Path("data/runs", committed.name))
     )
     assert any(episode.recording.takeover for episode in run.recorded)
 
@@ -492,6 +508,7 @@ def test_a_demonstration_holding_its_episodes_is_followed_where_it_sits(
     run = Run.read(Path(invocation.output.strip()))
 
     assert (invocation.code, run.settings.curriculum.demonstration, github.agents) == (
-        0, held,
+        0,
+        (held,),
         []
     )

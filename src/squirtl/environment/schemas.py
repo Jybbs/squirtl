@@ -287,12 +287,13 @@ class Takeover(Record):
 
     segment: NonNegativeInt
     """
-    The segment of the demonstration whose window the start was drawn from.
+    The segment whose window the start was drawn from, numbered across the
+    demonstrations in turn, so it names the demonstration as well.
     """
 
     step: NonNegativeInt
     """
-    The step of the demonstration at which the episode's own steps start.
+    The step of that demonstration at which the episode's own steps start.
     """
 
     timer_div: TimerDiv

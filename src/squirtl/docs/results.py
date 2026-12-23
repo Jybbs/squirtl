@@ -8,7 +8,8 @@ set against their baselines, and `ReleaseSettings`, which names the run
 among them a release plays.
 
 It also defines `addresses`, which reads the addresses the package metadata
-names.
+names, and `default_curriculum`, which tells whether a run's curriculum
+keeps its defaults.
 """
 
 from collections.abc    import Container, Iterable, Sequence
@@ -27,6 +28,7 @@ from squirtl.evaluation.report   import Estimate
 from squirtl.evaluation.schemas  import Evaluation
 from squirtl.reward.schemas      import Event, Flag
 from squirtl.runs.schemas        import Run, RunListing
+from squirtl.runs.settings       import CurriculumSettings
 
 
 class ReleaseSettings(Record):
@@ -212,8 +214,9 @@ class Trained(RunListing):
     @classmethod
     def read(cls, directory: Path) -> Self | None:
         """
-        Reads what the run `directory` holds measured, or `None` where it
-        searched rather than trained an agent.
+        Reads what the run `directory` holds measured, or `None` where
+        it searched rather than trained an agent, or ran a curriculum
+        `default_curriculum` does not pass.
 
         Raises:
             FileNotFoundError: Where `directory` holds no record.
@@ -235,13 +238,14 @@ class Trained(RunListing):
                 f"{run.directory} read the cartridge {run.settings.emulator.cartridge}"
             )
 
-        if (
-            (demonstration := run.settings.curriculum.demonstration)
-            and demonstration.is_absolute()
+        if absolute := next(
+            filter(Path.is_absolute, run.settings.curriculum.demonstration or ()),
+            None
         ):
-            raise ValueError(
-                f"{run.directory} followed the demonstration {demonstration}"
-            )
+            raise ValueError(f"{run.directory} followed the demonstration {absolute}")
+
+        if not default_curriculum(run.settings.curriculum):
+            return None
 
         if not (baselines := run.baselines):
             raise ValueError(f"{run.directory} holds no baseline")
@@ -483,6 +487,19 @@ def addresses() -> dict[str, str]:
     """
     return dict(
         entry.split(", ") for entry in metadata("squirtl").get_all("Project-URL")
+    )
+
+
+def default_curriculum(curriculum: CurriculumSettings) -> bool:
+    """
+    Tells whether `curriculum` follows at most one demonstration and keeps
+    every other setting of `CurriculumSettings` at its default.
+    """
+    return (
+        len(curriculum.demonstration or ()) <= 1
+        and curriculum.model_copy(
+            update = {"demonstration": None}
+        ) == CurriculumSettings()
     )
 
 

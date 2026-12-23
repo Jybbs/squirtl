@@ -2,15 +2,21 @@
 
 A run of PQN or PPO can learn the walk to its goal backward, starting its training episodes partway along a demonstration, the shortest episode of an earlier run that reached the same goal, such as the one a [search](./search.md) finds, and moving each start back toward Blue's bedroom as the agent succeeds from it. Salimans and Chen[^salimans2018] learn Montezuma's Revenge from a single demonstration this way, and the windows each start is drawn from move as Appendix B of Mhammedi and Cohan[^mhammedi2026] moves them. Every training episode starts in Blue's bedroom unless `--curriculum.demonstration` names a run, and every evaluation episode starts there whatever the training did. A run `docs/runs/` commits holds its record alone, so where `--curriculum.demonstration` names one, `squirtl train` follows its copy under `data/runs/`, fetching it there from the release attaching it where `data/runs/` holds none.
 
+## Several Demonstrations
+
+Repeating `--curriculum.demonstration` names several runs, each giving a demonstration to the same goal. A search's seed changes the walk it finds, so searches under different seeds give different demonstrations. Ecoffet et al.[^ecoffet2021] follow 10 demonstrations from separate runs of their exploration phase, one chosen at random as each episode starts, so the policy can follow the best trajectory in the sample while still learning from the worse ones.
+
+Each demonstration splits into segments of its own, whose windows, success shares, and solved states move apart from those of the others and are all carried by a checkpoint. A start first chooses a demonstration, uniformly among those with a segment left to solve, and then one of that demonstration's unsolved segments, so a demonstration with more segments takes no more of the episodes. Once every demonstration's segments are solved, every episode starts in Blue's bedroom.
+
 ## The Segments
 
-The demonstration splits into segments, each ending at the step whose press first sets one of the flags the reward pays, so on the way to the starter the walk to Oak, the walk into the lab, the wait for Oak to ask, and the choice of the starter each make a segment. Each segment draws its starts from a window of 25 steps reaching back from its latest start, which opens at the segment's end.
+A demonstration splits into segments, each ending at the step whose press first sets one of the flags the reward pays, so on the way to the starter the walk to Oak, the walk into the lab, the wait for Oak to ask, and the choice of the starter each make a segment. Each segment draws its starts from a window of 25 steps reaching back from its latest start, which opens at the segment's end.
 
-The demonstration plays to its last press whatever `--environment.max-episode-steps` holds, while every training episode still truncates after that many steps. A run therefore warns as it starts on each segment whose end the demonstration reaches only after more presses than that, because the segment's window reaches Blue's bedroom before it counts as solved, and an episode from there gets fewer steps than the demonstration took to reach that end.
+Each demonstration plays to its last press whatever `--environment.max-episode-steps` holds, while every training episode still truncates after that many steps. A run therefore warns as it starts on each segment whose end the demonstration reaches only after more presses than that, because the segment's window reaches Blue's bedroom before it counts as solved, and an episode from there gets fewer steps than the demonstration took to reach that end.
 
 ## Moving a Window
 
-An episode from a start succeeds once the reward for the flags it sets reaches what the demonstration earned for them from the same step to its segment's end, which ends the episode. Every 32 episodes from a window, the share that succeeded moves it:
+An episode from a start succeeds once the reward for the flags it sets reaches what its demonstration earned for them from the same step to its segment's end, which ends the episode. Every 32 episodes from a window, the share that succeeded moves it:
 
 - At 20% or more, the window moves back toward the bedroom by between a quarter and three quarters of its span, drawn uniformly
 - Below 20%, it moves forward by between half and all of its span
@@ -43,7 +49,7 @@ The search run `20261114T150123.008714Z` reaches `EVENT_GOT_POKEDEX` in 10,429 p
 
 ## Playing Back a Start
 
-`squirtl watch` plays an episode that started along a demonstration from the bedroom, playing the demonstration's presses up to its start before the episode's own, while the return it reports counts the episode's own steps alone.
+`squirtl watch` plays an episode that started along a demonstration from the bedroom, playing that demonstration's presses up to its start before the episode's own, while the return it reports counts the episode's own steps alone.
 
 ## Settings
 
@@ -56,7 +62,7 @@ The table below is written from the help `squirtl train` prints for each `--curr
 | `--curriculum.back` | `0.25, 0.75` | *The least and the most a window moves back, each a multiple of `window`, between which each move draws uniformly, whose default is the decrease multipliers of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.buffer` | `500` | *The steps an episode from a start takes beyond `multiplier` times the moving average of successful lengths before it truncates, whose default is the rollout length buffer of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.completion` | `0.95` | *The share of the recent episodes from a window reaching Blue's bedroom that have to succeed before its segment counts as solved, whose default is the completion threshold of Mhammedi and Cohan's Table 8.* |
-| `--curriculum.demonstration` | `none` | *The directory of the run whose shortest episode reaching the goal each training episode starts along, a run ending its episodes at the same goal, or `None` to start every episode in Blue's bedroom.* |
+| `--curriculum.demonstration` | `none` | *The directory of each run whose shortest episode reaching the goal is a demonstration, the flag repeated to name several runs ending their episodes at the same goal. Each training episode starts along one, chosen uniformly among those with a segment left to solve, and `None` starts every episode in Blue's bedroom.* |
 | `--curriculum.forward` | `0.5, 1.0` | *The least and the most a window moves forward, each a multiple of `window`, between which each move draws uniformly, whose default is the increase multipliers of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.multiplier` | `2.0` | *The multiple of the moving average of successful lengths an episode from a start takes before `buffer` and then truncates, whose default is the early termination multiplier of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.recent` | `32` | *The episodes from a window whose share of successes moves it, after which the count starts again, whose default is the minimum rollouts for an update of Mhammedi and Cohan's Table 8.* |
@@ -70,5 +76,7 @@ The table below is written from the help `squirtl train` prints for each `--curr
 [^salimans2018]: Salimans and Chen 2018. "Learning Montezuma's Revenge from a Single Demonstration." arXiv:1812.03381. <https://arxiv.org/abs/1812.03381>
 
 [^mhammedi2026]: Mhammedi and Cohan 2026. "Decoupling Exploration and Policy Optimization: Uncertainty Guided Tree Search for Hard Exploration." arXiv:2603.22273v4. <https://arxiv.org/abs/2603.22273v4>
+
+[^ecoffet2021]: Ecoffet et al. 2021. "First Return, then Explore." *Nature* 590(7847): 580–586. <https://doi.org/10.1038/s41586-020-03157-9>
 
 [^ecoffet2019]: Ecoffet et al. 2019. "Go-Explore: a New Approach for Hard-Exploration Problems." arXiv:1901.10995v4. <https://arxiv.org/abs/1901.10995v4>

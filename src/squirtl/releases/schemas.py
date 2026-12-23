@@ -176,15 +176,15 @@ class PackedRun(RunListing):
         """
         Writes `run` into `folder` as the tar `asset` names, its record
         naming the cartridge `EmulatorSettings` defaults to and any
-        demonstration by its name under `Run.folder`, and the checkpoint of
-        a run that trained an agent holding its `Weights` with no optimizer
-        state and no replay memory, whereas a search packs no checkpoint.
-        Each member's header is `normalized`, so a run whose files are
-        unchanged writes the same bytes.
+        demonstrations by their names under `Run.folder`, and the checkpoint
+        of a run that trained an agent holding its `Weights` with no
+        optimizer state and no replay memory, whereas a search packs no
+        checkpoint. Each member's header is `normalized`, so a run whose
+        files are unchanged writes the same bytes.
         """
-        demonstration = run.settings.curriculum.demonstration
-        settings      = run.settings.following(
-            demonstration and Run.folder / demonstration.name
+        directories = run.settings.curriculum.demonstration
+        settings    = run.settings.following(
+            directories and tuple(Run.folder / each.name for each in directories)
         ).model_copy(
             update = {
                 "emulator": run.settings.emulator.model_copy(
@@ -326,9 +326,9 @@ class ReleaseManifest(ReleaseSettings):
         followed = sorted(
             {run.name for run in committed if run.searches}
             | {
-                demonstration.name
+                directory.name
                 for run in trained
-                if (demonstration := run.settings.curriculum.demonstration)
+                for directory in run.settings.curriculum.demonstration or ()
             }
         )
         demonstrations = [checked(Run.folder / name, name) for name in followed]

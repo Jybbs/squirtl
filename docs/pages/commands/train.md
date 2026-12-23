@@ -8,14 +8,14 @@ A setting on by default turns off as `--agent.double-q=false` does.
 
 The run writes its record, a line per episode, and a checkpoint into a directory of its own under `data/runs/`, which the command prints once the run ends. An interrupt, a termination signal, or `squirtl stop` ends the run with a checkpoint and exits 0, at the end of its episode for the deep Q-network and once a rollout's update ends for PQN and PPO, and a second interrupt ends it at once on the last checkpoint and exits 130.
 
-A `--curriculum.demonstration` directory whose run holds no episodes, as `docs/runs/` commits each run, has that run fetched into `data/runs/` from the release attaching it, unless `data/runs/` already holds it, and the run follows that copy.
+Repeating `--curriculum.demonstration` follows several demonstrations. Each directory whose run holds no episodes, as `docs/runs/` commits each run, has that run fetched into `data/runs/` from the release attaching it, unless `data/runs/` already holds it, and the run follows that copy.
 
 Each of these exits 1 before any directory is made:
 
 - A `--resume` directory holding no run, a search, no checkpoint, or an evaluation line that names no `argmax`
 - A `--curriculum.demonstration` directory holding no run, a run holding no episodes that no published release attaches, a run whose episodes end at another `--environment.goal` than this run's, no episode reaching that goal from Blue's bedroom, or one whose presses on replay never set it or set it before the last of them
 - A checkpoint damaged, already holding the run's steps, or differing from the agent the run's settings build
-- A checkpoint whose segments end at other steps than the segments of its demonstration now do
+- A checkpoint whose segments end at other steps than the segments of its demonstrations now do
 - An episode log ending short of that checkpoint
 - A cartridge the emulator refuses
 - A working directory no git clone holds
@@ -71,7 +71,7 @@ squirtl train [OPTIONS]
 | `--curriculum.back` | `0.25, 0.75` | *The least and the most a window moves back, each a multiple of `window`, between which each move draws uniformly, whose default is the decrease multipliers of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.buffer` | `500` | *The steps an episode from a start takes beyond `multiplier` times the moving average of successful lengths before it truncates, whose default is the rollout length buffer of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.completion` | `0.95` | *The share of the recent episodes from a window reaching Blue's bedroom that have to succeed before its segment counts as solved, whose default is the completion threshold of Mhammedi and Cohan's Table 8.* |
-| `--curriculum.demonstration` | `none` | *The directory of the run whose shortest episode reaching the goal each training episode starts along, a run ending its episodes at the same goal, or `None` to start every episode in Blue's bedroom.* |
+| `--curriculum.demonstration` | `none` | *The directory of each run whose shortest episode reaching the goal is a demonstration, the flag repeated to name several runs ending their episodes at the same goal. Each training episode starts along one, chosen uniformly among those with a segment left to solve, and `None` starts every episode in Blue's bedroom.* |
 | `--curriculum.forward` | `0.5, 1.0` | *The least and the most a window moves forward, each a multiple of `window`, between which each move draws uniformly, whose default is the increase multipliers of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.multiplier` | `2.0` | *The multiple of the moving average of successful lengths an episode from a start takes before `buffer` and then truncates, whose default is the early termination multiplier of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.recent` | `32` | *The episodes from a window whose share of successes moves it, after which the count starts again, whose default is the minimum rollouts for an update of Mhammedi and Cohan's Table 8.* |
