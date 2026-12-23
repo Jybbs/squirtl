@@ -561,7 +561,8 @@ def test_the_observation_carries_party_hp_and_level_shares_when_enabled(
     reports its HP as a share of its maximum and its level as a share of
     100, slots past `wPartyCount` read as zero, the sent-out Pokémon reads
     its HP from `wBattleMon` in a battle, a zero maximum HP reads as zero,
-    and out-of-range memory values clamp into `[0, 1]`.
+    out-of-range memory values clamp into `[0, 1]`, and the sixth slot of a
+    full party fills the last two shares.
     """
     env        = made(party=True)
     started, _ = env.reset(seed=0)
@@ -616,6 +617,16 @@ def test_the_observation_carries_party_hp_and_level_shares_when_enabled(
         atol = 1e-6,
         rtol = 0
     )
+
+    base = Symbol.W_PARTY_MONS + 0x2C * 5
+
+    memory[Symbol.W_PARTY_COUNT]      = 6
+    memory[base + 0x01 : base + 0x03] = (30).to_bytes(2)
+    memory[base + 0x21]               = 100
+    memory[base + 0x22 : base + 0x24] = (40).to_bytes(2)
+    filled, *_ = env.step(0)
+
+    assert_allclose(filled[Entry.PARTY][0, 10:], [0.75, 1.0], atol=1e-6, rtol=0)
 
 
 def test_the_observation_carries_the_grid_and_the_flags_of_the_episodes_progress(
