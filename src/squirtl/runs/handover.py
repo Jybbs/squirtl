@@ -11,7 +11,7 @@ averages, which `Trainer` keeps as it trains.
 """
 
 from numpy    import int64, zeros
-from pydantic import NonNegativeInt
+from pydantic import NonNegativeInt, ValidationError
 from typing   import Self
 
 from squirtl.agent.checkpoint    import Checkpoint, RolloutCheckpoint
@@ -166,10 +166,11 @@ class SearchHandover(Record):
             FileNotFoundError: Where neither a checkpoint, a saved winner,
                                nor a demonstration reached disk.
             ValueError: Where `previous` is a training run, its checkpoint
-                        is damaged, its saved winner is damaged and no
-                        episode reached disk, the run finished with its
-                        demonstration or exhausted its steps, or its
-                        iterations end short of it, as `Run.first` raises.
+                        is damaged or holds no `since` in a tally, its saved
+                        winner is damaged and no episode reached disk, the
+                        run finished with its demonstration or exhausted
+                        its steps, or its iterations end short of it, as
+                        `Run.first` raises.
         """
         if not previous.searches:
             raise ValueError(
@@ -191,10 +192,24 @@ class SearchHandover(Record):
                 recovering = True
             )
 
-        checkpoint = SearchCheckpoint.from_path(previous.checkpoint)
-        frontier   = checkpoint.frontier
-        events     = frontier.winner.snapshot.tally.events
-        won        = previous.settings.environment.goal in events
+        try:
+            checkpoint = SearchCheckpoint.from_path(previous.checkpoint)
+        except ValidationError as error:
+            if not any(
+                detail["type"] == "missing" and detail["loc"][-1] == "since"
+                for detail in error.errors()
+            ):
+                raise
+
+            raise ValueError(
+                f"{previous.checkpoint} was written before searches counted squares "
+                f"since the newest flag, so resume it at revision "
+                f"{previous.revision.commit}"
+            ) from None
+
+        frontier = checkpoint.frontier
+        events   = frontier.winner.snapshot.tally.events
+        won      = previous.settings.environment.goal in events
 
         if (
             (won and episode)

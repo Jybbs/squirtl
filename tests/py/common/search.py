@@ -199,17 +199,24 @@ def particle(
     score   : float = 0.0,
     *,
     events  : Iterable[Event] = (),
-    squares : int             = 1
+    squares : int             = 1,
+    walked  : int             = 0
 ) -> Particle:
     """
     Builds a particle on `node` holding `reward` and `score`, on the
-    environment `snapshot` builds from `events`, `squares`, and `node`.
+    environment `snapshot` builds from `events`, `squares`, `walked`, and
+    `node`.
     """
     return Particle(
         node     = node,
         reward   = reward,
         score    = score,
-        snapshot = snapshot(events, squares=squares, x=node)
+        snapshot = snapshot(
+            events  = events,
+            squares = squares,
+            walked  = walked,
+            x       = node
+        )
     )
 
 
@@ -230,12 +237,14 @@ def snapshot(
     events  : Iterable[Event] = (),
     shade   : int             = 0,
     squares : int             = 1,
+    walked  : int             = 0,
     x       : int             = 0
 ) -> Snapshot:
     """
     Builds the environment holding frames of `shade`, with the player on
     square `x` of map 0, `squares` distinct squares reached since the newest
-    flag, and `events` set, and with no state any emulator could load.
+    flag, `walked` squares of map 1 reached before it, and `events` set, and
+    with no state any emulator could load.
     """
     since = {Position(map=0, x=x, y=row) for row in range(squares)}
 
@@ -247,7 +256,7 @@ def snapshot(
             set(events),
             {},
             Position(map=0, x=x, y=0),
-            since,
+            since | {Position(map=1, x=x, y=row) for row in range(walked)},
             0,
             since
         ),

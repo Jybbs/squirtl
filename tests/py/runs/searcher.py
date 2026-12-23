@@ -23,7 +23,7 @@ Pins the loop of one search, covering:
 
 from collections.abc  import Callable
 from common.processes import starts_processes
-from common.search    import PoolStandIn, assert_same_checkpoint, finish, iterations, lines, stop_at_thirty
+from common.search    import PoolStandIn, assert_same_checkpoint, finish, iterations, lines, particle, stop_at_thirty
 from common.search    import terminate_at_twenty
 from fcntl            import LOCK_EX, LOCK_NB, flock
 from itertools        import pairwise
@@ -802,6 +802,24 @@ def test_an_interrupt_ends_the_search_at_its_iterations_end(
     assert "end of the iteration" in "\n".join(logged)
     assert built.step < built.run.settings.steps
     assert SearchCheckpoint.from_path(run.checkpoint).frontier.presses == built.step
+
+
+def test_an_iteration_line_records_the_winners_flags_before_the_goal(
+    searcher: Callable[..., Searcher]
+):
+    """
+    Asserts that a line written before the goal holds the flags of the
+    search's winner, which no group's winner holds.
+    """
+    built = searcher()
+    flag  = Event.EVENT_OAK_APPEARED_IN_PALLET
+
+    with built:
+        built.clock         = 0.0
+        built.search.winner = particle(events=(flag,))
+        built.record(None)
+
+    assert [line.flags for line in iterations(built.run)] == [[flag]]
 
 
 def test_an_iteration_with_no_update_owed_records_no_loss(

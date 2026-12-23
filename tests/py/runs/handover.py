@@ -5,17 +5,19 @@ Pins the records a resumed run continues from, covering:
   of no presses among them, and the episodes a handover of each takes
 - A tally averaging each environment's updates until its episode ends
 - The handover a resumed search reads, and the training run, the search at
-  its steps or its goal, the missing checkpoint, and the short iterations it
-  refuses
+  its steps or its goal, the missing checkpoint, the checkpoint counting no
+  squares since a flag, and the short iterations it refuses
 """
 
 from collections.abc     import Callable
 from common.agents       import each_agent
 from common.search       import finish
+from json                import dumps, loads
 from pathlib             import Path
 from pytest              import raises
 from torch               import tensor
 from torch.serialization import get_safe_globals
+from zipfile             import ZipFile
 
 from squirtl.agent.schemas       import AgentSettings, Algorithm, Update
 from squirtl.environment.schemas import Recording
@@ -42,6 +44,40 @@ def test_a_search_handover_reads_the_lines_its_checkpoint_holds(halted: Run):
     assert handover.checkpoint.frontier.iterations == len(lines)
 
 
+def test_a_search_handover_refuses_a_checkpoint_counting_no_squares_since_a_flag(
+    halted: Run
+):
+    """
+    Asserts that a checkpoint whose tallies hold no `since` is refused in
+    one sentence naming the revision that can resume it, rather than as a
+    list of validation errors.
+    """
+    with ZipFile(halted.checkpoint) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+
+    members["frontier.json"] = dumps(
+        loads(
+            members["frontier.json"],
+            object_hook = lambda found: {
+                key: value for key, value in found.items() if key != "since"
+            }
+        )
+    ).encode()
+
+    with ZipFile(halted.checkpoint, "w") as archive:
+        for name, content in members.items():
+            archive.writestr(name, content)
+
+    with raises(ValueError) as refused:
+        SearchHandover.from_run(halted)
+
+    assert (type(refused.value), str(refused.value)) == (
+        ValueError,
+        f"{halted.checkpoint} was written before searches counted squares since "
+        f"the newest flag, so resume it at revision {halted.revision.commit}"
+    )
+
+
 def test_a_search_handover_refuses_a_search_at_its_steps(halted: Run):
     """
     Asserts that a search whose checkpoint already holds its steps raises,
@@ -51,19 +87,6 @@ def test_a_search_handover_refuses_a_search_at_its_steps(halted: Run):
 
     with raises(ValueError, match="already holds the search's end"):
         SearchHandover.from_run(halted.model_copy(update={"settings": settings}))
-
-
-def test_a_search_handover_refuses_a_search_holding_its_goal(
-    searcher: Callable[..., Searcher]
-):
-    """
-    Asserts that a search whose checkpoint holds the run's goal raises,
-    however many steps it has left.
-    """
-    run = finish(searcher(steps=100_000))
-
-    with raises(ValueError, match="already holds the search's end"):
-        SearchHandover.from_run(run)
 
 
 @each_agent
@@ -87,6 +110,19 @@ def test_a_handover_of_pqn_or_ppo_takes_the_episodes_its_checkpoint_counts(
         type(handover.checkpoint),
         handover.episodes
     ) == (VectorCheckpoint, lines[:1])
+
+
+def test_a_search_handover_refuses_a_search_holding_its_goal(
+    searcher: Callable[..., Searcher]
+):
+    """
+    Asserts that a search whose checkpoint holds the run's goal raises,
+    however many steps it has left.
+    """
+    run = finish(searcher(steps=100_000))
+
+    with raises(ValueError, match="already holds the search's end"):
+        SearchHandover.from_run(run)
 
 
 def test_a_search_handover_refuses_a_search_holding_no_checkpoint(halted: Run):

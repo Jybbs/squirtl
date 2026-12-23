@@ -54,6 +54,11 @@ def test_a_frontier_reads_back_from_json_as_the_one_written():
             id = "squares-over-score"
         ),
         param(
+            {"reward": 0.1, "squares": 2},
+            {"reward": 0.1, "squares": 1, "walked": 9},
+            id = "squares-before-the-flag-left-out"
+        ),
+        param(
             {"reward": 0.1, "score": 0.2, "squares": 2},
             {"reward": 0.1, "score": 0.1, "squares": 2},
             id = "score-breaks-a-tie"

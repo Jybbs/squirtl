@@ -6,10 +6,10 @@ Pins the search over particles, Mhammedi and Cohan's Algorithms 1 and
 - One outer step, where each survivor adds a child, each dead particle
   moves to the winner, and every particle rolls back once all are dead
 - A state kept only where a particle moves to another's node
-- One iteration, where a group below the winner on reward moves to it,
-  recorded where the winner holds fewer flags, each
-  group consolidates on its winner, and the best of those and the last
-  winner, scored afresh, becomes the winner
+- One iteration, where a group below the winner on flag reward or squares
+  since the newest flag moves to it, recorded where the winner holds fewer
+  flags, each group consolidates on its winner, and the best of those and
+  the last winner, scored afresh, becomes the winner
 - The search ending at its goal, and on no other flag, or at its steps,
   writing the path of the best particle holding the goal
 - Each rollout's presses, one action held at the chance of a random one
@@ -68,8 +68,9 @@ def test_a_dead_particle_moves_to_the_survivor_ranking_highest_and_its_state_is_
 ):
     """
     Asserts that a dead particle adds no child and moves to the survivor
-    with the most reward, then the highest score, whose state the tree keeps
-    since a particle moved to it, and that the dead rollout's presses count.
+    with the most flag reward, then the most squares since the newest flag,
+    then the highest score, whose state the tree keeps since a particle
+    moved to it, and that the dead rollout's presses count.
     """
     search = searching(
         rolled([ending(dead=True), ending(x=1), ending(x=2), ending(reward=0.1, x=3)]),
@@ -357,8 +358,8 @@ def test_consolidating_makes_the_best_particle_holding_the_goal_the_winner(
     Asserts that consolidating a search a particle has set the goal in makes
     the highest-ranked particle holding the goal the winner, so the search
     reads as reached and finished and demonstrates that particle's path,
-    even where particles without the goal hold more reward through their
-    squares, one of them its own group's winner.
+    even where particles without the goal hold more flag reward, one of them
+    its own group's winner.
     """
     search  = searching(rolled([]))
     nodes   = [search.tree.add(0, bytes([press])) for press in range(1, 5)]
