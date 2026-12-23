@@ -1,5 +1,35 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Validate every TOML file in the checkout with Taplo"
+#MISE description = "Check TOML syntax and formatting with Taplo"
 
-git ls-files --cached --others --exclude-standard -z -- '*.toml' | xargs -0 taplo check
-taplo check - < .mise/mise.lock
+check_toml() {
+    read_toml "$1" | taplo check - || return 1
+    [[ $1 == .mise/mise.lock ]] || read_toml "$1" | taplo fmt \
+      --check \
+      --config .mise/taplo.toml \
+      --stdin-filepath="$1" \
+      -
+}
+
+read_toml() {
+    if [[ ${SQUIRTL_TOML_STAGED:-} == 1 ]]; then
+        git cat-file blob ":$1"
+    else
+        cat -- "$1"
+    fi
+}
+
+if (( $# )); then
+    printf '%s\0' "$@"
+else
+    printf '%s\0' .mise/mise.lock
+    git ls-files --cached --others --exclude-standard -z -- '*.toml'
+fi | (
+    status=0
+    while IFS= read -r -d '' file; do
+        if ! check_toml "$file"; then
+            printf 'TOML check failed for %s\n' "$file" >&2
+            status=1
+        fi
+    done
+    exit "$status"
+)

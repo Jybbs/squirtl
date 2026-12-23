@@ -6,11 +6,15 @@ Searches for a path from Blue's bedroom to `--environment.goal` over saved state
 
 The run writes its record, a line per iteration, and a checkpoint into a directory of its own under `data/runs/`, which the command prints once the search ends, and the path to the goal, once it finds one, as an episode reaching it, which `squirtl watch` plays and `--curriculum.demonstration` reads. An interrupt, a termination signal, or `squirtl stop` ends the search at the end of its iteration with a checkpoint and exits 0, and a second interrupt ends it at once on the last checkpoint and exits 130.
 
+A search that wins saves the winner's presses as `winner.json` before it replays them into the episode. If an interruption separates that win from its episode or its checkpoint, `--resume` keeps the episode in the original directory or replays the saved winner there once, without another search iteration.
+
 Each of these exits 1 before any directory is made:
 
-- A `--resume` directory holding no search or no checkpoint
+- A `--resume` directory holding no checkpoint, saved winner, or demonstration
 - A `--resume` directory holding a training run
-- A checkpoint damaged, already holding the goal or the run's steps, or differing from the search the run's settings build
+- A search that ended at its steps, or whose checkpoint holds the win beside its episode
+- A checkpoint damaged or differing from the search the settings build
+- A console differing from the one the search recorded
 - An iteration log ending short of that checkpoint
 - A cartridge the emulator refuses
 - A working directory no git clone holds
@@ -32,7 +36,7 @@ A search starts every particle on the state Blue's bedroom leaves, presses each 
 | `--resume` | `none` | *The directory of a stopped search to continue from its last checkpoint, under the settings that search recorded.* |
 | `--agent.algorithm` | `dqn` | *The agent the run trains, the deep Q-network, PQN, or PPO.* |
 | `--agent.batch-size` | `32` | *The transitions each update of the deep Q-network draws from replay memory, whose default follows Mnih et al.* |
-| `--agent.capacity` | `100000` | *The slots the deep Q-network's replay memory holds before overwriting the oldest, four per reset observation and one per step, whose default takes 606 MB for a 72 by 80 frame, a 48 by 48 grid, and a flag for each member of `Event`, the grid and the flags packed eight cells to a byte.* |
+| `--agent.capacity` | `100000` | *The slots the deep Q-network's replay memory holds before overwriting the oldest, four per reset observation and one per step, whose default takes 607 MB for a 72 by 80 frame, a 48 by 48 grid, and a flag for each member of `Event`, the grid and the flags packed eight cells to a byte.* |
 | `--agent.device` | *the machine's* | *The device every network and batch sit on, which defaults to the accelerator torch reports and to the CPU where it reports none.* |
 | `--agent.discount` | `0.997` | *The discount on the value of the state each step reaches, whose default is the one Pleines et al. settle on for this game after tuning over 0.99, 0.997, 0.999, and 0.9995.* |
 | `--agent.double-q` | `true` | *Whether the deep Q-network's online network chooses the action at the state each step reaches and the target network values it, as van Hasselt et al.'s Double DQN does, where otherwise the target network does both, as Mnih et al.'s deep Q-network does.* |

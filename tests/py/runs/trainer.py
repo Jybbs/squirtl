@@ -53,14 +53,15 @@ from datetime          import UTC, datetime
 from functools         import partial
 from gymnasium.spaces  import Box, Dict
 from gymnasium.vector  import AutoresetMode
-from itertools         import count
-from numpy             import array, full, ndarray, uint8
-from os                import kill
-from pathlib           import Path
-from pytest            import MonkeyPatch, approx, fail, mark, param, raises
-from signal            import ITIMER_REAL, SIGALRM, SIGINT, SIGTERM, getsignal, raise_signal, setitimer, signal
-from torch.testing     import assert_close
-from types             import SimpleNamespace
+from gymnasium.wrappers.vector import NormalizeReward
+from itertools                 import count
+from numpy         import array, full, ndarray, uint8
+from os            import kill
+from pathlib       import Path
+from pytest        import MonkeyPatch, approx, fail, mark, param, raises
+from signal        import ITIMER_REAL, SIGALRM, SIGINT, SIGTERM, getsignal, raise_signal, setitimer, signal
+from torch.testing import assert_close
+from types         import SimpleNamespace
 
 from squirtl.agent.checkpoint      import ReplayCheckpoint
 from squirtl.agent.schemas         import AgentSettings, Algorithm, Measures, PolicyUpdate, Update
@@ -74,6 +75,170 @@ from squirtl.runs.handover         import VectorCheckpoint
 from squirtl.runs.schemas          import Run
 from squirtl.runs.settings         import CurriculumSettings, RunSettings, Stream
 from squirtl.runs.trainer          import EpisodeTrainer, RolloutTrainer, Trainer
+
+
+class TestTrainerRecovery:
+    """
+    Checks cleanup and the history inherited from interrupted training runs.
+    """
+
+    def test_a_resume_refuses_the_wrong_console_and_closes_the_environment(
+        self,
+        monkeypatch : MonkeyPatch,
+        trainer     : Callable[..., Trainer]
+    ):
+        """
+        Asserts that a resume on a console of another digest closes its
+        environment and makes no directory.
+        """
+        stopped = finish(trainer(), stop_at_eight)
+        closed  = []
+        close   = Overworld.close
+        monkeypatch.setattr(
+            Overworld,
+            "close",
+            lambda env: closed.append(env) or close(env)
+        )
+
+        with raises(ValueError, match="digest"):
+            trainer(resumes=stopped.model_copy(update={"digest": "0"}))
+
+        assert len(closed) == 1
+        assert list(stopped.directory.parent.iterdir()) == [stopped.directory]
+
+    def test_a_rollout_refuses_a_later_worker_with_another_digest_and_closes_all(
+        self,
+        monkeypatch : MonkeyPatch,
+        rolling     : Callable[..., Trainer]
+    ):
+        """
+        Asserts that a resume whose last environment holds a console of
+        another digest closes every environment and makes no directory.
+        """
+        stopped = finish(rolling(Algorithm.PQN), stop_at_eight)
+        vectors = []
+        make    = RolloutTrainer.make
+
+        def mismatched(trainer: RolloutTrainer) -> NormalizeReward:
+            """
+            Makes the environments, the last holding another digest.
+            """
+            vector = make(trainer)
+            vectors.append(vector)
+            vector.unwrapped.envs[-1].unwrapped.digest = "0"
+            return vector
+
+        monkeypatch.setattr(RolloutTrainer, "make", mismatched)
+        with raises(ValueError, match="digest"):
+            rolling(Algorithm.PQN, resumes=stopped)
+
+        assert vectors[0].unwrapped.closed
+        assert list(stopped.directory.parent.iterdir()) == [stopped.directory]
+
+    def test_failed_initial_reset_closes_all_environments(
+        self,
+        monkeypatch : MonkeyPatch,
+        rolling     : Callable[..., Trainer]
+    ):
+        """
+        Asserts that an interrupt during the first reset closes every
+        environment.
+        """
+        vectors = []
+
+        def interrupted(trainer: RolloutTrainer):
+            """
+            Keeps the environments and stops as an interrupt does.
+            """
+            vectors.append(trainer.env)
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(RolloutTrainer, "initialize", interrupted)
+        with raises(KeyboardInterrupt):
+            rolling(Algorithm.PQN)
+        assert vectors[0].unwrapped.closed
+
+    @mark.parametrize("missing", ["model", "baseline"])
+    def test_resuming_checks_the_model_and_baseline_at_the_checkpoint(
+        self,
+        evaluators : list[EvaluatorStandIn],
+        missing    : str,
+        trainer    : Callable[..., Trainer]
+    ):
+        """
+        Asserts that a different model or a missing baseline leaves the
+        evaluation due before the resumed trainer plays another step.
+        """
+        build = partial(
+            trainer,
+            environment      = EnvironmentSettings(max_episode_steps=100),
+            evaluation_steps = 100,
+            steps            = 200
+        )
+        stopped  = finish(build(), stop_at_eight)
+        original = next(stopped.evaluated)
+        if missing == "model":
+            stopped.evaluations.write_text(
+                original.model_copy(update={"model_digest": "0"}).model_dump_json()
+                + "\n",
+                encoding = "utf-8"
+            )
+        else:
+            stopped.baseline.rename(stopped.directory / "moved.json")
+
+        evaluators.clear()
+        resumed = build(resumes=stopped)
+        resumed.run.stop.touch()
+        run = finish(resumed)
+
+        assert [stand_in.asked for stand_in in evaluators] == [
+            [100] if missing == "model" else [None]
+        ]
+        assert list(run.evaluated).count(original) == 1
+        assert run.baselined.protocol == run.protocol
+
+    def test_resuming_keeps_a_late_result_once_and_counts_the_highest_step(
+        self,
+        trainer: Callable[..., Trainer]
+    ):
+        """
+        Asserts that a later step evaluated first, two writes of the current
+        step, and an older row leave one row per step through the checkpoint
+        and the current step counted as evaluated.
+        """
+        stopped = finish(
+            trainer = trainer(
+                steps       = 300,
+                environment = EnvironmentSettings(max_episode_steps=100)
+            ),
+            stop = stop_at_eight
+        )
+        digest = ReplayCheckpoint.from_path(stopped.checkpoint).digest
+        legacy = played([0.125], None)
+        stopped.save_baseline(legacy)
+        stopped.save_baseline(
+            played([0.25], None).model_copy(update={"protocol": stopped.protocol})
+        )
+        for step in (200, 100, 100):
+            stopped.append(
+                stopped.evaluations,
+                played([0.5], step).model_copy(
+                    update = {"model_digest": digest, "protocol": stopped.protocol}
+                )
+            )
+
+        stopped.append(stopped.evaluations, played([0.5], 50))
+        handover = Trainer.handover(stopped)
+
+        assert handover.evaluated == 100
+        assert [row.step for row in handover.evaluations] == [100, 50]
+        with trainer(
+            environment = stopped.settings.environment,
+            resumes     = stopped,
+            steps       = 300
+        ) as resumed:
+            assert resumed.run.baselines[None] == legacy
+            assert resumed.run.baselined == stopped.baselined
 
 
 def along(
