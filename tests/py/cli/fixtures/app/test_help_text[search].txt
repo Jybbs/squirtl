@@ -196,9 +196,14 @@ Each of these exits 1 before any directory is made:
 │ --emulator.hold INT           The frames a press holds its button down,      │
 │                               since pret/pokered's OverworldLoop calls       │
 │                               DelayFrame twice before each JoypadOverworld,  │
-│                               so the overworld reads the joypad every second │
-│                               frame and misses a press held for one frame    │
-│                               that falls between two reads. [default: 2]     │
+│                               reading the joypad every second frame, so four │
+│                               frames span two reads and a direction Blue is  │
+│                               not facing turns him on the first and starts   │
+│                               his walk on the second, while A or B still     │
+│                               counts once at a prompt or menu because        │
+│                               JoypadLowSensitivity in home/joypad2.asm       │
+│                               repeats a held button only after 30 frames.    │
+│                               [default: 4]                                   │
 │ --emulator.open-window        Whether PyBoy draws the last frame of each     │
 │                               step in an SDL2 window, pacing the steps at    │
 │                               sixty a second, where otherwise a run draws    │
@@ -235,10 +240,10 @@ Each of these exits 1 before any directory is made:
 │   INT                         last, whose default follows Mnih et al.        │
 │                               [default: 4]                                   │
 │ --environment                 The frames a step advances from its press, by  │
-│   .frames-per-step INT        default the fewest under which a direction     │
-│                               pressed on open ground moves the player one    │
-│                               square whichever frame the press lands on.     │
-│                               [default: 17]                                  │
+│   .frames-per-step INT        default the 17 under which a direction Blue    │
+│                               already faces moves him one square whichever   │
+│                               frame the press lands on, plus the two-frame   │
+│                               OverworldLoop turn pass. [default: 19]         │
 │ --environment.goal CHOICE     The flag whose first setting ends an episode,  │
 │                               each flag Event declares before it paying the  │
 │                               milestone, whose default is the starter and    │

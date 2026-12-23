@@ -149,7 +149,9 @@ export class Gait {
    * or its second as `n` is even or odd, since a step ticks an odd count of
    * frames. Yields each frame's count from 1 beside the first frame the pad is
    * read on, before the pad is read on that frame, so a caller reading the
-   * gait between yields reads what that frame shows.
+   * gait between yields reads what that frame shows. Where `turn` is set, only
+   * the first read while `held` is down turns Blue in place, so a hold
+   * spanning two reads starts the walk on the second unless `blocked` is set.
    */
   *frames(
     n: number,
@@ -159,9 +161,14 @@ export class Gait {
     step: Step = STEP
   ): Generator<{ f: number; read: number }> {
     const read = 1 + (n % 2)
+    let turning = turn
     for (let f = 1; f <= step.frames; f++) {
       yield { f, read }
-      if (f >= read && (f - read) % 2 === 0) this.pass(f <= step.hold ? held : null, blocked, turn)
+      if (f >= read && (f - read) % 2 === 0) {
+        const pressed = f <= step.hold ? held : null
+        this.pass(pressed, blocked, turning)
+        if (pressed) turning = false
+      }
     }
   }
 
@@ -206,7 +213,7 @@ export function stancesOf(places: readonly Placed[], step: Step = STEP): Stance[
   return places.slice(1).map((to, press) => {
     const from = places[press]!
     const walked = !rooms.same(from.at, to.at)
-    const turned = !walked && to.facing !== from.facing
+    const turned = to.facing !== from.facing
     const stances = Array.from({ length: step.frames }, (): Stance => 'standing')
     return gait.step(press, to.facing, !walked, turned, stances, step)
   })

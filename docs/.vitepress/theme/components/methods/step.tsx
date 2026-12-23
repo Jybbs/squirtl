@@ -42,7 +42,7 @@ const KEY = [
  */
 const WORDS = {
   sheet:
-    'The frames of ten steps, a row a step and a column a frame, the seventeenth of each row the one ' +
+    'The frames of ten steps, a row a step and a column a frame, the nineteenth of each row the one ' +
     'PyBoy draws',
   slider: 'The frame the sheet stands at, a row a step and a column a frame'
 }
@@ -165,9 +165,9 @@ function drawLabels() {
 }
 
 /**
- * One step of the environment as a sheet of ten steps by seventeen frames, the
- * press held over the first two of each row, a dot where the game reads the
- * pad, every frame the game runs drawn faint, and the seventeenth, the one
+ * One step of the environment as a sheet of ten steps by nineteen frames, the
+ * press held over the first four of each row, a dot where the game reads the
+ * pad, every frame the game runs drawn faint, and the nineteenth, the one
  * PyBoy draws and the step returns, at full strength in the agent's Denim. The
  * sheet plays frame by frame, and a press or a drag on a frame or the arrow
  * keys hold it there.

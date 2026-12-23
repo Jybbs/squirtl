@@ -64,7 +64,7 @@ from types         import SimpleNamespace
 
 from squirtl.agent.checkpoint      import ReplayCheckpoint
 from squirtl.agent.schemas         import AgentSettings, Algorithm, Measures, PolicyUpdate, Update
-from squirtl.emulator.schemas      import Cartridge
+from squirtl.emulator.schemas      import Cartridge, EmulatorSettings
 from squirtl.environment.overworld import Overworld
 from squirtl.environment.schemas   import EnvironmentSettings, Pace, Recording
 from squirtl.evaluation.schemas    import Evaluation, EvaluationSettings
@@ -494,7 +494,48 @@ def test_a_demonstration_ending_at_another_goal_is_refused_before_any_directory(
             Algorithm.PPO,
             cartridge   = timed,
             curriculum  = CurriculumSettings(demonstration=demonstrated),
-            environment = EnvironmentSettings(goal=Event.EVENT_GOT_POKEDEX)
+            environment = EnvironmentSettings(
+                frames_per_step = 64,
+                goal            = Event.EVENT_GOT_POKEDEX
+            )
+        )
+
+    assert [path.name for path in demonstrated.parent.iterdir()] == [demonstrated.name]
+
+
+@mark.parametrize(
+    ("hold", "frames_per_step"),
+    [
+        param(2, 64, id="another-hold"),
+        param(4, 19, id="another-frames-per-step"),
+        param(2, 17, id="both-differ")
+    ]
+)
+def test_a_demonstration_under_another_hold_or_frames_per_step_is_refused(
+    demonstrated    : Path,
+    frames_per_step : int,
+    hold            : int,
+    rolling         : Callable[..., Trainer],
+    timed           : Cartridge
+):
+    """
+    Asserts that a run along a demonstration recorded under another `hold`
+    or `frames_per_step` is refused before it makes a directory of its own,
+    naming both settings and both runs' values.
+    """
+    with raises(
+        ValueError,
+        match = (
+            "at hold 4 and frames_per_step 64, "
+            f"where this run uses hold {hold} and frames_per_step {frames_per_step}"
+        )
+    ):
+        rolling(
+            Algorithm.PPO,
+            cartridge   = timed,
+            curriculum  = CurriculumSettings(demonstration=demonstrated),
+            emulator    = EmulatorSettings(hold=hold),
+            environment = EnvironmentSettings(frames_per_step=frames_per_step)
         )
 
     assert [path.name for path in demonstrated.parent.iterdir()] == [demonstrated.name]

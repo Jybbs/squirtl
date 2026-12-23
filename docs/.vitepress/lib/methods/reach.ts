@@ -165,7 +165,8 @@ export const RUN = runOf()
  */
 export const STRIDE: readonly Stride[] = stepsOf(
   Array.from({ length: PRESSES }, () => 'up'),
-  { at: WALK[0]!, facing: 'up' }
+  { at: WALK[0]!, facing: 'up' },
+  'pallet'
 ).flatMap((step, n) =>
   step.frames.map((frame) => ({ stance: frame.stance, y: WALK[n]![1] * SQUARE - frame.pixels }))
 )

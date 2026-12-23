@@ -33,15 +33,16 @@ from pyboy           import PyBoy
 from pytest          import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, raises
 from shutil          import copy2
 
-from squirtl.cli              import app
-from squirtl.docs.results     import ReleaseSettings
-from squirtl.emulator         import console
-from squirtl.emulator.schemas import Cartridge
-from squirtl.releases.schemas import ReleaseManifest
-from squirtl.runs.schemas     import Run
-from squirtl.runs.searcher    import Searcher
-from squirtl.runs.settings    import RunSettings
-from squirtl.runs.trainer     import Trainer
+from squirtl.cli                 import app
+from squirtl.docs.results        import ReleaseSettings
+from squirtl.emulator            import console
+from squirtl.emulator.schemas    import Cartridge
+from squirtl.environment.schemas import EnvironmentSettings
+from squirtl.releases.schemas    import ReleaseManifest
+from squirtl.runs.schemas        import Run
+from squirtl.runs.searcher       import Searcher
+from squirtl.runs.settings       import RunSettings
+from squirtl.runs.trainer        import Trainer
 
 
 @fixture
@@ -252,7 +253,7 @@ def committed(clone: Path) -> Run:
     """
     run = Run.start(
         "0",
-        RunSettings(),
+        RunSettings(environment=EnvironmentSettings(frames_per_step=64)),
         datetime(2026, 10, 3, tzinfo=UTC),
         searches = True
     )

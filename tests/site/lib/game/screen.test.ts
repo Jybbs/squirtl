@@ -162,7 +162,8 @@ describe('GameScreen.follow', () => {
     }
     const walking = frameFor('player', 'up', 'walking').grid
 
-    expect([halfway(), halfway()]).toStrictEqual([
+    expect([halfway(), halfway(), halfway()]).toStrictEqual([
+      ['walking', walking, false],
       ['walking', walking, false],
       ['mirrored', walking, true]
     ])
