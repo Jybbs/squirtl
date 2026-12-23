@@ -104,6 +104,52 @@ def test_a_missing_folder_holds_no_run(checkout: Callable[[Mapping[str, str]], N
     assert Results.read() == Results(comparisons=(), random=None, runs=())
 
 
+def test_a_run_counts_the_flags_of_its_last_evaluation_alone(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that a run records the episodes and per-flag counts of its last
+    evaluation alone, in `Event` order and omitting flags no episode set.
+    """
+    folder = recorded(checkout, [0.75], 1)
+    first  = Evaluation(
+        argmax   = None,
+        goal     = Event.EVENT_GOT_STARTER,
+        outcomes = [outcome(flags={Event.EVENT_GOT_STARTER: 10}, terminated=True)],
+        step     = 1
+    )
+    last = Evaluation(
+        argmax   = None,
+        goal     = Event.EVENT_GOT_STARTER,
+        outcomes = [
+            outcome(
+                flags = {
+                    Event.EVENT_FOLLOWED_OAK_INTO_LAB  : 12,
+                    Event.EVENT_OAK_APPEARED_IN_PALLET : 4
+                }
+            ),
+            outcome(flags={Event.EVENT_OAK_APPEARED_IN_PALLET: 5}),
+            outcome()
+        ],
+        step = 2
+    )
+    (folder / "evaluations.jsonl").write_text(
+        first.model_dump_json() + "\n" + last.model_dump_json() + "\n",
+        encoding = "utf-8"
+    )
+
+    trained = Trained.read(folder)
+
+    assert trained is not None
+    assert (trained.episodes, list(trained.flags.items())) == (
+        3,
+        [
+            (Event.EVENT_OAK_APPEARED_IN_PALLET, 2),
+            (Event.EVENT_FOLLOWED_OAK_INTO_LAB, 1)
+        ]
+    )
+
+
 def test_a_run_following_a_demonstration_at_an_absolute_path_is_refused(
     checkout: Callable[[Mapping[str, str]], None]
 ):
@@ -130,20 +176,26 @@ def test_a_run_groups_scores_by_protocol_and_orders_them_by_step(
 ):
     """
     Asserts that scores follow step order and exclude both a duplicate and
-    an evaluation from a different console.
+    an evaluation from a different console, and that the episode and flag
+    counts come from the last step kept.
     """
     folder = recorded(checkout, [0.75], 1)
     run    = Run.read(folder)
-    other  = run.model_copy(update={"digest": "1"})
     first = next(run.evaluated).model_copy(update={"protocol": run.protocol, "step": 2})
     later = first.model_copy(update={"step": 3})
-    stray = first.model_copy(update={"protocol": other.protocol, "step": 4})
+    stray = first.model_copy(
+        update = {
+            "outcomes" : [outcome(flags={Event.EVENT_OAK_APPEARED_IN_PALLET: 4})],
+            "protocol" : run.model_copy(update={"digest": "1"}).protocol,
+            "step"     : 4
+        }
+    )
     run.save_baseline(run.baselined.model_copy(update={"protocol": run.protocol}))
     run.append(run.evaluations, later, first, first, stray)
 
     trained = Trained.read(folder)
     assert [score.step for score in trained.scores] == [1, 2, 3]
-    assert trained.last.step == 3
+    assert (trained.last.step, trained.episodes, trained.flags) == (3, 1, {})
 
 
 def test_a_run_groups_the_truncated_episodes_of_its_last_evaluation_alone(

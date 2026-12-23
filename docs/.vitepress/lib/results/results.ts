@@ -82,6 +82,8 @@ interface Trained {
   agent: Agent
   baseline: Omit<Score, 'argmax' | 'step'> & { argmax: null; step: null }
   curriculum: boolean
+  episodes: number
+  flags: Readonly<Record<string, number>>
   name: string
   scores: readonly Score[]
   seed: number

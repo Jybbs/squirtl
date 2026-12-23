@@ -29,6 +29,7 @@ import './styles/methods/reach.css'
 import './styles/methods/search.css'
 import './styles/methods/step.css'
 import './styles/results/results.css'
+import './styles/results/milestones.css'
 import './styles/section/ribbon.css'
 
 import { titleNotFound } from '../lib/missing/page.ts'

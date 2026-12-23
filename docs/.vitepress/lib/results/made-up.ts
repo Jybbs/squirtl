@@ -92,6 +92,8 @@ export const MADE_UP: Results = {
       agent: agent,
       baseline: { argmax: null, reached: share(RANDOM[k]!), reward: share(RANDOM[k]!) * 0.8, step: null },
       curriculum: false,
+      episodes: EPISODES,
+      flags: {},
       name: `made-up-${agent}-${seed}`,
       scores: scores(FINALS[agent].counts[k]!, FINALS[agent].rise, seed),
       seed: seed

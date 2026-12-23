@@ -232,8 +232,15 @@
   --spacing-missing-screen: 30rem;
   --spacing-race-plot: 14.125rem;
   --spacing-reach-screens: 32rem;
+  --spacing-results-dial: 4.75rem;
+  --spacing-results-dial-narrow: 3.5rem;
   --spacing-results-figure: 2.5rem;
+  --spacing-results-nav: 2.25rem;
   --spacing-results-plot: 18rem;
+  --spacing-results-sprite: 2.75rem;
+  --spacing-results-sprite-art: 1.75rem;
+  --spacing-results-step: 2.5rem;
+  --spacing-results-step-pip: 1.625rem;
   --spacing-results-toggle: 12.5rem;
   --spacing-reward-climb: 18rem;
   --spacing-ribbon: 3.375rem;

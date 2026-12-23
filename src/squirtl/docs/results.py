@@ -183,6 +183,17 @@ class Trained(RunListing):
     The random baseline's score under the run's evaluation seeds.
     """
 
+    episodes: int
+    """
+    The episodes the agent's last evaluation played.
+    """
+
+    flags: dict[Flag, int]
+    """
+    The episodes of the agent's last evaluation setting each flag, in the
+    order `Event` declares them, leaving out any flag no episode set.
+    """
+
     goal: Flag
     """
     The flag whose first setting ended the run's episodes.
@@ -268,12 +279,20 @@ class Trained(RunListing):
                 "likely action do not match its agent"
             )
 
+        last = evaluations[-1].outcomes
+
         return cls.of(
             run,
             baseline = Score.of(baselines[evaluations[-1].protocol]),
-            goal     = run.settings.environment.goal,
-            scores   = scores,
-            stops    = Stop.of(evaluations[-1].outcomes)
+            episodes = len(last),
+            flags    = {
+                flag: count
+                for flag in Event
+                if (count := sum(flag in outcome.flags for outcome in last))
+            },
+            goal   = run.settings.environment.goal,
+            scores = scores,
+            stops  = Stop.of(last)
         )
 
     @classmethod

@@ -197,6 +197,8 @@
         "step": null
       },
       "curriculum": false,
+      "episodes": 30,
+      "flags": {},
       "name": "dqn-bedroom-1",
       "scores": [
         {
@@ -229,6 +231,13 @@
         "step": null
       },
       "curriculum": false,
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
+      },
       "name": "ppo-bedroom-2",
       "scores": [
         {
@@ -261,6 +270,13 @@
         "step": null
       },
       "curriculum": false,
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
+      },
       "name": "ppo-bedroom-3",
       "scores": [
         {
@@ -293,6 +309,13 @@
         "step": null
       },
       "curriculum": true,
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 29,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 29,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 29,
+        "EVENT_GOT_STARTER": 29
+      },
       "name": "ppo-curriculum-4",
       "scores": [
         {
@@ -325,6 +348,13 @@
         "step": null
       },
       "curriculum": true,
+      "episodes": 30,
+      "flags": {
+        "EVENT_OAK_APPEARED_IN_PALLET": 30,
+        "EVENT_FOLLOWED_OAK_INTO_LAB": 30,
+        "EVENT_OAK_ASKED_TO_CHOOSE_MON": 30,
+        "EVENT_GOT_STARTER": 30
+      },
       "name": "ppo-curriculum-5",
       "scores": [
         {
@@ -357,6 +387,8 @@
         "step": null
       },
       "curriculum": false,
+      "episodes": 30,
+      "flags": {},
       "name": "pqn-bedroom-6",
       "scores": [
         {
@@ -389,6 +421,8 @@
         "step": null
       },
       "curriculum": true,
+      "episodes": 30,
+      "flags": {},
       "name": "pqn-curriculum-7",
       "scores": [
         {
