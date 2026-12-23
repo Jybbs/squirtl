@@ -18,6 +18,7 @@ from loguru       import logger
 from numpy        import flatnonzero, float32, float64, ndarray, uint64, zeros
 from numpy.random import Generator, SeedSequence, default_rng
 from pathlib      import Path
+from pydantic     import ValidationError
 from typing       import ClassVar
 
 from squirtl.agent.checkpoint      import Checkpoint, ReplayCheckpoint
@@ -230,11 +231,16 @@ class Trainer(Driver):
 
         Raises:
             FileNotFoundError: Where `directory` holds no run.
-            ValueError: Where its run ends its episodes at another goal than
-                        this run's, or holds no episode reaching its goal
-                        from Blue's bedroom.
+            ValueError: Where its record or a line of its episode log is
+                        damaged, naming the file, its run ends its episodes
+                        at another goal than this run's, or it holds no
+                        episode reaching its goal from Blue's bedroom.
         """
-        demonstrated = Run.read(directory)
+        try:
+            demonstrated = Run.read(directory)
+        except (UnicodeDecodeError, ValidationError) as error:
+            raise ValueError(f"{directory / Run.file} holds a damaged run") from error
+
         theirs, ours = (
             settings.environment.goal
             for settings in (demonstrated.settings, self.settings)
@@ -246,7 +252,12 @@ class Trainer(Driver):
                 f"{theirs.name}, where this run ends them at {ours.name}"
             )
 
-        return demonstrated.demonstration
+        try:
+            return demonstrated.demonstration
+        except (UnicodeDecodeError, ValidationError) as error:
+            raise ValueError(
+                f"{demonstrated.episodes} holds a damaged episode"
+            ) from error
 
     def evaluate(self):
         """

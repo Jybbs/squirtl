@@ -58,6 +58,7 @@ from numpy         import array, full, ndarray, uint8
 from os            import kill
 from pathlib       import Path
 from pytest        import MonkeyPatch, approx, fail, mark, param, raises
+from re            import escape
 from signal        import ITIMER_REAL, SIGALRM, SIGINT, SIGTERM, getsignal, raise_signal, setitimer, signal
 from torch.testing import assert_close
 from types         import SimpleNamespace
@@ -1821,6 +1822,42 @@ def test_a_demonstration_that_reaches_no_goal_is_refused_before_any_directory(
         )
 
     assert [path.name for path in demonstrated.parent.iterdir()] == [demonstrated.name]
+
+
+@mark.parametrize(
+    ("damage", "file", "holds"),
+    [
+        param(b"{damaged}\n", "episodes.jsonl", "episode", id="text-line"),
+        param(b"\xff\n", "episodes.jsonl", "episode", id="binary-line"),
+        param(b"{damaged}", "run.json", "run", id="text-record"),
+        param(b"\xff", "run.json", "run", id="binary-record")
+    ]
+)
+def test_a_damaged_demonstration_is_refused_by_its_file(
+    damage  : bytes,
+    file    : str,
+    holds   : str,
+    paired  : tuple[Path, Path],
+    rolling : Callable[..., Trainer],
+    timed   : Cartridge
+):
+    """
+    Asserts that a run along two demonstrations, the second holding a
+    damaged file, is refused before it makes a directory of its own, naming
+    that file.
+    """
+    damaged = paired[1] / file
+    damaged.write_bytes(damaged.read_bytes() + damage)
+
+    with raises(ValueError, match=escape(f"{damaged} holds a damaged {holds}")):
+        along(
+            algorithm    = Algorithm.PPO,
+            demonstrated = paired,
+            rolling      = rolling,
+            timed        = timed
+        )
+
+    assert sorted(paired[0].parent.iterdir()) == sorted(paired)
 
 
 @mark.usefixtures("evaluators")
