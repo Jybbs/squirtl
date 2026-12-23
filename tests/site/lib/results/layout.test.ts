@@ -105,6 +105,25 @@ const WITH_SHORT = (() => {
   ]
 })()
 
+/**
+ * The short fixture groups with the first lane's runs planning different step
+ * counts, the second stopping 5,000 steps short of its plan.
+ */
+const WITH_TWO_PLANS = (() => {
+  const [short, ...rest] = WITH_SHORT
+  const [first, second] = short!.runs
+  return [
+    {
+      ...short!,
+      runs: [
+        { ...first!, planned: 2_000_000 },
+        { ...second!, step: 2_495_000 }
+      ]
+    },
+    ...rest
+  ]
+})()
+
 describe('lanesOf’s short runs', () => {
   it(
     'names each lane’s last evaluation steps, outlines unrun spans, and places a plan tick only on ' +
@@ -121,11 +140,13 @@ describe('lanesOf’s short runs', () => {
       ])
       expect(drawn.lanes[0]!.steps).toStrictEqual({ of: '2.5M', value: '0.75–0.76M', x: 18, y: 42 })
       expect(drawn.lanes[0]!.rows.map((row) => row.unrun!.width > 0)).toStrictEqual([true, true])
-      expect(drawn.lanes[0]!.plan).toStrictEqual({
-        bottom: drawn.lanes[0]!.rows.at(-1)!.y + LANES.row + 4,
-        top: drawn.lanes[0]!.rows[0]!.y - 4,
-        x: 437
-      })
+      expect(drawn.lanes[0]!.plans).toStrictEqual([
+        {
+          bottom: drawn.lanes[0]!.rows.at(-1)!.y + LANES.row + 4,
+          top: drawn.lanes[0]!.rows[0]!.y - 4,
+          x: 437
+        }
+      ])
       expect(drawn.lanes.slice(1).flatMap((lane) => lane.rows.map((row) => row.unrun))).toStrictEqual([
         null,
         null,
@@ -134,10 +155,18 @@ describe('lanesOf’s short runs', () => {
         null,
         null
       ])
-      expect(drawn.lanes.slice(1).map((lane) => lane.plan)).toStrictEqual([null, null, null, null])
+      expect(drawn.lanes.slice(1).map((lane) => lane.plans)).toStrictEqual([[], [], [], []])
       expect(axis(drawn.steps)).toContain('2.5')
     }
   )
+
+  it('places a plan tick at each planned step a lane’s short runs fell short of', () => {
+    expect(lanesOf(WITH_TWO_PLANS, 390, 0).lanes[0]!.plans.map((plan) => plan.x)).toStrictEqual([312, 390])
+  })
+
+  it('keeps the outline of a run short by less than its 1.5px inset 2px wide', () => {
+    expect(lanesOf(WITH_TWO_PLANS, 390, 0).lanes[0]!.rows[1]!.unrun!.width).toBe(2)
+  })
 })
 
 describe('lanesOf’s step placement', () => {
@@ -159,11 +188,9 @@ describe('lanesOf’s step placement', () => {
       const lane = drawn.lanes[0]!
 
       expect([lane.steps.x, lane.steps.y]).toStrictEqual([18, lane.heads[0]!.y + LANES.stepHead])
-      expect(lane.plan).toStrictEqual({
-        bottom: lane.rows.at(-1)!.y + LANES.row + 4,
-        top: lane.rows[0]!.y - 4,
-        x: 390
-      })
+      expect(lane.plans).toStrictEqual([
+        { bottom: lane.rows.at(-1)!.y + LANES.row + 4, top: lane.rows[0]!.y - 4, x: 390 }
+      ])
     }
   )
 })

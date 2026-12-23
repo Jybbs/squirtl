@@ -128,7 +128,7 @@ function drawFinals(lane: Lane, risen: number) {
 
 /**
  * Draws one group's lane in its agent's hue: its glyph, heads, and last
- * evaluation steps, its rows and plan tick, its last evaluation, its verdicts
+ * evaluation steps, its rows and plan ticks, its last evaluation, its verdicts
  * as far as they have opened, and its tab as far as the last evaluation has
  * folded.
  */
@@ -154,9 +154,9 @@ function drawLane(lane: Lane, n: number, drawn: Lanes, motion: Motion) {
         {lane.rows.map((row, k) =>
           drawRow(row, motion.rows[k]!, `${motion.id}-${n}-${k}`, `${motion.id}-hatch`)
         )}
-        {lane.plan ? (
-          <path class="results-plan" d={`M${lane.plan.x},${lane.plan.top}V${lane.plan.bottom}`} />
-        ) : null}
+        {lane.plans.map((plan) => (
+          <path class="results-plan" d={`M${plan.x},${plan.top}V${plan.bottom}`} />
+        ))}
       </g>
       <g opacity={1 - drawn.folded.finals}>{drawFinals(lane, motion.bells[n]!)}</g>
       {drawn.opened > 0 ? (

@@ -74,24 +74,23 @@ export function rowsOf(
       hatch: group.curriculum ? { width: round(x(run.step) - x0), x: x0 } : null,
       order: k,
       unrun:
-        run.step < run.planned ? { width: round(Math.max(0, x(run.planned) - from)), x: round(from) } : null,
+        run.step < run.planned ? { width: round(Math.max(2, x(run.planned) - from)), x: round(from) } : null,
       y: round(y)
     }
   })
 }
 
 /**
- * Lays out the Brick Red plan tick at the planned step of `group`'s short runs,
- * running four pixels past the top and foot of the lane starting at `lane`, or
- * `null` where every run reached its planned steps.
+ * Lays out a Brick Red plan tick at each planned step of `group`'s short runs,
+ * running four pixels past the top and foot of the lane starting at `lane`,
+ * none where every run reached its planned steps.
  */
-export function planOf(group: Group, lane: number, x: (step: number) => number): PlanMark | null {
+export function plansOf(group: Group, lane: number, x: (step: number) => number): PlanMark[] {
   const short = group.runs.filter((run) => run.step < run.planned)
-  if (short.length === 0) return null
   const last = lane + (group.runs.length - 1) * (LANES.row + LANES.rowGap)
-  return {
+  return [...new Set(short.map((run) => run.planned))].map((planned) => ({
     bottom: round(last + LANES.row + 4),
     top: round(lane - 4),
-    x: round(x(Math.max(...short.map((run) => run.planned))))
-  }
+    x: round(x(planned))
+  }))
 }

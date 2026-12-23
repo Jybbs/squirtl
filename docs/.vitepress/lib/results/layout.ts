@@ -4,7 +4,7 @@ import { type PlotLabel, multiplesOf, round } from '../drawing/plot.ts'
 import { LANES, WORDS, finalsWidth, laneHeight, oddsLine, oddsOf } from './lanes.ts'
 import type { Axis, Lane, Lanes, OddsLine } from './lanes.ts'
 import { type Estimate, type Group, percent, verdictOf } from './results.ts'
-import { capsOf, codeWidth, labelWidth, planOf, rowsOf, stepPartsOf } from './steps.ts'
+import { capsOf, codeWidth, labelWidth, plansOf, rowsOf, stepPartsOf } from './steps.ts'
 
 /**
  * Clamps `t` between 0 and 1.
@@ -130,7 +130,7 @@ function stackedOf(groups: readonly Group[], width: number): Lanes {
       ...final,
       glyphs: [[6, top + 7] as const, [6, lane + tall / 2] as const],
       heads: headsOf(group, 18, top + 11, width),
-      plan: curve.plan,
+      plans: curve.plans,
       rows: curve.rows,
       steps: { ...stepPartsOf(group), x: 18, y: top + 25 }
     }
@@ -214,9 +214,9 @@ function sharesAxis(
 
 /**
  * Lays out one group's lane at the height `lane` from the parts each layout
- * places: its rows from `x0` to `x1` up to the step `last`, its plan tick
- * where any run stopped short, its last evaluation from `s0` to `s1`, its
- * verdicts from `factsX` at `factsY`, and its tab centered on `tabX`.
+ * places: its rows from `x0` to `x1` up to the step `last`, a plan tick at each
+ * planned step a run stopped short of, its last evaluation from `s0` to `s1`,
+ * its verdicts from `factsX` at `factsY`, and its tab centered on `tabX`.
  */
 function laneOf(group: Group, at: LanePlaces): Omit<Lane, 'glyphs' | 'heads' | 'steps'> {
   const { factsX, factsY, last, lane, s0, s1, tabX, x0, x1 } = at
@@ -244,7 +244,7 @@ function laneOf(group: Group, at: LanePlaces): Omit<Lane, 'glyphs' | 'heads' | '
       oddsLine(group.comparison.beats, 'random', factsX, factsY + 9),
       ...(bedroom ? [oddsLine(bedroom, 'bedroom', factsX, factsY + 29)] : [])
     ],
-    plan: planOf(group, lane, x),
+    plans: plansOf(group, lane, x),
     rows: rowsOf(group, lane, x0, x1, x),
     tab: tabOf(group.comparison.beats, tabX, lane)
   }

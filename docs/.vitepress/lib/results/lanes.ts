@@ -52,8 +52,8 @@ export interface Lanes {
 /**
  * One group's lane: its seeds' rows of cells, its last evaluation, its name
  * and figure, the step at which its runs last evaluated, where its glyph
- * stands beside them, its verdicts, the plan tick where any run stopped short,
- * and the tab its last evaluation folds to.
+ * stands beside them, its verdicts, a plan tick at each planned step a run
+ * stopped short of, and the tab its last evaluation folds to.
  */
 export interface Lane {
   bells: readonly Bell[]
@@ -62,7 +62,7 @@ export interface Lane {
   group: Group
   heads: readonly PlotLabel[]
   odds: readonly OddsLine[]
-  plan: PlanMark | null
+  plans: readonly PlanMark[]
   rows: readonly SeedRow[]
   steps: StepLine
   tab: OddsLine
@@ -95,7 +95,7 @@ export interface OddsLine {
 }
 
 /**
- * The vertical tick marking the planned step a short lane's runs fell short
+ * The vertical tick marking one planned step a short lane's runs fell short
  * of, running past the top and foot of the lane at `x`.
  */
 export interface PlanMark {
