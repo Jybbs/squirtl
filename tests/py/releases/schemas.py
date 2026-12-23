@@ -441,6 +441,36 @@ def test_a_search_packs_as_a_demonstration_holding_no_checkpoint(
     assert members["episodes.jsonl"] == search.episodes.read_bytes()
 
 
+def test_a_search_with_non_default_curriculum_settings_still_packs(
+    committed : list[Run],
+    recorded  : Recorder
+):
+    """
+    Asserts that a listed search recording non-default curriculum settings,
+    as `squirtl shorten` copies them from a run that held its windows, packs
+    among the demonstrations.
+    """
+    search = recorded(5, searches=True)
+    Path("docs/runs", search.name, Run.file).write_text(
+        search.model_copy(
+            update = {
+                "settings": search.settings.model_copy(
+                    update = {
+                        "curriculum": search.settings.curriculum.model_copy(
+                            update = {"forward": (0.01, 0.01)}
+                        )
+                    }
+                )
+            }
+        ).model_dump_json(indent=2),
+        encoding = "utf-8"
+    )
+
+    manifest = ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
+
+    assert search.name in {run.name for run in manifest.demonstrations}
+
+
 @mark.parametrize(
     ("selector", "matched"),
     [
