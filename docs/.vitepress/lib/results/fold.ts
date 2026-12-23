@@ -1,4 +1,4 @@
-import { useElementVisibility, useTransition } from '@vueuse/core'
+import { useElementVisibility, useMounted, useTransition } from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, ref } from 'vue'
 
 import { BEAT, TRAVEL, useMotion } from '../widgets/motion.ts'
@@ -77,7 +77,8 @@ function useFold(
  * Plays the figure in once `seen` holds: each seed's row traces out along the
  * steps over two glides, the rows a beat apart down each lane, and each seed's
  * last evaluation rises from its random share over one glide, the lanes a beat
- * apart, every part standing whole at once under reduced motion.
+ * apart. Every part stands at 0 until the figure mounts, as a server renders
+ * it, and under reduced motion stands whole at once from there.
  *
  * Returns:
  *   How far each seed's row has traced out and each lane's seeds have risen,
@@ -92,8 +93,9 @@ function useEntrance(
   rows: ComputedRef<number>[]
 } {
   const motion = useMotion()
+  const mounted = useMounted()
   const disabled = computed(() => !motion.value)
-  const shown = () => (seen.value || disabled.value ? 1 : 0)
+  const shown = () => (mounted.value && (seen.value || disabled.value) ? 1 : 0)
   const played = (count: number, glides: number) =>
     Array.from({ length: count }, (_, n) =>
       useTransition(shown, { delay: n * BEAT, disabled, duration: 2 * glides * BEAT, easing: TRAVEL })

@@ -60,7 +60,7 @@ export function rowsOf(
 ): SeedRow[] {
   return group.runs.map((run, k) => {
     const y = lane + k * (LANES.row + LANES.rowGap)
-    const from = x(run.step) + 1.5
+    const from = Math.min(x(run.step) + 1.5, x(run.planned) - 2)
     return {
       cells: run.scores.map((score, i) => {
         const start = x(i === 0 ? 0 : run.scores[i - 1]!.step)
@@ -73,8 +73,7 @@ export function rowsOf(
       clip: { width: round(x1 - x0 + 4), x: round(x0 - 2), y: y - 1 },
       hatch: group.curriculum ? { width: round(x(run.step) - x0), x: x0 } : null,
       order: k,
-      unrun:
-        run.step < run.planned ? { width: round(Math.max(2, x(run.planned) - from)), x: round(from) } : null,
+      unrun: run.step < run.planned ? { width: round(x(run.planned) - from), x: round(from) } : null,
       y: round(y)
     }
   })

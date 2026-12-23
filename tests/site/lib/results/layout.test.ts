@@ -164,8 +164,8 @@ describe('lanesOf’s short runs', () => {
     expect(lanesOf(WITH_TWO_PLANS, 390, 0).lanes[0]!.plans.map((plan) => plan.x)).toStrictEqual([312, 390])
   })
 
-  it('keeps the outline of a run short by less than its 1.5px inset 2px wide', () => {
-    expect(lanesOf(WITH_TWO_PLANS, 390, 0).lanes[0]!.rows[1]!.unrun!.width).toBe(2)
+  it('ends the 2px outline of a run short by less than its 1.5px inset at its plan tick', () => {
+    expect(lanesOf(WITH_TWO_PLANS, 390, 0).lanes[0]!.rows[1]!.unrun).toStrictEqual({ width: 2, x: 388 })
   })
 })
 

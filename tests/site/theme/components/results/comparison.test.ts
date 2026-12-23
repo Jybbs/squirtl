@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
-import { nextTick } from 'vue'
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
+import { createSSRApp, nextTick } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 
 import type { Results } from '../../../../../docs/.vitepress/lib/results/results.ts'
 import * as browser from '../../../common/browser.ts'
@@ -85,6 +86,30 @@ describe('ResultsComparison rows', () => {
         .findAll('clipPath rect')
         .filter((rect) => Number(rect.attributes('width')) <= 0)
     ).toStrictEqual([])
+  })
+
+  it('stands rows and risen seeds whole on a server render hydrated under reduced motion', async () => {
+    held.runs = true
+    const host = document.createElement('div')
+    host.innerHTML = await renderToString(createSSRApp(ResultsComparison))
+    document.body.append(host)
+    browser.preference.value = 'reduce'
+    const page = createSSRApp(ResultsComparison)
+    onTestFinished(() => {
+      page.unmount()
+      host.remove()
+    })
+
+    page.mount(host)
+    await flushPromises()
+
+    const rows = [...host.querySelectorAll('clipPath rect')]
+    const seeds = [...host.querySelectorAll('.results-solid[opacity]')]
+    expect([rows.length > 0, seeds.length > 0]).toStrictEqual([true, true])
+    expect([
+      rows.filter((row) => Number(row.getAttribute('width')) <= 0),
+      seeds.filter((seed) => seed.getAttribute('opacity') !== '1')
+    ]).toStrictEqual([[], []])
   })
 
   it('draws a whisker for each verdict whose odds carry an interval', async () => {
