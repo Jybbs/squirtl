@@ -629,6 +629,13 @@
           "title": "Particles",
           "type": "integer"
         },
+        "patience": {
+          "default": 1,
+          "description": "The iterations in a row a group opens ranked below the search's winner\non reward before it moves to it, whose default moves it at the first, as\nMhammedi and Cohan's Algorithm 2 does.",
+          "exclusiveMinimum": 0,
+          "title": "Patience",
+          "type": "integer"
+        },
         "rollback": {
           "$ref": "#/$defs/Range_Annotated_int__Gt__",
           "default": [

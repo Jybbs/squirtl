@@ -10,6 +10,8 @@ Pins the search over particles, Mhammedi and Cohan's Algorithms 1 and
   recorded where the winner holds fewer flags, each
   group consolidates on its winner, and the best of those and the last
   winner, scored afresh, becomes the winner
+- A lagging group waiting out its patience before it moves, each group's
+  count resumed from a checkpoint
 - The search ending at its goal, and on no other flag, or at its steps,
   writing the path of the best particle holding the goal
 - Each rollout's presses, one action held at the chance of a random one
@@ -175,6 +177,102 @@ def test_a_group_reset_moves_every_particle_to_one():
     group.reset(held)
 
     assert group.particles == [held] * 3
+
+
+@mark.parametrize(
+    ("patience", "lagging", "moves"),
+    [
+        param(1, (1, 1, 0, 1), (1, 1, 0, 1), id="at-the-first"),
+        param(2, (1, 1, 1, 1), (0, 1, 0, 1), id="at-the-second-then-counts-again"),
+        param(2, (1, 0, 1, 1), (0, 0, 0, 1), id="caught-up-counts-again"),
+        param(3, (1, 1, 0, 1), (0, 0, 0, 0), id="short-of-its-patience")
+    ]
+)
+def test_a_group_is_due_to_move_once_it_has_lagged_for_its_patience_in_a_row(
+    lagging  : tuple[int, ...],
+    moves    : tuple[int, ...],
+    patience : int
+):
+    """
+    Asserts that a group is due to move as the `patience`th iteration in a
+    row opens with it lagging, its count returning to zero once it moves or
+    no longer lags.
+    """
+    group = Group(particle(), 1)
+
+    assert tuple(group.due(bool(each), patience) for each in lagging) == moves
+
+
+@mark.parametrize(
+    ("patience", "starts"),
+    [
+        param(1, ([7, 7], [7, 7]), id="moves-at-the-first"),
+        param(2, ([5, 5], [7, 7]), id="moves-at-the-second")
+    ]
+)
+def test_a_lagging_group_plays_from_its_own_node_until_its_patience_runs_out(
+    patience  : int,
+    rolled    : Script,
+    searching : Callable[..., Search],
+    starts    : tuple[list[int], list[int]]
+):
+    """
+    Asserts that a group behind the winner on reward keeps its particles
+    where they are until `--search.patience` iterations in a row have opened
+    with it behind.
+    """
+    played = []
+    search = searching(
+        rolled([ending(x=1)] * 8, played),
+        outer_steps = (1, 1),
+        patience    = patience
+    )
+
+    for _ in range(8):
+        search.tree.add(0, b"\x01")
+
+    search.groups[0].reset(particle(5))
+    search.groups[1].reset(particle(8, 0.1))
+    search.winner = particle(7, 0.1)
+
+    drive(search)
+    drive(search)
+
+    positions = [rollout.snapshot.tally.position.x for rollout in played]
+
+    assert (positions[:2], positions[4:6]) == starts
+
+
+def test_a_group_waiting_out_its_patience_is_recorded_only_once_it_moves(
+    rolled    : Script,
+    searching : Callable[..., Search]
+):
+    """
+    Asserts that a group holding more flags than the winner is recorded as
+    the iteration moving it opens and not at the one it waits through, its
+    count going on where it sets a flag and still earns less reward.
+    """
+    flags  = [*Event][:2]
+    search = searching(
+        rolled([ending(events=flags, x=1)] * 8),
+        outer_steps = (1, 1),
+        patience    = 2
+    )
+
+    for _ in range(8):
+        search.tree.add(0, b"\x01")
+
+    search.groups[0].reset(particle(5, events=flags[:1]))
+    search.groups[1].reset(particle(8, 0.1))
+    search.winner = particle(7, 0.1)
+
+    drive(search)
+
+    assert search.demotions == []
+
+    drive(search)
+
+    assert search.demotions == [Demotion(flags=2, group=0, winner=0)]
 
 
 def test_a_group_winner_is_the_first_of_those_ranking_highest():
@@ -668,6 +766,54 @@ def test_a_search_resumed_from_its_checkpoint_goes_on_as_an_unbroken_one_does(
     searched(resumed)
 
     assert_same_checkpoint(unbroken.checkpoint, resumed.checkpoint)
+
+
+@mark.parametrize(
+    ("recorded", "lags"),
+    [
+        param(True, [0, 2], id="counts-on"),
+        param(False, [1, 1], id="recorded-without-counts")
+    ]
+)
+def test_a_resumed_search_counts_each_groups_lags_on_from_its_checkpoint(
+    lags      : list[int],
+    recorded  : bool,
+    rolled    : Script,
+    searching : Callable[..., Search],
+    tmp_path  : Path
+):
+    """
+    Asserts that a search written to its checkpoint once one group has
+    opened lagging twice and the other once resumes both counts, moving the
+    first as its third opens, whereas a checkpoint holding no count starts
+    each from zero.
+    """
+    path    = tmp_path / "checkpoint.npz"
+    stopped = searching(rolled([ending(x=1)] * 8), outer_steps=(1, 1), patience=3)
+
+    for _ in range(8):
+        stopped.tree.add(0, b"\x01")
+
+    stopped.groups[0].reset(particle(5))
+    stopped.groups[1].reset(particle(8, 0.1))
+    stopped.winner = particle(7, 0.1)
+
+    drive(stopped)
+    drive(stopped)
+    stopped.checkpoint.save(path)
+
+    checkpoint = SearchCheckpoint.from_path(path)
+    resumed    = searching(rolled([ending(x=1)] * 4), outer_steps=(1, 1), patience=3)
+
+    if not recorded:
+        checkpoint = checkpoint.model_copy(
+            update = {"frontier": checkpoint.frontier.model_copy(update={"lags": []})}
+        )
+
+    resumed.restore(checkpoint)
+    drive(resumed)
+
+    assert [group.lags for group in resumed.groups] == lags
 
 
 @mark.usefixtures("game")

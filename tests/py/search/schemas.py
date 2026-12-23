@@ -96,6 +96,7 @@ def test_the_settings_default_to_the_papers_montezuma_column():
         "groups"        : 4,
         "learning_rate" : 3e-4,
         "particles"     : 32,
+        "patience"      : 1,
         "inner_steps"   : (5, 15),
         "outer_steps"   : (10, 20),
         "rollback"      : (1, 3)
