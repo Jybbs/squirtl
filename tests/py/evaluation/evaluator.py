@@ -97,13 +97,15 @@ def evaluator(cartridge: Cartridge) -> Callable[..., Evaluator]:
     Builds a factory of evaluators on `cartridge` on the CPU from seed 1,
     under episodes of three steps ending at the starter unless the call
     names another goal, and the evaluation settings any keyword sets,
-    playing the deep Q-network unless the call names another agent.
+    playing the deep Q-network unless the call names another agent, and
+    choosing among the six buttons alone where `buttons_only` is set.
     """
 
     def build(
-        algorithm  : Algorithm = Algorithm.DQN,
-        goal       : Event     = Event.EVENT_GOT_STARTER,
-        **settings : object
+        algorithm    : Algorithm = Algorithm.DQN,
+        buttons_only : bool      = False,
+        goal         : Event     = Event.EVENT_GOT_STARTER,
+        **settings   : object
     ) -> Evaluator:
         """
         Starts the evaluator of `algorithm` toward `goal` that `settings`
@@ -117,7 +119,11 @@ def evaluator(cartridge: Cartridge) -> Callable[..., Evaluator]:
             Overworld.specification(
                 cartridge,
                 EmulatorSettings(),
-                EnvironmentSettings(goal=goal, max_episode_steps=3),
+                EnvironmentSettings(
+                    buttons_only      = buttons_only,
+                    goal              = goal,
+                    max_episode_steps = 3
+                ),
                 RewardSettings()
             )
         )
@@ -175,6 +181,32 @@ def test_each_episode_plays_alike_however_many_environments_run(
     assert len({outcome.length for outcome in played[0]}) > 1
 
 
+def test_a_buttons_only_evaluation_loads_six_action_weights(
+    evaluator   : Callable[..., Evaluator],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a `buttons_only` evaluation builds a network of six
+    actions, which plays the weights of one.
+    """
+    policies = []
+    monkeypatch.setattr(
+        Evaluator,
+        "play",
+        lambda evaluator, policy: policies.append(policy) or [outcome(len(policies))]
+    )
+
+    with evaluator(buttons_only=True, environments=1, episodes=1) as started:
+        built = acting_network(
+            6,
+            Algorithm.DQN,
+            started.envs.single_observation_space
+        )
+        started.evaluate(Weights(online=built.state_dict(), step=9))
+
+    assert_close(policies[0].network.state_dict(), built.state_dict(), atol=0, rtol=0)
+
+
 def test_a_policy_takes_the_largest_logit_of_ppos_network_at_no_chance():
     """
     Asserts that PPO's network, whose forward pass reads the policy's
@@ -193,28 +225,6 @@ def test_a_policy_takes_the_largest_logit_of_ppos_network_at_no_chance():
     )
 
     assert acted.tolist() == [6, 6]
-
-
-def test_a_sampled_policy_draws_each_action_from_its_spaces_generator():
-    """
-    Asserts that a sampled policy over logits even across the seven
-    actions draws the actions the Gumbel-max trick takes from each space's
-    generator, the same again from spaces seeded alike and spread over
-    several actions, whereas logits far apart take the largest every time.
-    """
-    frames = {"frames": zeros((64, 1), uint8)}
-    flat   = Policy(network=lambda observations: tensor([[0.0] * 7] * 64), sampled=True)
-    spaces = lambda: [Discrete(7, seed=seed) for seed in range(64)]
-    drawn  = flat.act(frames, spaces()).tolist()
-    gumbel = [space.np_random.gumbel(size=7).argmax() for space in spaces()]
-    peaked = Policy(
-        network = lambda observations: tensor([[0.0] * 6 + [50.0]] * 64),
-        sampled = True
-    )
-
-    assert drawn == gumbel == flat.act(frames, spaces()).tolist()
-    assert len(set(drawn)) > 1
-    assert set(peaked.act(frames, spaces()).tolist()) == {6}
 
 
 @starts_processes
@@ -269,6 +279,28 @@ def test_each_agent_plays_its_network_as_it_trains(
         None if evaluation.argmax is None else evaluation.argmax[0].reward,
         baseline.argmax
     ) == ((2.0, 1.0) if algorithm.sampled else (1.0, None)) + (None,)
+
+
+def test_a_sampled_policy_draws_each_action_from_its_spaces_generator():
+    """
+    Asserts that a sampled policy over logits even across the seven
+    actions draws the actions the Gumbel-max trick takes from each space's
+    generator, the same again from spaces seeded alike and spread over
+    several actions, whereas logits far apart take the largest every time.
+    """
+    frames = {"frames": zeros((64, 1), uint8)}
+    flat   = Policy(network=lambda observations: tensor([[0.0] * 7] * 64), sampled=True)
+    spaces = lambda: [Discrete(7, seed=seed) for seed in range(64)]
+    drawn  = flat.act(frames, spaces()).tolist()
+    gumbel = [space.np_random.gumbel(size=7).argmax() for space in spaces()]
+    peaked = Policy(
+        network = lambda observations: tensor([[0.0] * 6 + [50.0]] * 64),
+        sampled = True
+    )
+
+    assert drawn == gumbel == flat.act(frames, spaces()).tolist()
+    assert len(set(drawn)) > 1
+    assert set(peaked.act(frames, spaces()).tolist()) == {6}
 
 
 @starts_processes

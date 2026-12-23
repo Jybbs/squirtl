@@ -18,7 +18,7 @@ from squirtl.docs.results          import Trained
 from squirtl.emulator.schemas      import Cartridge, EmulatorSettings
 from squirtl.environment.overworld import Overworld
 from squirtl.environment.schemas   import EnvironmentSettings
-from squirtl.evaluation.schemas    import Evaluation, EvaluationSettings
+from squirtl.evaluation.schemas    import Evaluation, EvaluationProtocol, EvaluationSettings
 from squirtl.reward.schemas        import RewardSettings
 from squirtl.runs.benchmark        import Benchmark
 from squirtl.runs.schemas          import Run
@@ -149,6 +149,36 @@ def test_overlapping_evaluations_publish_one_pair(
     assert first == second
     assert list(run.evaluated) == [first.agent]
     assert run.baselined == first.baseline
+
+
+@mark.usefixtures("clone")
+def test_an_unset_buttons_only_keeps_the_results_tagged_without_it():
+    """
+    Asserts that a run at the default settings keeps the evaluation and the
+    baseline tagged with the protocol of settings naming no `buttons_only`,
+    and that a `buttons_only` run of the same settings has another protocol.
+    """
+    agent = AgentSettings(device="cpu")
+    run   = Run.start("0", RunSettings(agent=agent), datetime(2026, 10, 4, tzinfo=UTC))
+    tag   = EvaluationProtocol(
+        console  = "0",
+        settings = "431bbaccea18938590abf53fa581aa233d3576c725e5278da2cec36a6d02b100"
+    )
+    evaluation = played([0.5], 18).model_copy(update={"protocol": tag})
+    baseline   = played([0.5], None).model_copy(update={"protocol": tag})
+    run.append(run.evaluations, evaluation)
+    run.save_baseline(baseline)
+    six = run.model_copy(
+        update = {
+            "settings": RunSettings(
+                agent       = agent,
+                environment = EnvironmentSettings(buttons_only=True)
+            )
+        }
+    )
+
+    assert (list(run.evaluated_by()), run.baselined) == ([evaluation], baseline)
+    assert six.protocol != tag
 
 
 @mark.usefixtures("clone")

@@ -513,6 +513,17 @@ def test_a_buttons_only_run_builds_a_six_action_agent_and_follows_its_demonstrat
         assert built.env.single_action_space.n == 6
 
 
+def test_a_buttons_only_run_builds_a_six_action_deep_q_network(
+    trainer: Callable[..., Trainer]
+):
+    """
+    Asserts that a `buttons_only` run of the deep Q-network builds an agent
+    of six actions.
+    """
+    with trainer(environment=EnvironmentSettings(buttons_only=True)) as built:
+        assert built.agent.actions == 6
+
+
 @mark.parametrize(
     ("recorded", "chosen", "expected"),
     [

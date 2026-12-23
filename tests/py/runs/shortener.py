@@ -57,13 +57,17 @@ def at(x: int, *flags: Event, battling: bool = False) -> Mark:
     )
 
 
-def playing(cartridge: Cartridge) -> Overworld:
+def playing(cartridge: Cartridge, buttons_only: bool = False) -> Overworld:
     """
     Builds the overworld of `cartridge` that plays toward
-    `EVENT_FOLLOWED_OAK_INTO_LAB`.
+    `EVENT_FOLLOWED_OAK_INTO_LAB`, choosing among the six buttons alone
+    where `buttons_only` is set.
     """
     settings = RunSettings(
-        environment = EnvironmentSettings(goal=Event.EVENT_FOLLOWED_OAK_INTO_LAB)
+        environment = EnvironmentSettings(
+            buttons_only = buttons_only,
+            goal         = Event.EVENT_FOLLOWED_OAK_INTO_LAB
+        )
     )
 
     return Overworld(
@@ -77,17 +81,18 @@ def playing(cartridge: Cartridge) -> Overworld:
 def shorten(
     bound         : int,
     cartridge     : Cartridge,
-    demonstration : bytes
+    demonstration : bytes,
+    buttons_only  : bool = False
 ) -> tuple[Shortening, Episode]:
     """
     Shortens `demonstration`, played from the bedroom at a `timer_div` of 0
     toward `EVENT_FOLLOWED_OAK_INTO_LAB`, searching at most `bound` states
-    for each rejoin.
+    for each rejoin among the presses `playing` chooses from.
 
     Returns:
         The shortening beside the episode its presses record.
     """
-    with playing(cartridge) as overworld:
+    with playing(cartridge, buttons_only) as overworld:
         shortener  = Shortener(bound, overworld)
         shortening = shortener.shorten(Recording(presses=demonstration, timer_div=0))
 
@@ -112,24 +117,28 @@ def test_a_battle_under_way_is_read_into_the_mark_of_each_step(
     assert [mark.battling for mark in marks] == [False, True, True, False, False]
 
 
-def test_a_cut_leaving_the_later_presses_as_they_played_shortens_each_segment(
+def test_a_buttons_only_rejoin_searches_the_six_presses(
     cartridge : Cartridge,
     maze      : Callable[..., None]
 ):
     """
-    Asserts that the stretch of three presses leaving the player where it
-    began is cut where no square slips, the eight presses after it playing
-    the squares they played before, and that each segment ends three steps
-    earlier.
+    Asserts that a `buttons_only` rejoin two presses away, which expands
+    every action from the first state, finds its presses among the six.
     """
-    maze(0)
+    maze(2)
 
-    shortening, episode = shorten(16, cartridge, LOOP)
+    # Without the no press, each action sits one place earlier.
+    shortening, episode = shorten(
+        bound         = 16,
+        buttons_only  = True,
+        demonstration = bytes(action - 1 for action in LOOP),
+        cartridge     = cartridge
+    )
 
-    assert (
-        shortening.recording.presses, shortening.before,
-        shortening.after, episode.terminated
-    ) == (bytes([RIGHT]) * 8, [6, 10], [3, 7], True)
+    assert (shortening.recording.presses, episode.terminated) == (
+        bytes(action - 1 for action in [RIGHT] * 3 + [UP, UP] + [RIGHT] * 5),
+        True
+    )
 
 
 @mark.parametrize(
@@ -185,6 +194,26 @@ def test_a_cut_changing_the_games_random_numbers_rejoins_or_is_dropped(
         [Event.EVENT_OAK_APPEARED_IN_PALLET, Event.EVENT_FOLLOWED_OAK_INTO_LAB],
         True
     )
+
+
+def test_a_cut_leaving_the_later_presses_as_they_played_shortens_each_segment(
+    cartridge : Cartridge,
+    maze      : Callable[..., None]
+):
+    """
+    Asserts that the stretch of three presses leaving the player where it
+    began is cut where no square slips, the eight presses after it playing
+    the squares they played before, and that each segment ends three steps
+    earlier.
+    """
+    maze(0)
+
+    shortening, episode = shorten(16, cartridge, LOOP)
+
+    assert (
+        shortening.recording.presses, shortening.before,
+        shortening.after, episode.terminated
+    ) == (bytes([RIGHT]) * 8, [6, 10], [3, 7], True)
 
 
 @mark.parametrize(
