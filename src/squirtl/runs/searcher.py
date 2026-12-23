@@ -5,6 +5,7 @@ search` drives through each outer step of the run.
 
 from collections.abc    import Iterator
 from concurrent.futures import ProcessPoolExecutor
+from contextlib         import ExitStack
 from datetime           import datetime
 from functools          import partial
 from gymnasium          import make
@@ -15,7 +16,7 @@ from time               import perf_counter
 
 from squirtl.emulator.schemas      import Cartridge
 from squirtl.environment.overworld import Overworld
-from squirtl.environment.schemas   import Entry
+from squirtl.environment.schemas   import Entry, Recording
 from squirtl.reward.schemas        import Event, RewardSettings
 from squirtl.runs.driver           import Driver
 from squirtl.runs.handover         import SearchHandover
@@ -31,11 +32,11 @@ class Searcher(Driver):
     """
     The loop of one search, which runs `Search` over worker processes and
     writes each iteration to the run's `iterations`, and the path to the
-    goal, once a particle sets it, to its `episodes` as an episode reaching
-    it. It writes a checkpoint at the first iteration end reaching each
-    multiple of `checkpoint_steps` and at the search's end, and runs until
-    a particle sets the goal, the presses reach the run's `steps`, or it is
-    stopped at an iteration's end.
+    goal, once a particle sets it, first to its `winner` and then to its
+    `episodes` as an episode reaching it. It writes a checkpoint at the
+    first iteration end reaching each multiple of `checkpoint_steps` and at
+    the search's end, and runs until a particle sets the goal, the presses
+    reach the run's `steps`, or it is stopped at an iteration's end.
     """
 
     pause = "iteration"
@@ -48,9 +49,8 @@ class Searcher(Driver):
         interrupt waits only on the rollouts the workers already took up and
         the update already running.
         """
-        super().__exit__(*raised)
-        self.pool.shutdown(cancel_futures=True)
-        self.search.novelty.executor.shutdown(cancel_futures=True)
+        with self.resources:
+            super().__exit__(*raised)
 
     def __init__(
         self,
@@ -80,44 +80,58 @@ class Searcher(Driver):
         )
         seed = settings.seeds[Stream.SEARCH]
 
-        self.pool = ProcessPoolExecutor(
-            initargs    = (self.specification,),
-            initializer = boot,
-            max_workers = settings.search.workers,
-            mp_context  = get_context("spawn")
-        )
+        with ExitStack() as resources:
+            with self.specification.make() as env:
+                digest = env.unwrapped.digest
 
-        with self.specification.make() as env:
-            env.reset(seed=seed)
+                if handover:
+                    handover.previous.check(digest)
 
-            digest      = env.unwrapped.digest
-            self.search = Search(
-                actions  = env.action_space.n,
-                agent    = settings.agent,
-                goal     = settings.environment.goal,
-                roll     = partial(self.pool.map, roll),
-                root     = env.get_wrapper_attr("capture")(),
-                seed     = seed,
-                settings = settings.search,
-                space    = env.observation_space[Entry.FRAMES],
-                steps    = settings.steps
-            )
+                env.reset(seed=seed)
+                self.pool = ProcessPoolExecutor(
+                    initargs    = (self.specification, digest),
+                    initializer = boot,
+                    max_workers = settings.search.workers,
+                    mp_context  = get_context("spawn")
+                )
+                resources.callback(self.pool.shutdown, cancel_futures=True)
+                self.search = Search(
+                    actions  = env.action_space.n,
+                    agent    = settings.agent,
+                    goal     = settings.environment.goal,
+                    roll     = partial(self.pool.map, roll),
+                    root     = env.get_wrapper_attr("capture")(),
+                    seed     = seed,
+                    settings = settings.search,
+                    space    = env.observation_space[Entry.FRAMES],
+                    steps    = settings.steps
+                )
+                resources.callback(
+                    self.search.novelty.executor.shutdown,
+                    cancel_futures = True
+                )
 
-        if handover:
-            self.search.restore(handover.checkpoint)
+            if handover and handover.checkpoint:
+                self.search.restore(handover.checkpoint)
 
-        super().__init__(
-            Run.start(
-                digest,
-                settings,
-                started,
-                handover and handover.name,
-                searches = True
-            )
-        )
+            self.recovering = handover is not None and handover.recovering
+            if self.recovering:
+                super().__init__(handover.previous)
+            else:
+                super().__init__(
+                    Run.start(
+                        digest,
+                        settings,
+                        started,
+                        handover and handover.name,
+                        searches = True
+                    )
+                )
 
-        if handover:
-            self.inherit(handover)
+                if handover:
+                    self.inherit(handover)
+
+            self.resources = resources.pop_all()
 
     def __iter__(self) -> Iterator[int]:
         """
@@ -126,17 +140,46 @@ class Searcher(Driver):
         and records the path to the goal once a particle sets it. It writes
         a checkpoint at the first iteration end reaching each multiple of
         `checkpoint_steps` and once the loop ends, unless the run's own
-        checkpoint already holds the last press.
+        checkpoint already holds the last press. A search resumed after
+        its win runs no iteration and writes only the episode it lacks, and
+        the winning search, like a resume, looks for that episode under the
+        run's lock before it writes one.
+
+        Raises:
+            ValueError: Where a resumed win has lost its path, beside each
+                        error `demonstrate` raises.
         """
+        if self.recovering:
+            # Recheck under the lock in case another resume just repaired it.
+            with self.run.locked():
+                if self.run.search_winner is None:
+                    recording = self.run.winning
+                    if recording is None:
+                        if not self.search.reached:
+                            raise ValueError(
+                                f"{self.run.episodes} lost its demonstration"
+                            )
+
+                        recording = self.search.demonstration
+
+                    self.demonstrate(recording)
+
+                self.run.sync(self.run.episodes)
+            return
+
         while not self.search.finished and not self.stopping:
             self.clock = perf_counter()
             self.record((yield from self.search.iterate()))
 
+            if self.search.reached:
+                # `record` saved the winner, so a resume may have appended its episode.
+                with self.run.locked():
+                    if self.run.search_winner is None:
+                        self.demonstrate(self.search.demonstration)
+                break
+
             if self.due(self.run.settings.checkpoint_steps, self.saved):
                 self.checkpoint()
-
-        if self.search.reached:
-            self.demonstrate()
 
         self.conclude(f"{self.search.iterations:,} iterations")
 
@@ -162,14 +205,20 @@ class Searcher(Driver):
         """
         return self.search.presses
 
-    def demonstrate(self):
+    def demonstrate(self, recording: Recording):
         """
-        Plays the winner's path from Blue's bedroom through an environment
-        whose `TimeLimit` lets it run to its end, and appends the episode
-        it plays to the run's `episodes`, so a curriculum takes it as its
-        demonstration and `squirtl watch` plays it.
+        Plays the winner's path `recording` holds from Blue's bedroom
+        through an environment whose `TimeLimit` lets it run to its end,
+        and appends the episode it plays to the run's `episodes`, so a
+        curriculum takes it as its demonstration and `squirtl watch` plays
+        it.
+
+        Raises:
+            ValueError: Where `recording` holds no presses, ends no episode,
+                        or does not reach the goal at its last press.
         """
-        recording = self.search.demonstration
+        if not recording.presses:
+            raise ValueError("the winning recording holds no presses")
 
         with make(
             self.specification,
@@ -178,10 +227,14 @@ class Searcher(Driver):
                 self.run.settings.environment.max_episode_steps
             )
         ) as env:
+            self.run.check(env.unwrapped.digest)
             env.reset(options={"recording": recording})
 
             for action in recording.presses:
                 *_, info = env.step(action)
+
+        if "outcome" not in info:
+            raise ValueError("the winning recording did not finish an episode")
 
         episode = Episode(
             **dict(info["outcome"]),
@@ -189,6 +242,9 @@ class Searcher(Driver):
             recording = recording,
             update    = None
         )
+
+        if not episode.terminated or episode.length != len(recording.presses):
+            raise ValueError("the winning recording did not reach the goal")
 
         self.run.append(self.run.episodes, episode)
 
@@ -220,10 +276,15 @@ class Searcher(Driver):
         """
         Appends the iteration just run to the run's `iterations` as one line
         of JSON, the time since `clock` its wall time, and logs its summary.
+        Where the iteration reached the goal, the winner's path is saved
+        first, so a stop partway through its replay leaves it on disk.
 
         Args:
             loss: The mean loss over the predictor's updates, if any.
         """
+        if self.search.reached:
+            self.run.save_winner(self.search.demonstration)
+
         winner    = self.search.winner
         tree      = self.search.tree
         iteration = Iteration(

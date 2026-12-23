@@ -61,9 +61,9 @@ class Driver(AbstractContextManager, ABC):
         """
         Drives `run`, no signal having arrived yet and nothing yet saved.
         """
-        self.interrupted = False
-        self.run         = run
-        self.saved       = 0
+        self.interrupted: int | None = None
+        self.run   = run
+        self.saved = 0
 
     @abstractmethod
     def __iter__(self) -> Iterator[int]:
@@ -98,7 +98,7 @@ class Driver(AbstractContextManager, ABC):
         Reads whether the run stops where its loop next pauses, which a
         signal `interrupt` caught or the run's `stop` file sets.
         """
-        return self.interrupted or self.run.stop.exists()
+        return self.interrupted is not None or self.run.stop.exists()
 
     def checkpoint(self):
         """
@@ -120,6 +120,13 @@ class Driver(AbstractContextManager, ABC):
         logging the `stop` file where it found one and writing a checkpoint,
         unless the run's own checkpoint already holds the last step.
         """
+        if self.interrupted is not None:
+            logger.warning(
+                "Stopping at the end of the {} on signal {}",
+                self.pause,
+                self.interrupted
+            )
+
         if self.run.stop.exists():
             logger.warning(
                 "Stopping at step {:,} after {} on finding {}",
@@ -149,15 +156,7 @@ class Driver(AbstractContextManager, ABC):
         Raises:
             KeyboardInterrupt: On any signal after the first.
         """
-        if self.interrupted:
-            logger.warning("Ending at once on the last checkpoint")
-
+        if self.interrupted is not None:
             raise KeyboardInterrupt
 
-        self.interrupted = True
-
-        logger.warning(
-            "Stopping at the end of the {}, where another interrupt ends the run at "
-            "once on its last checkpoint",
-            self.pause
-        )
+        self.interrupted = number

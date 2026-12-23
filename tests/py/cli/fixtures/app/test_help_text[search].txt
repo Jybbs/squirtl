@@ -13,12 +13,19 @@ termination signal, or squirtl stop ends the search at the end of its iteration
 with a checkpoint and exits 0, and a second interrupt ends it at once on the    
 last checkpoint and exits 130.                                                  
 
+A search that wins saves the winner's presses as winner.json before it replays  
+them into the episode. If an interruption separates that win from its episode or
+its checkpoint, --resume keeps the episode in the original directory or replays 
+the saved winner there once, without another search iteration.                  
+
 Each of these exits 1 before any directory is made:                             
 
- • A --resume directory holding no search or no checkpoint                      
+ • A --resume directory holding no checkpoint, saved winner, or demonstration   
  • A --resume directory holding a training run                                  
- • A checkpoint damaged, already holding the goal or the run's steps, or        
-   differing from the search the run's settings build                           
+ • A search that ended at its steps, or whose checkpoint holds the win beside   
+   its episode                                                                  
+ • A checkpoint damaged or differing from the search the settings build         
+ • A console differing from the one the search recorded                         
  • An iteration log ending short of that checkpoint                             
  • A cartridge the emulator refuses                                             
  • A working directory no git clone holds
@@ -36,7 +43,7 @@ Each of these exits 1 before any directory is made:
 │ --agent.capacity INT          The slots the deep Q-network's replay memory   │
 │                               holds before overwriting the oldest, four per  │
 │                               reset observation and one per step, whose      │
-│                               default takes 606 MB for a 72 by 80 frame, a   │
+│                               default takes 607 MB for a 72 by 80 frame, a   │
 │                               48 by 48 grid, and a flag for each member of   │
 │                               Event, the grid and the flags packed eight     │
 │                               cells to a byte. [default: 100000]             │

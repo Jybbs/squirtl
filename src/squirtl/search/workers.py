@@ -15,7 +15,7 @@ from squirtl.environment.schemas import Entry
 from squirtl.search.schemas      import Ending, SearchRollout
 
 
-def boot(specification: EnvSpec):
+def boot(specification: EnvSpec, digest: str | None = None):
     """
     Moves the process into a process group of its own, so the interrupt a
     terminal sends its foreground group and the termination signal `timeout`
@@ -36,6 +36,10 @@ def boot(specification: EnvSpec):
     Thread(daemon=True, target=exit_with_parent).start()
 
     environment = specification.make()
+
+    if digest is not None and environment.unwrapped.digest != digest:
+        environment.close()
+        raise ValueError(f"the search worker's console differs from digest {digest}")
 
     register(environment.close)
 
