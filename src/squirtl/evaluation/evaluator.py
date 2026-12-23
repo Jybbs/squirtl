@@ -23,7 +23,7 @@ from squirtl.agent.networks      import acting_network, tensors
 from squirtl.agent.schemas       import Algorithm
 from squirtl.emulator.schemas    import Record, UnitInterval
 from squirtl.environment.schemas import Outcome
-from squirtl.environment.workers import ignore_interrupts
+from squirtl.environment.workers import ignore_interrupts, shared_digest
 from squirtl.evaluation.schemas  import Evaluation, EvaluationSettings
 
 
@@ -158,7 +158,7 @@ class Evaluator(AbstractContextManager):
         Reads the first environment's `digest`, the digest of the state its
         intro left, which every environment shares.
         """
-        return self.envs.get_attr("digest")[0]
+        return shared_digest(self.envs.get_attr("digest"))
 
     def baseline(self) -> Evaluation:
         """

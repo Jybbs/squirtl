@@ -5,16 +5,21 @@ Defines the records the agents read and write:
 - `AgentSettings`, `PPOSettings`, and `PQNSettings`, every setting they read
 - `Update` and `PolicyUpdate`, the measures one update reads
 
-It also defines `accelerator`, which draws the default device, and `flush`,
-which writes a file through the drive's cache.
+It also defines `accelerator`, which draws the default device, and `flush`
+and `publishing`, which write a file through the drive's cache before
+replacing its destination.
 """
 
 import fcntl
 
-from collections.abc   import Iterable
+from collections.abc   import Iterable, Iterator
+from contextlib        import contextmanager
 from enum              import StrEnum, auto
-from os                import fsync
+from io                import BufferedRandom
+from os                import O_RDONLY, close, fsync, open as os_open
+from pathlib           import Path
 from pydantic          import Field, PositiveFloat, PositiveInt, model_validator
+from tempfile          import NamedTemporaryFile
 from torch.accelerator import current_accelerator
 from typing            import Annotated, Self
 
@@ -237,7 +242,7 @@ class AgentSettings(Record):
     """
     The slots the deep Q-network's replay memory holds before overwriting
     the oldest, four per reset observation and one per step, whose default
-    takes 606 MB for a 72 by 80 frame, a 48 by 48 grid, and a flag for each
+    takes 607 MB for a 72 by 80 frame, a 48 by 48 grid, and a flag for each
     member of `Event`, the grid and the flags packed eight cells to a byte.
     """
 
@@ -448,3 +453,27 @@ def flush(descriptor: int):
         fcntl.fcntl(descriptor, full)
     else:
         fsync(descriptor)
+
+
+@contextmanager
+def publishing(path: Path) -> Iterator[BufferedRandom]:
+    """
+    Flushes one writer's file before replacing `path`, then flushes the
+    directory. On failure the writer removes only its own temporary file.
+    """
+    with NamedTemporaryFile(
+        delete_on_close = False,
+        dir             = path.parent,
+        suffix          = ".partial"
+    ) as file:
+        yield file
+        file.flush()
+        flush(file.fileno())
+        Path(file.name).replace(path)
+
+    directory = os_open(path.parent, O_RDONLY)
+
+    try:
+        fsync(directory)
+    finally:
+        close(directory)
