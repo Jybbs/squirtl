@@ -220,17 +220,32 @@ def stopped(
 
 
 @fixture
-def released(github: GitHub, trained: Path) -> Path:
+def listed(trained: Path) -> Path:
     """
-    Lists the run `trained` holds under `docs/runs/`, packs it as the
-    recommended run, publishes the release `0.2.0` attaching each file
-    the pack wrote, and moves the run's directory to `data/packed/`, so a
-    command reading the release fetches it.
+    Lists the run `trained` holds under `docs/runs/`, its record alone, as
+    the repository commits a run.
+
+    Returns:
+        The run's directory under `data/runs/`.
+    """
+    folder = Path("docs/runs", trained.name)
+    folder.mkdir(parents=True)
+    copy2(trained / Run.file, folder)
+
+    return trained
+
+
+@fixture
+def released(github: GitHub, listed: Path, trained: Path) -> Path:
+    """
+    Packs the run `listed` holds as the recommended run, publishes the
+    release `0.2.0` attaching each file the pack wrote, and moves the run's
+    directory to `data/packed/`, so a command reading the release fetches
+    it.
 
     Returns:
         The directory the run is fetched into.
     """
-    Path("docs/runs", trained.name).mkdir(parents=True)
     github.publish(
         ReleaseManifest.pack(ReleaseSettings(recommended_run=trained.name))
     )

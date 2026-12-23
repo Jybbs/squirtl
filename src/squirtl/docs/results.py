@@ -4,11 +4,14 @@ from the run directories committed under `docs/runs/`, which `squirtl write
 docs` writes into the site as JSON and spells as the README's sentence on
 them, beside `Stop`, the truncated episodes of an evaluation that ended in
 one state, `Trained`, one of those runs, `Comparison`, the runs of one agent
-set against their baselines, and `ReleaseSettings`, which names the run
-among them a release plays.
+set against their baselines, `WindowRun` and `WindowComparison`, the PPO
+runs set side by side across bedroom, moving-window, and held-window starts,
+and `ReleaseSettings`, which names the run among them a release plays.
 
 It also defines `addresses`, which reads the addresses the package metadata
-names.
+names, `default_curriculum` and `holds_windows`, which tell whether a run's
+curriculum keeps its defaults or holds windows in place, and `validated`,
+which reads and checks a committed training run.
 """
 
 from collections.abc    import Container, Iterable, Sequence
@@ -27,6 +30,7 @@ from squirtl.evaluation.report   import Estimate
 from squirtl.evaluation.schemas  import Evaluation
 from squirtl.reward.schemas      import Event, Flag
 from squirtl.runs.schemas        import Run, RunListing
+from squirtl.runs.settings       import CurriculumSettings
 
 
 class ReleaseSettings(Record):
@@ -171,6 +175,53 @@ class Stop(Record):
         )
 
 
+class WindowRun(Record):
+    """
+    One PPO run compared across window rules, naming its directory under
+    `docs/runs/`, its seed, and the step of the first evaluation in which
+    at least 29 of 30 sampled episodes reached its goal, or `None` where
+    none did.
+    """
+
+    first_reached: int | None
+    """
+    The step of the first evaluation in which at least 29 of 30 sampled
+    episodes reached the run's goal, or `None` where none did.
+    """
+
+    name: str
+    """
+    The run's name, the folder under `docs/runs/` holding it.
+    """
+
+    seed: int
+    """
+    The seed the run's random draws derive from.
+    """
+
+    @classmethod
+    def of(cls, evaluations: Iterable[Evaluation], run: Run) -> Self:
+        """
+        Reads the first evaluation of `evaluations` in which at least 29 of
+        30 sampled episodes reached `run`'s goal.
+        """
+        first_reached = next(
+            (
+                evaluation.step
+                for evaluation in evaluations
+                if sum(outcome.terminated for outcome in evaluation.outcomes) * 30
+                >= 29 * len(evaluation.outcomes)
+            ),
+            None
+        )
+
+        return cls(
+            first_reached = first_reached,
+            name          = run.name,
+            seed          = run.settings.seed
+        )
+
+
 class Trained(RunListing):
     """
     One run the Results section draws, the agent's score at each of its
@@ -212,67 +263,29 @@ class Trained(RunListing):
     @classmethod
     def read(cls, directory: Path) -> Self | None:
         """
-        Reads what the run `directory` holds measured, or `None` where it
-        searched rather than trained an agent.
+        Reads what the run `directory` holds measured, or `None` where
+        it searched rather than trained an agent or changed a curriculum
+        setting outside `demonstration`, validating the run's files first
+        through `validated`.
 
         Raises:
             FileNotFoundError: Where `directory` holds no record.
             ValidationError: Where the record holds no run.
-            ValueError: Where the run read a cartridge other than the
-                        default path or followed a demonstration at an
-                        absolute path, either of which would carry a
-                        local path into the checkout, holds no evaluation
-                        of the agent or of the random baseline, or holds
-                        an evaluation whose episodes at the most likely
-                        action do not match its agent, present for the deep
-                        Q-network or PQN or missing for PPO.
+            ValueError: Where `validated` refuses the run.
         """
-        if (run := Run.read(directory)).searches:
+        if (checked := validated(directory)) is None:
             return None
 
-        if run.settings.emulator.cartridge != EmulatorSettings().cartridge:
-            raise ValueError(
-                f"{run.directory} read the cartridge {run.settings.emulator.cartridge}"
-            )
+        run, evaluations, baseline = checked
 
-        if (
-            (demonstration := run.settings.curriculum.demonstration)
-            and demonstration.is_absolute()
-        ):
-            raise ValueError(
-                f"{run.directory} followed the demonstration {demonstration}"
-            )
-
-        if not (baselines := run.baselines):
-            raise ValueError(f"{run.directory} holds no baseline")
-
-        paired = [row for row in run.evaluated_by() if row.protocol in baselines]
-        tagged = {row.step for row in paired if row.protocol}
-
-        evaluations = sorted(
-            (row for row in paired if row.protocol or row.step not in tagged),
-            key = attrgetter("step")
-        )
-        if not evaluations:
-            raise ValueError(f"{run.directory} holds no evaluation")
-
-        scores = tuple(map(Score.of, evaluations))
-
-        if any(
-            (score.argmax is None) is run.settings.agent.algorithm.sampled
-            for score in scores
-        ):
-            raise ValueError(
-                f"{run.directory} holds an evaluation of "
-                f"{run.settings.agent.algorithm.name} whose episodes at the most "
-                "likely action do not match its agent"
-            )
+        if not default_curriculum(run.settings.curriculum):
+            return None
 
         return cls.of(
             run,
-            baseline = Score.of(baselines[evaluations[-1].protocol]),
+            baseline = Score.of(baseline),
             goal     = run.settings.environment.goal,
-            scores   = scores,
+            scores   = tuple(map(Score.of, evaluations)),
             stops    = Stop.of(evaluations[-1].outcomes)
         )
 
@@ -374,9 +387,9 @@ class Comparison(Record):
 
 class Results(Record):
     """
-    Every training run committed under `docs/runs/`, leaving out each
-    search, beside the comparison of each agent's runs against the random
-    baseline.
+    Every training run committed under `docs/runs/` at the default
+    curriculum settings, leaving out each search, beside the comparison of
+    each agent's runs against the random baseline.
     """
 
     folder: ClassVar[Path] = Path("docs/runs")
@@ -446,8 +459,9 @@ class Results(Record):
     @classmethod
     def read(cls, folder: Path = folder) -> Self:
         """
-        Reads every run directory `folder` holds that trained an agent, none
-        where it is missing, each through `Trained.read`.
+        Reads every run directory `folder` holds that trained an agent at
+        the default curriculum settings, none where it is missing, each
+        through `Trained.read`.
 
         Raises:
             ValueError: Where the runs end their episodes at more than one
@@ -476,6 +490,85 @@ class Results(Record):
         )
 
 
+class WindowComparison(Record):
+    """
+    The PPO runs committed under `docs/runs/` that compare holding each
+    curriculum window in place against moving it forward and starting from
+    the bedroom, each group ordered by seed and then name.
+    """
+
+    bedroom: tuple[WindowRun, ...]
+    """
+    The default PPO runs started in Blue's bedroom.
+    """
+
+    held: tuple[WindowRun, ...]
+    """
+    The PPO runs along the curriculum holding each window in place where it
+    would move forward.
+    """
+
+    moving: tuple[WindowRun, ...]
+    """
+    The default PPO runs along the curriculum moving each window forward
+    where fewer than 20% of its recent episodes succeed.
+    """
+
+    @classmethod
+    def read(cls, folder: Path = Results.folder) -> Self:
+        """
+        Reads every PPO run under `folder` that trained from the bedroom
+        at default curriculum settings, along the curriculum at default
+        settings, or along the curriculum holding its windows in place,
+        leaving out every search, other agent, and other curriculum setting.
+
+        Raises:
+            ValueError: Where the PPO runs end their episodes at more than
+                        one goal, where two of one window rule share a seed,
+                        or where `validated` refuses a run.
+        """
+        bedroom : list[WindowRun] = []
+        goals   : list[Flag]      = []
+        held    : list[WindowRun] = []
+        moving  : list[WindowRun] = []
+
+        for directory in Results.directories(folder):
+            if (checked := validated(directory)) is None:
+                continue
+
+            run, evaluations, _ = checked
+
+            if run.settings.agent.algorithm is not Algorithm.PPO:
+                continue
+
+            curriculum = run.settings.curriculum
+
+            if default_curriculum(curriculum):
+                target = moving if curriculum.demonstration is not None else bedroom
+            elif holds_windows(curriculum):
+                target = held
+            else:
+                continue
+
+            goals.append(run.settings.environment.goal)
+            target.append(WindowRun.of(evaluations, run))
+
+        Event.check_shared(goals, f"the PPO runs under {folder}")
+        for group in (bedroom, held, moving):
+            if len({run.seed for run in group}) < len(group):
+                raise ValueError(
+                    f"two PPO runs under {folder} share a seed and a window rule"
+                )
+
+        order = attrgetter("seed", "name")
+
+        return cls(
+            bedroom = tuple(sorted(bedroom, key=order)),
+            held    = tuple(sorted(held, key=order)),
+            moving  = tuple(sorted(moving, key=order))
+        )
+
+
 def addresses() -> dict[str, str]:
     """
     Reads each address the package metadata's `Project-URL` entries name,
@@ -483,6 +576,32 @@ def addresses() -> dict[str, str]:
     """
     return dict(
         entry.split(", ") for entry in metadata("squirtl").get_all("Project-URL")
+    )
+
+
+def default_curriculum(curriculum: CurriculumSettings) -> bool:
+    """
+    Tells whether `curriculum` keeps every setting of `CurriculumSettings`
+    at its default outside `demonstration`.
+    """
+    return curriculum.model_copy(update={"demonstration": None}) == CurriculumSettings()
+
+
+def holds_windows(curriculum: CurriculumSettings) -> bool:
+    """
+    Tells whether `curriculum` follows a demonstration at every default
+    setting outside `forward` and holds each window in place where it would
+    move forward, since even its largest draw rounds to no step.
+    """
+    return (
+        curriculum.demonstration is not None
+        and curriculum.model_copy(
+            update = {
+                "demonstration" : None,
+                "forward"       : CurriculumSettings().forward
+            }
+        ) == CurriculumSettings()
+        and round(curriculum.forward[1] * curriculum.window) == 0
     )
 
 
@@ -495,3 +614,68 @@ def spelled(comparisons: Sequence[Comparison]) -> str:
         return f"{phrases.pop()} {' and '.join(each.start for each in comparisons)}"
 
     return " and ".join(f"{each.reached.share} {each.start}" for each in comparisons)
+
+
+def validated(directory: Path) -> tuple[Run, tuple[Evaluation, ...], Evaluation] | None:
+    """
+    Reads the run `directory` holds beside its evaluations and its random
+    baseline, or `None` where it searched rather than trained an agent. The
+    evaluations come in step order from those whose protocol, or lack of
+    one, the run holds a baseline for, one naming a protocol replacing one
+    recorded before protocols at the same step, and the baseline is the one
+    of the last evaluation's protocol.
+
+    Raises:
+        FileNotFoundError: Where `directory` holds no record.
+        ValidationError: Where the record holds no run.
+        ValueError: Where the run read a cartridge other than the default
+                    path or followed a demonstration at an absolute path,
+                    either of which would carry a local path into the
+                    checkout, holds no evaluation of the agent or of the
+                    random baseline, or holds an evaluation whose episodes
+                    at the most likely action do not match its agent,
+                    present for the deep Q-network or PQN or missing for
+                    PPO.
+    """
+    if (run := Run.read(directory)).searches:
+        return None
+
+    if run.settings.emulator.cartridge != EmulatorSettings().cartridge:
+        raise ValueError(
+            f"{run.directory} read the cartridge {run.settings.emulator.cartridge}"
+        )
+
+    if (
+        (demonstration := run.settings.curriculum.demonstration)
+        and demonstration.is_absolute()
+    ):
+        raise ValueError(
+            f"{run.directory} followed the demonstration {demonstration}"
+        )
+
+    if not (baselines := run.baselines):
+        raise ValueError(f"{run.directory} holds no baseline")
+
+    paired = [row for row in run.evaluated_by() if row.protocol in baselines]
+    tagged = {row.step for row in paired if row.protocol}
+
+    evaluations = tuple(
+        sorted(
+            (row for row in paired if row.protocol or row.step not in tagged),
+            key = attrgetter("step")
+        )
+    )
+    if not evaluations:
+        raise ValueError(f"{run.directory} holds no evaluation")
+
+    if any(
+        (evaluation.argmax is None) is run.settings.agent.algorithm.sampled
+        for evaluation in evaluations
+    ):
+        raise ValueError(
+            f"{run.directory} holds an evaluation of "
+            f"{run.settings.agent.algorithm.name} whose episodes at the most "
+            "likely action do not match its agent"
+        )
+
+    return run, evaluations, baselines[evaluations[-1].protocol]

@@ -422,7 +422,7 @@ def test_a_committed_demonstration_no_release_attaches_exits_1_naming_it(
     assert not any(Path("data/runs").iterdir())
 
 
-@mark.usefixtures("accepted")
+@mark.usefixtures("accepted", "listed")
 def test_a_committed_demonstration_starts_along_the_episodes_its_release_holds(
     committed : Run,
     github    : GitHub,
@@ -436,7 +436,6 @@ def test_a_committed_demonstration_starts_along_the_episodes_its_release_holds(
     `data/runs/`, records that copy as its demonstration, and starts
     episodes along it on the cartridge `timed` writes.
     """
-    Path("docs/runs", trained.name).mkdir()
     github.publish(ReleaseManifest.pack(ReleaseSettings(recommended_run=trained.name)))
     committed.directory.rename(Path("data/held"))
 

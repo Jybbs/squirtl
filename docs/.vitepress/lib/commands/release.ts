@@ -61,9 +61,9 @@ export function megabytes(value: number): string {
 }
 
 /**
- * The release's tars, each trained run `docs/runs/` commits in the order of
- * its name and then each demonstration, the run they follow and each search,
- * the sizes and the digests made up.
+ * The release's tars, each trained run `docs/runs/` commits at the default
+ * curriculum settings in the order of its name and then each demonstration, the
+ * run they follow and each search, the sizes and the digests made up.
  */
 const TARS: readonly Tar[] = (() => {
   const random = seeded(38)

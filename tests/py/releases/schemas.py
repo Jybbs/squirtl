@@ -342,32 +342,36 @@ def test_a_retrieval_passes_over_a_release_attaching_no_tar_of_the_run(
     )
 
 
-def test_a_search_packs_as_a_demonstration_holding_no_checkpoint(
+def test_a_run_with_non_default_curriculum_settings_is_left_out_of_the_manifest(
     committed : list[Run],
     recorded  : Recorder
 ):
     """
-    Asserts that a search `docs/runs/` lists packs among the demonstrations
-    rather than the trained runs, its tar holding its record and its
-    episodes as written and no checkpoint.
+    Asserts that a committed run trained under non-default curriculum
+    settings, such as held windows, stays out of the release manifest so it
+    does not collide with the default curriculum run for the same seed, and
+    that a pack reads no directory of it under `data/runs/`.
     """
-    search   = recorded(5, searches=True)
-    manifest = ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
-    packed   = next(run for run in manifest.demonstrations if run.name == search.name)
+    held = recorded(4, demonstration=committed[3].name, seed=1)
+    Path("docs/runs", held.name, Run.file).write_text(
+        held.model_copy(
+            update = {
+                "settings": held.settings.model_copy(
+                    update = {
+                        "curriculum": held.settings.curriculum.model_copy(
+                            update = {"forward": (0.01, 0.01)}
+                        )
+                    }
+                )
+            }
+        ).model_dump_json(indent=2),
+        encoding = "utf-8"
+    )
+    held.directory.rename("data/held")
 
-    with open_tar(ReleaseManifest.folder / packed.asset, "r:zst") as archive:
-        members = {
-            Path(name).name: archive.extractfile(name).read()
-            for name in archive.getnames()
-        }
+    manifest = ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
 
     assert [run.name for run in manifest.runs] == [run.name for run in committed[:3]]
-    assert [run.name for run in manifest.demonstrations] == sorted(
-        (search.name, committed[3].name)
-    )
-    assert sorted(members) == ["episodes.jsonl", "run.json"]
-    assert loads(members["run.json"])["searches"] is True
-    assert members["episodes.jsonl"] == search.episodes.read_bytes()
 
 
 @mark.parametrize(
@@ -409,15 +413,61 @@ def test_a_tar_differing_from_either_digest_is_refused_leaving_no_run(
     assert list((tmp_path / "runs").iterdir()) == []
 
 
-def test_a_second_pack_writes_the_same_bytes(packed: ReleaseManifest):
+def test_a_search_packs_as_a_demonstration_holding_no_checkpoint(
+    committed : list[Run],
+    recorded  : Recorder
+):
     """
-    Asserts that packing the same runs again writes each tar and the
-    manifest byte for byte as the first pack did.
+    Asserts that a search `docs/runs/` lists packs among the demonstrations
+    rather than the trained runs, its tar holding its record and its
+    episodes as written and no checkpoint.
     """
-    first = {path: path.read_bytes() for path in packed.files}
-    ReleaseManifest.pack(ReleaseSettings(recommended_run=packed.recommended_run))
+    search   = recorded(5, searches=True)
+    manifest = ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
+    packed   = next(run for run in manifest.demonstrations if run.name == search.name)
 
-    assert {path: path.read_bytes() for path in packed.files} == first
+    with open_tar(ReleaseManifest.folder / packed.asset, "r:zst") as archive:
+        members = {
+            Path(name).name: archive.extractfile(name).read()
+            for name in archive.getnames()
+        }
+
+    assert [run.name for run in manifest.runs] == [run.name for run in committed[:3]]
+    assert [run.name for run in manifest.demonstrations] == sorted(
+        (search.name, committed[3].name)
+    )
+    assert sorted(members) == ["episodes.jsonl", "run.json"]
+    assert loads(members["run.json"])["searches"] is True
+    assert members["episodes.jsonl"] == search.episodes.read_bytes()
+
+
+def test_a_search_with_non_default_curriculum_settings_still_packs(
+    committed : list[Run],
+    recorded  : Recorder
+):
+    """
+    Asserts that a listed search recording non-default curriculum settings,
+    as `squirtl shorten` copies them from a run that held its windows, packs
+    among the demonstrations.
+    """
+    search = recorded(5, searches=True)
+    record = search.model_copy(
+        update = {
+            "settings": search.settings.model_copy(
+                update = {
+                    "curriculum": search.settings.curriculum.model_copy(
+                        update = {"forward": (0.01, 0.01)}
+                    )
+                }
+            )
+        }
+    ).model_dump_json(indent=2)
+    for path in (search.record, Path("docs/runs", search.name, Run.file)):
+        path.write_text(record, encoding="utf-8")
+
+    manifest = ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
+
+    assert search.name in {run.name for run in manifest.demonstrations}
 
 
 @mark.parametrize(
@@ -505,6 +555,17 @@ def test_a_release_selection_reads_the_runs_each_command_plays(
             selection.one()
     else:
         assert selection.one().name == trained[one].name
+
+
+def test_a_second_pack_writes_the_same_bytes(packed: ReleaseManifest):
+    """
+    Asserts that packing the same runs again writes each tar and the
+    manifest byte for byte as the first pack did.
+    """
+    first = {path: path.read_bytes() for path in packed.files}
+    ReleaseManifest.pack(ReleaseSettings(recommended_run=packed.recommended_run))
+
+    assert {path: path.read_bytes() for path in packed.files} == first
 
 
 def test_a_selection_matching_no_run_is_refused_by_the_tag(published: GitHub):
@@ -633,17 +694,6 @@ def test_an_empty_search_cannot_supply_a_release_demonstration(
     assert not ReleaseManifest.folder.exists()
 
 
-def test_an_error_listing_the_releases_is_raised_as_it_came(github: GitHub):
-    """
-    Asserts that an error GitHub answers the listing of releases with is
-    raised as the `HTTPError` it came as, rather than read as no release.
-    """
-    github.served.clear()
-
-    with raises(HTTPError, match="404"):
-        list(GithubRelease.listed())
-
-
 @mark.usefixtures("published")
 def test_a_retrieval_no_published_release_attaches_is_refused_naming_the_run(
     tmp_path: Path
@@ -656,6 +706,17 @@ def test_a_retrieval_no_published_release_attaches_is_refused_naming_the_run(
         GithubRelease.retrieve("20261108T000042.000000Z", tmp_path / "runs")
 
     assert not (tmp_path / "runs").exists()
+
+
+def test_an_error_listing_the_releases_is_raised_as_it_came(github: GitHub):
+    """
+    Asserts that an error GitHub answers the listing of releases with is
+    raised as the `HTTPError` it came as, rather than read as no release.
+    """
+    github.served.clear()
+
+    with raises(HTTPError, match="404"):
+        list(GithubRelease.listed())
 
 
 @mark.parametrize("fault", ["truncated", "empty", "length", "duplicate"])

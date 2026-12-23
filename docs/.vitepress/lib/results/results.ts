@@ -106,8 +106,9 @@ export const AGENTS = {
 } as const satisfies Record<string, { name: string; short: string }>
 
 /**
- * The runs `docs/runs/` holds, as `squirtl write docs` last wrote them, read
- * through `unknown` since a JSON import types each agent as any string.
+ * The runs `docs/runs/` holds at the default curriculum settings, as
+ * `squirtl write docs` last wrote them, read through `unknown` since a JSON
+ * import types each agent as any string.
  */
 export const COMMITTED = RESULTS as unknown as Results
 

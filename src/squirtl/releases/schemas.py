@@ -34,7 +34,9 @@ from urllib.request  import Request, urlopen
 
 from squirtl.agent.checkpoint import Weights
 from squirtl.agent.schemas    import Algorithm
-from squirtl.docs.results     import ReleaseSettings, Results, addresses
+from squirtl.docs.results     import (
+    ReleaseSettings, Results, addresses, default_curriculum
+)
 from squirtl.emulator.schemas import EmulatorSettings, Record
 from squirtl.runs.schemas     import Run, RunListing, Start
 
@@ -250,11 +252,11 @@ class PackedRun(RunListing):
 
 class ReleaseManifest(ReleaseSettings):
     """
-    The listing of every tar a release carries, written as `file`
-    beside them, the trained runs `docs/runs/` commits apart from each
-    demonstration, meaning each search it commits and each run their
-    curriculum follows, so no selection of the trained runs matches a
-    demonstration.
+    The listing of every tar a release carries, written as `file` beside
+    them, the trained runs `docs/runs/` commits at the default curriculum
+    settings apart from each demonstration, meaning each search it commits
+    and each run their curriculum follows, so no selection of the trained
+    runs matches a demonstration.
     """
 
     file   : ClassVar[str]  = "manifest.json"
@@ -300,19 +302,22 @@ class ReleaseManifest(ReleaseSettings):
     @classmethod
     def pack(cls, settings: ReleaseSettings = ReleaseSettings()) -> Self:
         """
-        Packs each run `Results.directories` lists that trained an agent,
-        then each demonstration, meaning each search it lists and each run
-        the trained runs follow, from its directory under `Run.folder` by
-        its name, into `folder`, and writes the manifest listing them there
-        as `file`. Before writing any tar, it checks the recommended run
-        through `ReleaseSettings.check_recommends`, then each run's files
+        Packs each run `Results.directories` lists that trained an agent
+        under the default curriculum settings, then each demonstration,
+        meaning each search it lists and each run the trained runs
+        follow, from its directory under `Run.folder` by its name, into
+        `folder`, and writes the manifest listing them there as `file`.
+        The record each listed directory holds says which runs those
+        are, so a run left out needs no directory under `Run.folder`.
+        Before writing any tar, it checks the recommended run through
+        `ReleaseSettings.check_recommends`, then each run's files
         through `Run.check_files` and every line of its episodes through
         `Run.check_episodes`.
 
         Raises:
-            FileNotFoundError: Where a run's directory holds no record or
-                               no episodes, or a trained run's holds no
-                               checkpoint.
+            FileNotFoundError: Where a listed directory or a run's holds
+                               no record, a run's holds no episodes, or a
+                               trained run's holds no checkpoint.
             ValueError: Where `settings` recommends none of the trained
                         runs, or a line of a run's episodes holds no
                         `Episode`.
@@ -320,6 +325,8 @@ class ReleaseManifest(ReleaseSettings):
         committed = [
             checked(Run.folder / directory.name, directory.name)
             for directory in Results.directories()
+            if (record := Run.read(directory)).searches
+            or default_curriculum(record.settings.curriculum)
         ]
         trained = [run for run in committed if not run.searches]
         settings.check_recommends({run.name for run in trained})

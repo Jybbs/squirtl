@@ -1,13 +1,14 @@
 """
 Defines `Region`, a page under `docs/pages/` carrying a table written from
-a declaration in the package, which `squirtl write docs` writes between
-a pair of HTML comments named for the table: the settings one subject of
-a run reads, from the help `squirtl train` prints for each, a part of the
-site's identity `Identity` declares, the addresses `Symbol` declares, the
-flags `Event` declares, or the states the committed runs' truncated episodes
-end in. `Page` holds the page of one command, whose markers hold the parts
-`Command` writes from its help, and `Summary` the README, whose markers hold
-its sentence on the results.
+a declaration in the package, which `squirtl write docs` writes between a
+pair of HTML comments named for the table: the settings one subject of a run
+reads, from the help `squirtl train` prints for each, a part of the site's
+identity `Identity` declares, the addresses `Symbol` declares, the flags
+`Event` declares, the states the committed runs' truncated episodes end
+in, or the first evaluation reaching 29 of 30 across the PPO window rules.
+`Page` holds the page of one command, whose markers hold the parts `Command`
+writes from its help, and `Summary` the README, whose markers hold its
+sentence on the results.
 """
 
 from collections.abc    import Iterable, Iterator
@@ -18,7 +19,9 @@ from re                 import Match, Pattern, compile
 from typing             import ClassVar, Self
 
 from squirtl.docs.commands    import Command
-from squirtl.docs.results     import Results, Trained, addresses
+from squirtl.docs.results     import (
+    Results, Trained, WindowComparison, WindowRun, addresses
+)
 from squirtl.emulator.schemas import Record, Symbol
 from squirtl.identity.schemas import Color, Identity
 from squirtl.markdown.tables  import tabulate
@@ -30,11 +33,11 @@ class Region(Record):
     A page under `docs/pages/` holding one or more pairs of comments, each
     `<!-- <name> -->` opening the table `table` lays out for its name and
     `<!-- /<name> -->` closing it, where the name is `settings:<subject>`,
-    `identity:<field>`, `symbols`, `events`, or `endings`.
+    `identity:<field>`, `symbols`, `events`, `endings`, or `held`.
     """
 
     marker: ClassVar[Pattern[str]] = compile(
-        r"<!-- (/?)((?:identity|settings):[a-z]+|symbols|events|endings) -->"
+        r"<!-- (/?)((?:identity|settings):[a-z]+|symbols|events|endings|held) -->"
     )
 
     path: Path
@@ -254,6 +257,31 @@ def ending_rows(runs: Iterable[Trained]) -> Iterator[tuple[str, ...]]:
             )
 
 
+def held_rows(comparison: WindowComparison) -> Iterator[tuple[str, ...]]:
+    """
+    Words each seed across `comparison` as the cells of a row: the seed, the
+    step of the first evaluation in which at least 29 of 30 sampled episodes
+    reached the goal from the bedroom, with moving windows, and with held
+    windows, beside the held run's directory name, reading a run reaching
+    none as `not reached` and a seed without a run as `not recorded` or
+    `none`.
+    """
+    bedroom = {run.seed: run for run in comparison.bedroom}
+    moving  = {run.seed: run for run in comparison.moving}
+    held    = {run.seed: run for run in comparison.held}
+
+    for seed in sorted(bedroom | moving | held):
+        held_run = held.get(seed)
+
+        yield (
+            str(seed),
+            reached_step(bedroom.get(seed)),
+            reached_step(moving.get(seed)),
+            reached_step(held_run),
+            f"`{held_run.name}`" if held_run is not None else "none"
+        )
+
+
 def identity_table(field: str, identity: Identity) -> str:
     """
     Lays out the Markdown table of the part of `identity` that
@@ -424,6 +452,18 @@ def identity_table(field: str, identity: Identity) -> str:
         case _: raise ValueError(f"no identity table is named {field}")
 
 
+def reached_step(run: WindowRun | None) -> str:
+    """
+    Words the step of the first evaluation in which `run` reached at least
+    29 of 30 sampled episodes, `not reached` where none did, and `not
+    recorded` where no run is committed for its seed.
+    """
+    if run is None:
+        return "not recorded"
+
+    return "not reached" if run.first_reached is None else f"{run.first_reached:,}"
+
+
 def table(name: str, train: Command) -> str:
     """
     Lays out the Markdown table a pair of markers named `name` holds:
@@ -438,6 +478,9 @@ def table(name: str, train: Command) -> str:
       order the opening sets them
     - For `endings`, each state the truncated episodes of a committed run's
       last evaluation ended in, `Results.read` counting them
+    - For `held`, each seed's first evaluation reaching at least 29 of 30
+      sampled episodes across bedroom, moving-window, and held-window PPO
+      runs, `WindowComparison.read` reading them
     """
     match name.split(":"):
         case ["settings", subject] : return train.table(f"--{subject}.")
@@ -456,6 +499,13 @@ def table(name: str, train: Command) -> str:
                     "Scene", "Episodes", "Ignoring the joypad"
                 ),
                 rows = ending_rows(Results.read().runs)
+            )
+        case ["held"]:
+            return tabulate(
+                header = (
+                    "Seed", "Bedroom", "Moving Windows", "Held Windows", "Held Run"
+                ),
+                rows = held_rows(WindowComparison.read())
             )
         case _:
             return tabulate(

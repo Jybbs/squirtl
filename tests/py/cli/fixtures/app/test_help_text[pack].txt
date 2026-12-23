@@ -1,8 +1,8 @@
 Usage: squirtl pack [OPTIONS]
 
-Writes each run docs/runs/ lists, and each demonstration those runs follow, into
-dist/runs/ as the Zstandard tar a release attaches, beside the manifest.json    
-listing each tar and its SHA-256 digest.                                        
+Writes each run docs/runs/ lists under the default curriculum settings, and each
+demonstration those runs follow, into dist/runs/ as the Zstandard tar a release 
+attaches, beside the manifest.json listing each tar and its SHA-256 digest.     
 
 Each run is read from its directory under data/runs/, and its tar holds its     
 run.json, its episodes.jsonl, and a checkpoint holding the agent's weights      
