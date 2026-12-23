@@ -30,16 +30,17 @@ class CurriculumSettings(Record):
     The settings of the curriculum that starts each training episode
     along a demonstration and moves the start back toward Blue's
     bedroom, each a field of `RunSettings.curriculum` and a key under
-    `[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but
-    `demonstration` is the one Mhammedi and Cohan's Table 8 sets for the
-    backward algorithm of their Appendix B.
+    `[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but those
+    of `demonstration` and `growth` is the one Mhammedi and Cohan's Table 8
+    sets for the backward algorithm of their Appendix B.
     """
 
     back: Range[PositiveFloat] = (0.25, 0.75)
     """
     The least and the most a window moves back, each a multiple of `window`,
-    between which each move draws uniformly, whose default is the decrease
-    multipliers of Mhammedi and Cohan's Table 8.
+    or of the longer scale `growth` sets, between which each move draws
+    uniformly, whose default is the decrease multipliers of Mhammedi and
+    Cohan's Table 8.
     """
 
     buffer: PositiveInt = 500

@@ -195,10 +195,11 @@ Each of these exits 1 before any directory is made:
 │                               iteration Dopamine's DQN checkpoints after.    │
 │                               [default: 250000]                              │
 │ --curriculum.back FLOAT       The least and the most a window moves back,    │
-│   FLOAT                       each a multiple of window, between which each  │
-│                               move draws uniformly, whose default is the     │
-│                               decrease multipliers of Mhammedi and Cohan's   │
-│                               Table 8. [default: (0.25, 0.75)]               │
+│   FLOAT                       each a multiple of window, or of the longer    │
+│                               scale growth sets, between which each move     │
+│                               draws uniformly, whose default is the decrease │
+│                               multipliers of Mhammedi and Cohan's Table 8.   │
+│                               [default: (0.25, 0.75)]                        │
 │ --curriculum.buffer INT       The steps an episode from a start takes beyond │
 │                               multiplier times the moving average of         │
 │                               successful lengths before it truncates, whose  │

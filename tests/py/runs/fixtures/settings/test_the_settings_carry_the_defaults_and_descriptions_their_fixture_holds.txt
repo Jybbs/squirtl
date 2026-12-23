@@ -148,7 +148,7 @@
     },
     "CurriculumSettings": {
       "additionalProperties": false,
-      "description": "The settings of the curriculum that starts each training episode\nalong a demonstration and moves the start back toward Blue's\nbedroom, each a field of `RunSettings.curriculum` and a key under\n`[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but\n`demonstration` is the one Mhammedi and Cohan's Table 8 sets for the\nbackward algorithm of their Appendix B.",
+      "description": "The settings of the curriculum that starts each training episode\nalong a demonstration and moves the start back toward Blue's\nbedroom, each a field of `RunSettings.curriculum` and a key under\n`[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but those\nof `demonstration` and `growth` is the one Mhammedi and Cohan's Table 8\nsets for the backward algorithm of their Appendix B.",
       "properties": {
         "back": {
           "$ref": "#/$defs/Range_Annotated_float__Gt__",
@@ -156,7 +156,7 @@
             0.25,
             0.75
           ],
-          "description": "The least and the most a window moves back, each a multiple of `window`,\nbetween which each move draws uniformly, whose default is the decrease\nmultipliers of Mhammedi and Cohan's Table 8."
+          "description": "The least and the most a window moves back, each a multiple of `window`,\nor of the longer scale `growth` sets, between which each move draws\nuniformly, whose default is the decrease multipliers of Mhammedi and\nCohan's Table 8."
         },
         "buffer": {
           "default": 500,

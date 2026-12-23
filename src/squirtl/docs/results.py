@@ -381,9 +381,9 @@ class Comparison(Record):
 
 class Results(Record):
     """
-    Every training run committed under `docs/runs/`, leaving out each
-    search, beside the comparison of each agent's runs against the random
-    baseline.
+    Every training run committed under `docs/runs/` that `Trained.read`
+    gives a lane, leaving out each search, beside the comparison of each
+    agent's runs against the random baseline.
     """
 
     folder: ClassVar[Path] = Path("docs/runs")
@@ -453,8 +453,8 @@ class Results(Record):
     @classmethod
     def read(cls, folder: Path = folder) -> Self:
         """
-        Reads every run directory `folder` holds that trained an agent, none
-        where it is missing, each through `Trained.read`.
+        Reads every run directory `folder` holds that `Trained.read` gives a
+        lane, none where it is missing.
 
         Raises:
             ValueError: Where the runs end their episodes at more than one

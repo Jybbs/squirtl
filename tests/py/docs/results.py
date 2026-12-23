@@ -8,6 +8,8 @@ Pins what `Results` reads from the run directories under
 - The curriculum's runs set against the same agent's runs from the bedroom
 - A missing folder, which holds no run, and a search, which no lane holds
 - A run comparing the curriculum's growth, which no lane holds either
+- The Curriculum page's floors, each the steps `CurriculumSettings`
+  computes for the segment end its row names
 - A step recorded both before and under a protocol scored once
 - Every estimate holding whatever order the runs' names list in
 - A run reading another cartridge than the default path, following a
@@ -30,6 +32,7 @@ from common.evaluation import outcome
 from datetime          import UTC, datetime
 from pathlib           import Path
 from pytest            import approx, mark, param, raises
+from sys               import float_info
 
 from squirtl.agent.schemas       import AgentSettings, Algorithm
 from squirtl.docs.results        import ReleaseSettings, Results, Stop, Trained
@@ -552,6 +555,45 @@ def test_the_curriculum_compares_against_the_same_agents_runs_from_the_bedroom(
         (Algorithm.PPO, True, None),
         (Algorithm.PQN, False, None),
         (Algorithm.PQN, True, approx(1.0))
+    ]
+
+
+@mark.parametrize(
+    ("ends", "floors", "growth"),
+    [
+        # A growth this small never lifts a move's scale past `window`
+        param("Ends at Step", "Floor at 0", float_info.min, id="search-at-0"),
+        param("Ends at Step", "Floor at 1", 1.0, id="search-at-1"),
+        param(
+            "Ends Once Shortened",
+            "Shortened Floor at 0",
+            float_info.min,
+            id = "shortened-at-0"
+        ),
+        param(
+            "Ends Once Shortened", "Shortened Floor at 1", 1.0, id="shortened-at-1"
+        )
+    ]
+)
+def test_the_curriculum_pages_floors_come_from_its_settings(
+    ends   : str,
+    floors : str,
+    growth : float
+):
+    """
+    Asserts that each floor the Curriculum page's table states is the steps
+    `CurriculumSettings` computes at that growth for the segment end the
+    row names.
+    """
+    page             = Path("docs/pages/methods/curriculum.md").read_text("utf-8")
+    table            = page[page.index("| **Segment** |"):].partition("\n\n")[0]
+    header, _, *rows = [line.strip("| ").split(" | ") for line in table.splitlines()]
+    columns          = dict(zip(header, zip(*rows), strict=True))
+    settings         = CurriculumSettings(growth=growth)
+
+    assert list(columns[f"**{floors}**"]) == [
+        f"{settings.steps(int(end.replace(',', ''))):,.0f}"
+        for end in columns[f"**{ends}**"]
     ]
 
 
