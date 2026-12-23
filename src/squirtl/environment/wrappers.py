@@ -79,16 +79,28 @@ class FollowDemonstration(Wrapper, RecordConstructorArgs):
     def draw(self, starts: Starts) -> Takeover:
         """
         Draws a takeover from `starts` through the environment's generator,
-        a segment uniformly among its windows, a step uniformly within that
-        window, and a `timer_div` uniformly among DIV's 256 values.
+        from `starts.solved` with probability `starts.replay` where `solved`
+        holds at least one segment and otherwise from `starts.windows`,
+        picking a segment uniformly, a step uniformly from that segment's
+        covered steps or window, and a `timer_div` uniformly among DIV's
+        256 values.
         """
-        window = starts.windows[self.np_random.integers(len(starts.windows))]
+        if starts.replay and starts.solved and self.np_random.random() < starts.replay:
+            solved  = starts.solved[self.np_random.integers(len(starts.solved))]
+            moves   = solved.moves
+            segment = solved.segment
+            step    = solved.steps[self.np_random.integers(len(solved.steps))]
+        else:
+            window  = starts.windows[self.np_random.integers(len(starts.windows))]
+            moves   = window.moves
+            segment = window.segment
+            step    = int(self.np_random.integers(window.earliest, window.latest + 1))
 
         return Takeover(
-            limit   = starts.limit,
-            moves   = window.moves,
-            segment = window.segment,
-            step    = int(self.np_random.integers(window.earliest, window.latest + 1)),
+            limit     = starts.limit,
+            moves     = moves,
+            segment   = segment,
+            step      = step,
             timer_div = int(self.np_random.integers(256))
         )
 

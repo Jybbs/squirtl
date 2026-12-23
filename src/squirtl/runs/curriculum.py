@@ -10,7 +10,7 @@ from numpy.random import default_rng
 from statistics   import fmean
 
 from squirtl.emulator.schemas    import Record
-from squirtl.environment.schemas import Starts, Takeover, Window
+from squirtl.environment.schemas import Solved, Starts, Takeover, Window
 from squirtl.runs.settings       import CurriculumSettings
 
 
@@ -33,6 +33,13 @@ class Segment(Record):
     back to 0.
     """
 
+    covered: list[int] = []
+    """
+    Each step of the demonstration that the segment's windows have covered,
+    in ascending order, from which replayed episodes draw once the segment
+    is solved.
+    """
+
     moves: int = 0
     """
     The times the window has moved, which each start drawn from it carries,
@@ -49,7 +56,8 @@ class Segment(Record):
     """
     Whether the window has reached Blue's bedroom and the share of its
     episodes that succeed there has reached the completion share, after
-    which no episode starts from it.
+    which its window leaves the active starts and only replayed episodes
+    start from its covered steps while another segment stays unsolved.
     """
 
 
@@ -92,8 +100,11 @@ class Curriculum:
         """
         self.average   = None
         self.generator = default_rng(seed)
-        self.segments  = [Segment(end=end, latest=end) for end in ends]
         self.settings  = settings
+        self.segments  = [
+            Segment(covered=list(self.span(end)), end=end, latest=end)
+            for end in ends
+        ]
 
     @property
     def limit(self) -> int:
@@ -110,11 +121,13 @@ class Curriculum:
     def starts(self) -> Starts | None:
         """
         Reads the window of each segment not yet solved, the `window` steps
-        up to its latest start, none starting before Blue's bedroom.
+        up to its latest start, none starting before Blue's bedroom, beside
+        the covered steps of each solved segment where `replay` is nonzero.
 
         Returns:
-            The windows beside `limit`, or `None` once every segment is
-            solved, after which every episode starts in Blue's bedroom.
+            The windows beside `limit`, `replay`, and any solved segments'
+            covered steps, or `None` once every segment is solved, after
+            which every episode starts in Blue's bedroom.
         """
         windows = [
             Window(
@@ -126,7 +139,25 @@ class Curriculum:
             for number, segment in enumerate(self.segments) if not segment.solved
         ]
 
-        return Starts(limit=self.limit, windows=windows) if windows else None
+        if not windows:
+            return None
+
+        solved = [
+            Solved(
+                moves   = segment.moves,
+                segment = number,
+                steps   = segment.covered
+            )
+            for number, segment in enumerate(self.segments)
+            if segment.solved and segment.covered
+        ] if self.settings.replay else []
+
+        return Starts(
+            limit   = self.limit,
+            replay  = self.settings.replay if solved else 0.0,
+            solved  = solved,
+            windows = windows
+        )
 
     @property
     def syllabus(self) -> Syllabus:
@@ -182,10 +213,11 @@ class Curriculum:
             latest, solved = min(segment.end, segment.latest + round(move)), False
 
         self.segments[number] = Segment(
-            end    = segment.end,
-            latest = latest,
-            moves  = segment.moves + 1,
-            solved = solved
+            covered = sorted({*segment.covered, *self.span(latest)}),
+            end     = segment.end,
+            latest  = latest,
+            moves   = segment.moves + 1,
+            solved  = solved
         )
 
         logger.info(
@@ -219,6 +251,13 @@ class Curriculum:
         self.average = syllabus.average
         self.generator.bit_generator.state = syllabus.generator
         self.segments = list(syllabus.segments)
+
+    def span(self, latest: int) -> range:
+        """
+        Spans the steps of a window ending at `latest`, none starting before
+        Blue's bedroom.
+        """
+        return range(max(0, latest - self.settings.window), latest + 1)
 
     def warn(self, cap: int):
         """

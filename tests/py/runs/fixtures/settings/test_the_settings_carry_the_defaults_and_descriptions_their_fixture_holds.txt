@@ -148,7 +148,7 @@
     },
     "CurriculumSettings": {
       "additionalProperties": false,
-      "description": "The settings of the curriculum that starts each training episode\nalong a demonstration and moves the start back toward Blue's\nbedroom, each a field of `RunSettings.curriculum` and a key under\n`[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but\n`demonstration` is the one Mhammedi and Cohan's Table 8 sets for the\nbackward algorithm of their Appendix B.",
+      "description": "The settings of the curriculum that starts each training episode\nalong a demonstration and moves the start back toward Blue's\nbedroom, each a field of `RunSettings.curriculum` and a key under\n`[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but\n`demonstration` and `replay` is the one Mhammedi and Cohan's Table 8\nsets for the backward algorithm of their Appendix B.",
       "properties": {
         "back": {
           "$ref": "#/$defs/Range_Annotated_float__Gt__",
@@ -205,6 +205,11 @@
           "exclusiveMinimum": 0,
           "title": "Recent",
           "type": "integer"
+        },
+        "replay": {
+          "$ref": "#/$defs/Share",
+          "default": 0.0,
+          "description": "The share of training episodes drawn from the solved segments while any\nsegment remains unsolved, each starting at a step that segment's windows\ncovered and ending at that segment's flag, whose default draws none."
         },
         "required": {
           "$ref": "#/$defs/UnitInterval",
@@ -653,6 +658,11 @@
       },
       "title": "SearchSettings",
       "type": "object"
+    },
+    "Share": {
+      "exclusiveMaximum": 1,
+      "minimum": 0,
+      "type": "number"
     },
     "UnitInterval": {
       "maximum": 1,

@@ -246,3 +246,26 @@ def test_the_settings_refuse_a_negative_seed():
     """
     with raises(ValidationError, match="greater than or equal to 0"):
         RunSettings(seed=-1)
+
+
+@mark.parametrize(
+    ("value", "message"),
+    [
+        param(-0.1, "greater than or equal to 0", id="below-zero"),
+        param(1.0,  "less than 1",                id="at-one")
+    ]
+)
+def test_the_curriculums_settings_refuse_a_replay_share_outside_half_open_unit_interval(
+    message : str,
+    value   : float
+):
+    """
+    Asserts that `CurriculumSettings.replay` refuses a negative share or a
+    share of 1, which would starve every unsolved segment once any segment
+    is solved, while accepting 0 and a third.
+    """
+    assert CurriculumSettings(replay=0.0).replay == 0.0
+    assert CurriculumSettings(replay=1 / 3).replay == 1 / 3
+
+    with raises(ValidationError, match=message):
+        CurriculumSettings(replay=value)
