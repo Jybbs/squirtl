@@ -24,12 +24,10 @@ export interface RoomTile {
  */
 export interface RoomModel {
   anchor: readonly [number, number]
-  drawsPct: number
   h: number
   key: Place
   label: string
   name: string
-  resetPct: number
   tiles: readonly RoomTile[]
   total: number
   w: number
@@ -83,20 +81,12 @@ const ROOM_SPINES: Readonly<Record<Place, readonly (readonly [number, number])[]
   pallet: TOWN.walk as [number, number][]
 }
 
-const ROOM_META: readonly {
-  drawsPct: number
-  key: Place
-  label: string
-  name: string
-  resetPct: number
-}[] = [
-  { drawsPct: 84, key: 'pallet', label: 'Pallet Town', name: 'PALLET TOWN', resetPct: 37 },
-  { drawsPct: 89, key: 'lab', label: 'Oak’s Lab', name: 'OAK’S LAB', resetPct: 62 },
-  { drawsPct: 94, key: 'house', label: 'House 1F', name: 'HOUSE', resetPct: 86 },
-  { drawsPct: 96, key: 'bedroom', label: 'Bedroom 2F', name: 'BEDROOM', resetPct: 92 }
+const ROOM_META: readonly { key: Place; label: string; name: string }[] = [
+  { key: 'pallet', label: 'Pallet Town', name: 'PALLET TOWN' },
+  { key: 'lab', label: 'Oak’s Lab', name: 'OAK’S LAB' },
+  { key: 'house', label: 'House 1F', name: 'HOUSE' },
+  { key: 'bedroom', label: 'Bedroom 2F', name: 'BEDROOM' }
 ]
-
-const SEED_OFFSETS = [-0.04, 0.03, -0.07, 0.01, 0.06] as const
 
 function tileJitter(x: number, y: number): number {
   const n = Math.sin(x * 12.9898 + y * 78.233) * 43_758.5453
@@ -153,12 +143,10 @@ function buildRoom(meta: (typeof ROOM_META)[number]): RoomModel {
 
   return {
     anchor: spine.at(-1)!,
-    drawsPct: meta.drawsPct,
     h,
     key: meta.key,
     label: meta.label,
     name: meta.name,
-    resetPct: meta.resetPct,
     tiles: raw,
     total: raw.length,
     w
@@ -177,12 +165,8 @@ export const ROOM_MAP: Readonly<Record<Place, RoomModel>> = {
 export const TOTAL_FOUR_ROOM_TILES = ROOM_MODELS.reduce((sum, room) => sum + room.total, 0)
 
 function roomSpread(room: RoomModel, setting: 0 | 1, seedIndex: number, comparison: DrawsComparison): number {
-  if (room.key === 'pallet') return comparison.spread[setting][seedIndex]!
-  const base = (setting === 0 ? room.drawsPct : room.resetPct) / 100
-  const offset = SEED_OFFSETS[seedIndex % SEED_OFFSETS.length]!
-  const min = setting === 0 ? 0.25 : 0.15
-  const max = setting === 0 ? 1 : 0.98
-  return Math.max(min, Math.min(max, base + offset))
+  const spread = room.key === 'pallet' ? comparison.spread : comparison.rooms[room.key]
+  return spread[setting][seedIndex]!
 }
 
 /**

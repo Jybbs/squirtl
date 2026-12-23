@@ -767,20 +767,22 @@ def test_outer_steps_record_surviving_squares_and_skip_dead_or_rolled_back_ones(
         rolled(
             [
                 ending(dead=True, x=9),
+                ending(reward=0.02, x=3),
                 ending(reward=0.05, x=2),
                 ending(reward=0.1, x=2),
                 ending(dead=True, x=4),
                 ending(dead=True, x=5),
                 ending(dead=True, x=6),
+                ending(dead=True, x=7),
                 ending(presses=b"", x=0)
             ]
         ),
         groups    = 1,
-        particles = 3,
+        particles = 4,
         rollback  = (1, 1)
     )
 
-    scored(monkeypatch, search, 0.2, 0.4, 0.5)
+    scored(monkeypatch, search, 0.1, 0.2, 0.4, 0.5)
     search.step(search.groups)
 
     by_x = {
@@ -788,7 +790,7 @@ def test_outer_steps_record_surviving_squares_and_skip_dead_or_rolled_back_ones(
         for entry in search.squares.entries
     }
 
-    assert by_x == {0: (0, 0), 2: (2, 1)}
+    assert by_x == {0: (0, 0), 2: (3, 1), 3: (1, 1)}
 
     search.step(search.groups)
 

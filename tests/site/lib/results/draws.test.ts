@@ -65,12 +65,15 @@ describe('draws ordering and formatting', () => {
     ]).toStrictEqual([1, -1, 0, 1, -1, 0])
   })
 
-  it('computes Gehan scores, exact two-sided permutation p-values, and uncensored medians', () => {
+  it('computes Gehan scores, exact one-sided permutation p-values, and censored medians', () => {
     expect(gehanScore([10, 20], [30, 40])).toBe(4)
-    expect(permutationP([10, 20], [30, 40])).toBeCloseTo(2 / 6, 6)
+    expect(permutationP([10, 20], [30, 40])).toBeCloseTo(1 / 6, 6)
+    expect(permutationP([30, 40], [10, 20])).toBe(1)
     expect(medianOf([null, null])).toBeNull()
     expect(medianOf([30, null, 10, 20])).toBe(20)
-    expect(medianOf([40, 10, 20, 30])).toBe(25)
+    expect(medianOf([40, 10, 20, 30])).toBe(20)
+    expect(medianOf([null, 10])).toBe(10)
+    expect(medianOf([null, 10, null])).toBeNull()
   })
 
   it('formats press counts and maps slider positions symmetrically', () => {
@@ -102,9 +105,10 @@ describe('draws comparison builder', () => {
     expect(DEFAULT_DRAWS.flags).toHaveLength(7)
     expect(DEFAULT_DRAWS.goal.event).toBe('EVENT_GOT_POKEDEX')
     expect(DEFAULT_DRAWS.kept).toBe(true)
-    expect(DEFAULT_DRAWS.verdict).toStrictEqual({ chance: '100%', p: '0.008', word: 'KEEP THE DRAWS' })
+    expect(DEFAULT_DRAWS.verdict).toStrictEqual({ chance: '100%', p: '0.004', word: 'KEEP THE DRAWS' })
+    expect(DEFAULT_DRAWS.goal.medians).toStrictEqual([800_000, null])
     expect(DEFAULT_DRAWS.squareMedians).toStrictEqual([630, 402])
-    expect(DEFAULT_DRAWS.squaresP).toBeCloseTo(2 / 252, 6)
+    expect(DEFAULT_DRAWS.squaresP).toBeCloseTo(1 / 252, 6)
     expect(DEFAULT_DRAWS.maxSeedSquares).toBe(701)
   })
 
@@ -125,6 +129,43 @@ describe('draws comparison builder', () => {
     expect(flipped.kept).toBe(false)
     expect(flipped.goal.event).toBe('EVENT_GOT_POKEDEX')
     expect(flipped.verdict.word).toBe('KEEP THE RESET')
+  })
+})
+
+describe('draws comparison statistics', () => {
+  it('keeps the reset where the draws win more pairs without reaching alpha', () => {
+    const close = buildComparison({
+      ...EXAMPLE_DRAWS_INPUT,
+      presses: {
+        ...EXAMPLE_DRAWS_INPUT.presses,
+        EVENT_GOT_POKEDEX: [
+          [100_000, 200_000, 300_000, 900_000, 1_000_000],
+          [400_000, 500_000, 600_000, 700_000, 800_000]
+        ]
+      }
+    })
+
+    expect([close.goal.chance, close.kept]).toStrictEqual([0.6, false])
+  })
+
+  it('counts a tied pair as half and reads the squares p-value one-sided over overlapping seeds', () => {
+    const tied = buildComparison({
+      ...EXAMPLE_DRAWS_INPUT,
+      presses: {
+        ...EXAMPLE_DRAWS_INPUT.presses,
+        EVENT_GOT_POKEDEX: [
+          [null, null, null, null, null],
+          [null, null, null, null, null]
+        ]
+      },
+      reached: [
+        [400, 500, 600, 700, 800],
+        [450, 550, 650, 750, 850]
+      ]
+    })
+
+    expect(tied.goal.chance).toBe(0.5)
+    expect(tied.squaresP).toBeCloseTo(183 / 252, 6)
   })
 })
 
@@ -150,6 +191,24 @@ describe('draws room topology', () => {
     expect(totalRoomSquaresAt(0, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS)).toBeGreaterThan(
       totalRoomSquaresAt(1, DEFAULT_DRAWS.end, null, DEFAULT_DRAWS)
     )
+  })
+
+  it('fills each room to its own share in the input, draws apart from reset', () => {
+    const all = [1, 1, 1, 1, 1]
+    const none = [0, 0, 0, 0, 0]
+    const comparison = buildComparison({
+      ...EXAMPLE_DRAWS_INPUT,
+      rooms: { bedroom: [all, none], house: [none, all], lab: [all, none] }
+    })
+    const counts = [ROOM_MAP.lab, ROOM_MAP.house, ROOM_MAP.bedroom].map((room) =>
+      ([0, 1] as const).map((setting) => roomCountAt(room, setting, comparison.end, null, comparison))
+    )
+
+    expect(counts).toStrictEqual([
+      [ROOM_MAP.lab.total, 0],
+      [0, ROOM_MAP.house.total],
+      [ROOM_MAP.bedroom.total, 0]
+    ])
   })
 })
 

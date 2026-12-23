@@ -80,7 +80,7 @@ export function drawSeedsBox(state: DeckState, onSeed: (seed: number | null) => 
   )
 }
 
-function drawFlagTrack(dPos: number, rPos: number, curPos: number, rUnset: boolean) {
+function drawFlagTrack(dPos: number, rPos: number, curPos: number, dUnset: boolean, rUnset: boolean) {
   return (
     <span aria-hidden="true" class="results-draws-f-track">
       <span class="results-draws-f-axis" />
@@ -89,9 +89,12 @@ function drawFlagTrack(dPos: number, rPos: number, curPos: number, rUnset: boole
         class="results-draws-f-span"
         style={{ left: `${Math.min(dPos, rPos)}%`, width: `${Math.max(1.5, Math.abs(rPos - dPos))}%` }}
       />
-      <span class="results-draws-f-dot bg-denim-mark" style={{ left: `${dPos}%` }} />
       <span
-        class={['results-draws-f-dot', rUnset ? 'results-draws-f-unset' : 'bg-heath-mark']}
+        class={['results-draws-f-dot', dUnset ? 'results-draws-f-unset text-denim-mark' : 'bg-denim-mark']}
+        style={{ left: `${dPos}%` }}
+      />
+      <span
+        class={['results-draws-f-dot', rUnset ? 'results-draws-f-unset text-heath-mark' : 'bg-heath-mark']}
         style={{ left: `${rPos}%` }}
       />
     </span>
@@ -105,7 +108,7 @@ function drawFlagRow(item: FlagComparison, state: DeckState, jumpClock: (presses
   const rVal = k === null ? item.medians[1] : item.presses[1][k]!
   const target = dVal ?? data.end
   const active = Math.abs(clockPresses - target) < 18_000
-  const dPos = dVal === null ? 100 : Math.min(98, Math.max(2, (dVal / data.end) * 100))
+  const dPos = dVal === null ? 98 : Math.min(98, Math.max(2, (dVal / data.end) * 100))
   const rPos = rVal === null ? 98 : Math.min(98, Math.max(2, (rVal / data.end) * 100))
   const curPos = Math.min(98, Math.max(2, (clockPresses / data.end) * 100))
   const n = data.seeds.length
@@ -124,7 +127,7 @@ function drawFlagRow(item: FlagComparison, state: DeckState, jumpClock: (presses
         <span aria-hidden="true" class="results-draws-sprite" innerHTML={spriteMark(item.sprite)} />
         <span class="results-draws-cap-strong text-ink">{drawFlagLabel(item.event, item.short)}</span>
       </span>
-      {drawFlagTrack(dPos, rPos, curPos, rVal === null)}
+      {drawFlagTrack(dPos, rPos, curPos, dVal === null, rVal === null)}
       <span class="results-draws-f-nums">
         <span class="text-denim-text">{dVal === null ? 'UNSET' : pressesText(dVal)}</span>
         <span class="text-quiet">/</span>
@@ -155,7 +158,6 @@ export function drawFlagsBox(state: DeckState, jumpClock: (presses: number) => v
         <span class="results-draws-cap text-quiet">
           {data.flags.length} FLAGS · 0 TO {endLabel} PRESSES
         </span>
-        <span class="results-draws-cap text-quiet">CLICK ROW TO SNAP</span>
       </div>
       <div aria-label="Snap press clock to milestone flag" class="results-draws-flags" role="group">
         {data.flags.map((item) => drawFlagRow(item, state, jumpClock))}

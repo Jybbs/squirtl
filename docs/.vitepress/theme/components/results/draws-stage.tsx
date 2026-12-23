@@ -7,6 +7,7 @@ import {
   roomCountAt,
   roomPctAt
 } from '../../../lib/results/draws-rooms.ts'
+import { signed } from '../../../lib/widgets/numbers.ts'
 import { Chip } from '../kit/chip.tsx'
 import { IconPause, IconPlay, RoomGridCanvas } from './draws-canvas.tsx'
 
@@ -142,7 +143,7 @@ function drawRoomTab(rm: RoomModel, state: DeckState, onSelect: (key: Place) => 
       </span>
       <span class="results-draws-tab-meta">
         <span class="results-draws-cap-strong results-draws-tab-name text-ink">{rm.name}</span>
-        <span class="results-draws-cap text-denim-text">+{dSq - rSq} SQ</span>
+        <span class="results-draws-cap text-denim-text">{signed(dSq - rSq, 0)} SQ</span>
         {drawDualBar(dPct, rPct)}
       </span>
     </button>
@@ -221,7 +222,7 @@ export function drawRoomStage(room: RoomModel, state: DeckState) {
           </span>
         </div>
         <span class="results-draws-badge text-denim-text">
-          +{rD - rR} SQ · {rDPct}% VS {rRPct}%
+          {signed(rD - rR, 0)} SQ · {rDPct}% VS {rRPct}%
         </span>
       </div>
       <div class="results-draws-pair">

@@ -67,8 +67,8 @@ describe('ResultsDraws structure and rooms', () => {
     expect(wrapper.text()).toContain('VS RESET ONTO WINNER')
     expect(wrapper.text()).toContain('POKéDEX SOONER')
     expect(wrapper.text()).toContain('100%')
-    expect(wrapper.text()).toContain('0.008')
-    expect(wrapper.text()).toContain('630/402')
+    expect(wrapper.text()).toContain('0.004')
+    expect(wrapper.get('.results-draws-kpis').text()).toContain('630/402')
     expect(wrapper.findAll('.results-draws-room-tab')).toHaveLength(4)
     expect(wrapper.findAll('.results-draws-seed')).toHaveLength(6)
     expect(wrapper.findAll('.results-draws-flag')).toHaveLength(7)
@@ -187,11 +187,18 @@ describe('ResultsDraws schemes and custom verdicts', () => {
           [null, null, null, null, null],
           [500_000, 600_000, 700_000, 800_000, 900_000]
         ]
+      },
+      rooms: {
+        ...EXAMPLE_DRAWS_INPUT.rooms,
+        lab: [EXAMPLE_DRAWS_INPUT.rooms.lab[1], EXAMPLE_DRAWS_INPUT.rooms.lab[0]]
       }
     })
     const wrapper = await mounted('reduce', { comparison: custom })
     expect(wrapper.text()).toContain('KEEP THE RESET')
     expect(wrapper.text()).toContain('UNSET')
+    const unset = wrapper.get('.results-draws-goal').findAll('.results-draws-f-unset')
+    expect(unset.map((dot) => dot.classes().includes('text-denim-mark'))).toStrictEqual([true])
+    expect(wrapper.findAll('.results-draws-room-tab')[1]!.text()).toMatch(/−\d+ SQ/u)
 
     dark.value = true
     await flushPromises()

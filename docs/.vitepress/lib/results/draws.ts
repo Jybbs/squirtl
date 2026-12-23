@@ -1,5 +1,6 @@
 import EVENTS from '../rendered/events.json' with { type: 'json' }
 import type { Sprite } from '../game/actors.ts'
+import type { Place } from '../game/rooms.ts'
 import type { Hue } from '../identity/identity.ts'
 import { count, fixed } from '../widgets/numbers.ts'
 
@@ -39,6 +40,7 @@ export interface DrawsInput {
   half: readonly [readonly number[], readonly number[]]
   presses: Readonly<Record<string, readonly [readonly (number | null)[], readonly (number | null)[]]>>
   reached: readonly [readonly number[], readonly number[]]
+  rooms: Readonly<Record<Exclude<Place, 'pallet'>, readonly [readonly number[], readonly number[]]>>
   seeds: readonly number[]
   spread: readonly [readonly number[], readonly number[]]
 }
@@ -51,6 +53,7 @@ export interface DrawsComparison {
   kept: boolean
   maxSeedSquares: number
   reaches: readonly [readonly SeedReach[], readonly SeedReach[]]
+  rooms: DrawsInput['rooms']
   seeds: readonly number[]
   settings: readonly [DrawSetting, DrawSetting]
   spread: readonly [readonly number[], readonly number[]]
@@ -128,6 +131,20 @@ export const EXAMPLE_DRAWS_INPUT: DrawsInput = {
     [612, 655, 540, 630, 701],
     [402, 455, 380, 431, 396]
   ],
+  rooms: {
+    bedroom: [
+      [0.92, 0.99, 0.89, 0.97, 1],
+      [0.88, 0.95, 0.85, 0.93, 0.98]
+    ],
+    house: [
+      [0.9, 0.97, 0.87, 0.95, 1],
+      [0.82, 0.89, 0.79, 0.87, 0.92]
+    ],
+    lab: [
+      [0.85, 0.92, 0.82, 0.9, 0.95],
+      [0.58, 0.65, 0.55, 0.63, 0.68]
+    ]
+  },
   seeds: [1, 2, 3, 4, 5],
   spread: [
     [9, 12, 7, 11, 14],
@@ -163,29 +180,29 @@ function choices(n: number, k: number, from = 0): number[][] {
 }
 
 /**
- * Computes the exact two-sided permutation p-value over every relabeling of
- * the combined runs.
+ * Computes the exact one-sided permutation p-value of `x` arriving sooner than
+ * `y`, the share of relabelings of the combined runs scoring at least as high
+ * as the observed one.
  */
 export function permutationP(x: readonly (number | null)[], y: readonly (number | null)[]): number {
   const all = [...x, ...y]
-  const seen = Math.abs(gehanScore(x, y))
+  const seen = gehanScore(x, y)
   const labels = choices(all.length, x.length)
   const extreme = labels.filter((pick) => {
     const left = pick.map((i) => all[i]!)
     const right = all.filter((_, i) => !pick.includes(i))
-    return Math.abs(gehanScore(left, right)) >= seen
+    return gehanScore(left, right) >= seen
   })
   return extreme.length / labels.length
 }
 
 /**
- * Computes the median of the uncensored values, or `null` where none exist.
+ * Computes the lowest value that half the values are at or under, a `null`
+ * ranking last, or `null` where fewer than half hold a number.
  */
 export function medianOf(values: readonly (number | null)[]): number | null {
-  const set = values.filter((value): value is number => value !== null).toSorted((a, b) => a - b)
-  if (set.length === 0) return null
-  const mid = set.length >> 1
-  return set.length % 2 ? set[mid]! : (set[mid - 1]! + set[mid]!) / 2
+  const ordered = values.toSorted((a, b) => (a ?? Infinity) - (b ?? Infinity))
+  return ordered[Math.ceil(ordered.length / 2) - 1] ?? null
 }
 
 /**
@@ -250,7 +267,7 @@ export function buildComparison(input: DrawsInput): DrawsComparison {
     reaches[0].map((each) => -each.squares),
     reaches[1].map((each) => -each.squares)
   )
-  const kept = goal.chance > 0.5 && goal.p <= alpha
+  const kept = goal.p <= alpha
   const maxSeedSquares = Math.max(
     ...reaches[0].map((each) => each.squares),
     ...reaches[1].map((each) => each.squares)
@@ -264,6 +281,7 @@ export function buildComparison(input: DrawsInput): DrawsComparison {
     kept,
     maxSeedSquares,
     reaches,
+    rooms: input.rooms,
     seeds: input.seeds,
     settings: SETTINGS,
     spread: input.spread,

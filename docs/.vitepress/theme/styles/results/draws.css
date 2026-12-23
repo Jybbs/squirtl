@@ -519,7 +519,7 @@
 
 .results-draws-f-unset {
   background : var(--color-ground);
-  border     : calc(var(--border-width-hairline) * 1.5) solid var(--color-heath-mark);
+  border     : calc(var(--border-width-hairline) * 1.5) solid currentColor;
 }
 
 .results-draws-f-stat {
