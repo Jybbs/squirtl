@@ -1,4 +1,4 @@
-import { count }    from '../widgets/numbers.ts'
+import { count } from '../widgets/numbers.ts'
 import * as results from './results.ts'
 
 /**
@@ -8,10 +8,10 @@ import * as results from './results.ts'
  * predates sticky actions).
  */
 export interface StickySeed {
-  reached  : number | null
-  recorded : boolean
-  seed     : number
-  steps    : number | null
+  reached: number | null
+  recorded: boolean
+  seed: number
+  steps: number | null
 }
 
 /**
@@ -22,11 +22,11 @@ export interface StickySeed {
  * seed order.
  */
 export interface StickyLane {
-  group    : results.Group
-  reached  : number | null
-  recorded : number
-  seeds    : readonly StickySeed[]
-  steps    : number | null
+  group: results.Group
+  reached: number | null
+  recorded: number
+  seeds: readonly StickySeed[]
+  steps: number | null
 }
 
 /**
@@ -34,8 +34,8 @@ export interface StickyLane {
  * the widget and the sentence beneath it.
  */
 interface Takeaway {
-  head : string
-  says : string
+  head: string
+  says: string
 }
 
 /**
@@ -43,10 +43,10 @@ interface Takeaway {
  * how many runs carry the play, the total runs, and the takeaway.
  */
 export interface StickySummary {
-  lanes    : readonly StickyLane[]
-  recorded : number
-  runs     : number
-  takeaway : Takeaway
+  lanes: readonly StickyLane[]
+  recorded: number
+  runs: number
+  takeaway: Takeaway
 }
 
 /**
@@ -98,31 +98,37 @@ function leaderOf(lanes: readonly StickyLane[]): StickyLane {
  * evaluation.
  */
 function takeawayOf(lanes: readonly StickyLane[], recorded: number, runs: number): Takeaway {
-  if (recorded === 0) return {
-    head : 'No committed run records the sticky-action play yet.',
-    says : 'Runs recorded before sticky actions were added lack this play, so each agent stands '
-         + 'unrecorded until new runs are committed.'
-  }
+  if (recorded === 0)
+    return {
+      head: 'No committed run records the sticky-action play yet.',
+      says:
+        'Runs recorded before sticky actions were added lack this play, so each agent stands ' +
+        'unrecorded until new runs are committed.'
+    }
 
-  const withData = lanes.filter(lane => lane.reached !== null)
-  const best     = leaderOf(withData)
-  const scope    = recorded === runs
-    ? `Across all ${count(runs)} committed ${runs === 1 ? 'run' : 'runs'}`
-    : `Across ${count(recorded)} of ${count(runs)} committed runs`
-  const tail     = recorded < runs ? '; earlier runs lack this play' : ''
+  const withData = lanes.filter((lane) => lane.reached !== null)
+  const best = leaderOf(withData)
+  const scope =
+    recorded === runs
+      ? `Across all ${count(runs)} committed ${runs === 1 ? 'run' : 'runs'}`
+      : `Across ${count(recorded)} of ${count(runs)} committed runs`
+  const tail = recorded < runs ? '; earlier runs lack this play' : ''
 
-  if (best.reached === 0) return {
-    head : 'No agent reaches the goal under sticky actions at its last evaluation.',
-    says : `${scope}, every recorded sticky-action play at repeat probability 0.25 ended without `
-         + `reaching the goal${tail}.`
-  }
+  if (best.reached === 0)
+    return {
+      head: 'No agent reaches the goal under sticky actions at its last evaluation.',
+      says:
+        `${scope}, every recorded sticky-action play at repeat probability 0.25 ended without ` +
+        `reaching the goal${tail}.`
+    }
 
   const steps = best.steps === null ? '' : ` in ${count(Math.round(best.steps))} steps`
   return {
-    head : `${best.group.name} reaches the goal in ${Math.round(best.reached! * 100)}% of `
-         + `sticky-action episodes${steps}.`,
-    says : `${scope}, interquartile mean at each run’s last evaluation under repeat probability `
-         + `0.25${tail}.`
+    head:
+      `${best.group.name} reaches the goal in ${Math.round(best.reached! * 100)}% of ` +
+      `sticky-action episodes${steps}.`,
+    says:
+      `${scope}, interquartile mean at each run’s last evaluation under repeat probability ` + `0.25${tail}.`
   }
 }
 
@@ -132,36 +138,38 @@ function takeawayOf(lanes: readonly StickyLane[], recorded: number, runs: number
  * `null` where no run is committed.
  */
 export function stickyOf(source: results.Results = results.COMMITTED): StickySummary | null {
-  const groups = results.groupsOf(source).filter(group => group.runs.length > 0)
+  const groups = results.groupsOf(source).filter((group) => group.runs.length > 0)
   if (groups.length === 0) return null
 
-  const lanes: StickyLane[] = groups.map(group => {
-    const seeds = group.runs.toSorted((one, other) => one.seed - other.seed).map(run => {
-      const last = run.scores.at(-1)?.sticky ?? null
-      return {
-        reached  : last?.reached ?? null,
-        recorded : last !== null,
-        seed     : run.seed,
-        steps    : last?.steps ?? null
-      }
-    })
-    const recorded  = seeds.filter(seed => seed.recorded)
-    const withSteps = recorded.flatMap(seed => seed.steps === null ? [] : [seed.steps])
+  const lanes: StickyLane[] = groups.map((group) => {
+    const seeds = group.runs
+      .toSorted((one, other) => one.seed - other.seed)
+      .map((run) => {
+        const last = run.scores.at(-1)?.sticky ?? null
+        return {
+          reached: last?.reached ?? null,
+          recorded: last !== null,
+          seed: run.seed,
+          steps: last?.steps ?? null
+        }
+      })
+    const recorded = seeds.filter((seed) => seed.recorded)
+    const withSteps = recorded.flatMap((seed) => (seed.steps === null ? [] : [seed.steps]))
     return {
-      group    : group,
-      reached  : recorded.length > 0 ? results.interquartile(recorded.map(seed => seed.reached!)) : null,
-      recorded : recorded.length,
-      seeds    : seeds,
-      steps    : withSteps.length > 0 ? results.interquartile(withSteps) : null
+      group: group,
+      reached: recorded.length > 0 ? results.interquartile(recorded.map((seed) => seed.reached!)) : null,
+      recorded: recorded.length,
+      seeds: seeds,
+      steps: withSteps.length > 0 ? results.interquartile(withSteps) : null
     }
   })
   const recorded = lanes.reduce((sum, lane) => sum + lane.recorded, 0)
-  const runs     = lanes.reduce((sum, lane) => sum + lane.seeds.length, 0)
+  const runs = lanes.reduce((sum, lane) => sum + lane.seeds.length, 0)
 
   return {
-    lanes    : lanes,
-    recorded : recorded,
-    runs     : runs,
-    takeaway : takeawayOf(lanes, recorded, runs)
+    lanes: lanes,
+    recorded: recorded,
+    runs: runs,
+    takeaway: takeawayOf(lanes, recorded, runs)
   }
 }

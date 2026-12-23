@@ -1,16 +1,16 @@
-import WORLD           from '../art/world.json' with { type: 'json' }
-import SETTINGS        from '../rendered/settings.json' with { type: 'json' }
+import WORLD from '../art/world.json' with { type: 'json' }
+import SETTINGS from '../rendered/settings.json' with { type: 'json' }
 import type { Random } from './random.ts'
-import * as rooms      from './rooms.ts'
+import * as rooms from './rooms.ts'
 
 /**
  * What one press in the town leads to, the state Blue stands on after it, the
  * reward it pays, and whether it ends the episode.
  */
 export interface Outcome {
-  done   : boolean
-  next   : number
-  reward : number
+  done: boolean
+  next: number
+  reward: number
 }
 
 /**
@@ -25,10 +25,10 @@ export type Policy = (state: number, random: Random) => number
  * every state it stood on.
  */
 export interface Walk {
-  facings : rooms.Direction[]
-  reached : boolean
-  steps   : number
-  trail   : number[]
+  facings: rooms.Direction[]
+  reached: boolean
+  steps: number
+  trail: number[]
 }
 
 /**
@@ -71,21 +71,21 @@ export const townDoor = stateOf(townStart)
  */
 export function playTown(budget: number, random: Random, policy: Policy): Walk {
   const facings = [TOWN_FACING]
-  const seen    = new Uint8Array(townStates)
-  const trail   = [townDoor]
-  let state     = townDoor
-  seen[state]   = 1
+  const seen = new Uint8Array(townStates)
+  const trail = [townDoor]
+  let state = townDoor
+  seen[state] = 1
   for (let step = 1; step <= budget; step++) {
-    const action    = policy(state, random)
+    const action = policy(state, random)
     const direction = rooms.DIRECTIONS[action]
-    const facing    = facings.at(-1)!
+    const facing = facings.at(-1)!
     facings.push(direction ?? facing)
     if (direction !== undefined && direction !== facing) {
       trail.push(state)
       continue
     }
     const { done, next } = townStep(action, seen, state)
-    state                = next
+    state = next
     trail.push(state)
     if (done) return { facings, reached: true, steps: step, trail }
   }
@@ -116,21 +116,21 @@ export function stateOf(at: rooms.Square): number {
  * blocked square, leave him in place and pay nothing.
  */
 export function townStep(
-  action  : number,
-  seen    : Uint8Array,
-  state   : number,
-  novelty : number = SETTINGS.reward.novelty
+  action: number,
+  seen: Uint8Array,
+  state: number,
+  novelty: number = SETTINGS.reward.novelty
 ): Outcome {
   const direction = rooms.DIRECTIONS[action]
   if (direction === undefined) return { done: false, next: state, reward: 0 }
   const from: rooms.Standing = { at: squareOf(state), place: 'pallet' }
-  const to                   = rooms.neighbor(from.at, direction)
+  const to = rooms.neighbor(from.at, direction)
   if (!rooms.passable(to, from.place) || rooms.warpOf(from, direction)) {
     return { done: false, next: state, reward: 0 }
   }
-  const next   = stateOf(to)
-  const fresh  = !seen[next]
-  seen[next]   = 1
+  const next = stateOf(to)
+  const fresh = !seen[next]
+  seen[next] = 1
   const reward = fresh ? novelty : 0
   if (to[1] <= rooms.NORTH_EDGE) return { done: true, next, reward: reward + SETTINGS.reward.milestone }
   return { done: false, next, reward }

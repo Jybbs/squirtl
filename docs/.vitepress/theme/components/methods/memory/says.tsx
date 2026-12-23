@@ -1,7 +1,7 @@
 import { type PropType, computed, defineComponent } from 'vue'
 
-import type * as rooms                                   from '../../../../lib/game/rooms.ts'
-import type { Frame }                                    from '../../../../lib/methods/memory/play.ts'
+import type * as rooms from '../../../../lib/game/rooms.ts'
+import type { Frame } from '../../../../lib/methods/memory/play.ts'
 import { LONGEST, type Role, SAYS, partsOf, pointedSay } from '../../../../lib/methods/memory/says.ts'
 
 /**
@@ -9,11 +9,11 @@ import { LONGEST, type Role, SAYS, partsOf, pointedSay } from '../../../../lib/m
  * bytes in the agent's Denim, and each payment in its term's hue.
  */
 const ROLES: Readonly<Record<Role, string>> = {
-  bytes     : 'font-semibold text-denim-text',
-  goal      : 'font-semibold text-amethyst-text',
-  milestone : 'font-semibold text-heath-text',
-  novelty   : 'font-semibold text-fern-text',
-  step      : 'font-bold'
+  bytes: 'font-semibold text-denim-text',
+  goal: 'font-semibold text-amethyst-text',
+  milestone: 'font-semibold text-heath-text',
+  novelty: 'font-semibold text-fern-text',
+  step: 'font-bold'
 }
 
 /**
@@ -27,14 +27,14 @@ export const MemorySays = defineComponent({
   name: 'MemorySays',
 
   props: {
-    frame   : { required: true, type: Object as PropType<Frame> },
-    pointed : { default: null, type: Array as unknown as PropType<rooms.Square | null> }
+    frame: { required: true, type: Object as PropType<Frame> },
+    pointed: { default: null, type: Array as unknown as PropType<rooms.Square | null> }
   },
 
-  setup: props => {
-    const say = computed(() => props.pointed
-      ? pointedSay(props.frame.place, props.pointed, props.frame.row)
-      : SAYS[props.frame.row]!)
+  setup: (props) => {
+    const say = computed(() =>
+      props.pointed ? pointedSay(props.frame.place, props.pointed, props.frame.row) : SAYS[props.frame.row]!
+    )
     return () => (
       <p
         aria-live="off"
@@ -43,10 +43,13 @@ export const MemorySays = defineComponent({
           'font-code text-small leading-relaxed font-medium tracking-caps text-ink uppercase'
         ]}
       >
-        <span aria-hidden="true" class="invisible">{LONGEST}</span>
+        <span aria-hidden="true" class="invisible">
+          {LONGEST}
+        </span>
         <span>
           {partsOf(say.value, props.pointed !== null).map(([words, role]) =>
-            role ? <span class={ROLES[role]}>{words}</span> : words)}
+            role ? <span class={ROLES[role]}>{words}</span> : words
+          )}
         </span>
       </p>
     )

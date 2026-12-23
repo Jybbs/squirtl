@@ -1,7 +1,7 @@
 import { defineComponent, reactive, ref } from 'vue'
 
-import * as terminal           from '../../../lib/commands/terminal.ts'
-import { useAutoplay }         from '../../../lib/widgets/autoplay.ts'
+import * as terminal from '../../../lib/commands/terminal.ts'
+import { useAutoplay } from '../../../lib/widgets/autoplay.ts'
 import { DETAIL, LABEL, LIST } from '../kit/widget.ts'
 
 /**
@@ -11,25 +11,28 @@ import { DETAIL, LABEL, LIST } from '../kit/widget.ts'
  * command.
  */
 const PARTS = {
-  bar    : 'relative h-2 overflow-hidden rounded-1 bg-ground',
-  body   : 'grid gap-2 p-4 font-code text-small leading-snug text-ink',
-  fill   : 'absolute inset-0 origin-left bg-denim-mark motion-safe:transition-transform',
-  name   : 'font-medium',
-  prompt : 'flex items-center gap-2 rounded-1 text-left enabled:cursor-pointer enabled:hover:bg-ground '
-         + 'focus-ring',
-  row    : 'flex flex-wrap gap-x-3 motion-safe:transition-opacity',
-  sigil  : 'text-quiet select-none',
-  tick   : 'absolute inset-y-0 border-l-hairline border-rule',
-  top    : 'grid gap-2 border-b-hairline border-rule p-4',
-  window : '@container overflow-hidden rounded-2 border-hairline border-rule bg-lift'
+  bar: 'relative h-2 overflow-hidden rounded-1 bg-ground',
+  body: 'grid gap-2 p-4 font-code text-small leading-snug text-ink',
+  fill: 'absolute inset-0 origin-left bg-denim-mark motion-safe:transition-transform',
+  name: 'font-medium',
+  prompt:
+    'flex items-center gap-2 rounded-1 text-left enabled:cursor-pointer enabled:hover:bg-ground ' +
+    'focus-ring',
+  row: 'flex flex-wrap gap-x-3 motion-safe:transition-opacity',
+  sigil: 'text-quiet select-none',
+  tick: 'absolute inset-y-0 border-l-hairline border-rule',
+  top: 'grid gap-2 border-b-hairline border-rule p-4',
+  window: '@container overflow-hidden rounded-2 border-hairline border-rule bg-lift'
 }
 
 /**
  * The share of the run each checkpoint's tick marks along the bar, every one
  * but the run's end.
  */
-const TICKS = Array.from({ length: terminal.RUN.steps / terminal.RUN.checkpoint - 1 }, (_, n) =>
-  `${(100 * (n + 1) * terminal.RUN.checkpoint / terminal.RUN.steps).toFixed(2)}%`)
+const TICKS = Array.from(
+  { length: terminal.RUN.steps / terminal.RUN.checkpoint - 1 },
+  (_, n) => `${((100 * (n + 1) * terminal.RUN.checkpoint) / terminal.RUN.steps).toFixed(2)}%`
+)
 
 /**
  * Lists each file of the run's directory a row each, its name, what it holds
@@ -45,12 +48,54 @@ function drawFiles(run: terminal.Training) {
           </span>
           <span class={PARTS.name}>{terminal.FILES[n]!.name}</span>
           <span>
-            {file.state}<span class={[LABEL, 'ml-3 normal-case']}># {terminal.FILES[n]!.when}</span>
+            {file.state}
+            <span class={[LABEL, 'ml-3 normal-case']}># {terminal.FILES[n]!.when}</span>
           </span>
         </li>
       ))}
     </ol>
   )
+}
+
+/**
+ * Prints the command beside the terminal prompt.
+ */
+function drawCommand(command: string) {
+  return (
+    <p>
+      <span aria-hidden="true" class={PARTS.sigil}>
+        ${' '}
+      </span>
+      <code>{command}</code>
+    </p>
+  )
+}
+
+/**
+ * Plays the run and selects the next command for the terminal prompt.
+ */
+function useTraining() {
+  const root = ref<HTMLElement>()
+  const run = reactive(new terminal.Training())
+
+  useAutoplay(root, {
+    beat: () => (run.stopAt === null ? 120 : 900),
+    done: () => run.ended,
+    finish: () => {
+      while (!run.ended) run.advance()
+    },
+    restart: () => {
+      run.reset()
+    },
+    rest: 6000,
+    tick: () => {
+      run.advance()
+    }
+  })
+
+  const press = () => (run.ended ? run.reset() : run.stop())
+  const next = () => (run.ended ? 'squirtl train' : 'squirtl stop')
+  return { next, press, root, run }
 }
 
 /**
@@ -62,40 +107,33 @@ function drawFiles(run: terminal.Training) {
  * shows, slowing to show its episode's end once the stop file is written.
  */
 export const CommandsTerminal = defineComponent({
-  name  : 'CommandsTerminal',
-  setup : () => {
-    const root = ref<HTMLElement>()
-    const run  = reactive(new terminal.Training())
-
-    useAutoplay(root, {
-      beat    : () => run.stopAt === null ? 120 : 900,
-      done    : () => run.ended,
-      finish  : () => { while (!run.ended) run.advance() },
-      restart : () => { run.reset() },
-      rest    : 6000,
-      tick    : () => { run.advance() }
-    })
-
-    const press = () => run.ended ? run.reset() : run.stop()
-    const next  = () => run.ended ? 'squirtl train' : 'squirtl stop'
+  name: 'CommandsTerminal',
+  setup: () => {
+    const { next, press, root, run } = useTraining()
 
     return () => (
       <div class={PARTS.window} ref={root}>
         <div class={PARTS.top}>
           <div aria-hidden="true" class={PARTS.bar}>
             <span class={PARTS.fill} style={{ transform: `scaleX(${run.progress.toFixed(4)})` }} />
-            {TICKS.map(left => <span class={PARTS.tick} style={{ left }} />)}
+            {TICKS.map((left) => (
+              <span class={PARTS.tick} style={{ left }} />
+            ))}
           </div>
-          <p class={DETAIL} role="status">{run.status()}</p>
+          <p class={DETAIL} role="status">
+            {run.status()}
+          </p>
         </div>
         <div class={PARTS.body}>
-          <p><span aria-hidden="true" class={PARTS.sigil}>$ </span><code>squirtl train</code></p>
+          {drawCommand('squirtl train')}
           <p class="text-quiet">{terminal.RUN.directory}/</p>
           {drawFiles(run)}
-          {run.stopAt === null ? null : [
-            <p><span aria-hidden="true" class={PARTS.sigil}>$ </span><code>squirtl stop</code></p>,
-            <p class="text-quiet">Wrote the stop file ending the run in {terminal.RUN.directory}</p>
-          ]}
+          {run.stopAt === null
+            ? null
+            : [
+                drawCommand('squirtl stop'),
+                <p class="text-quiet">Wrote the stop file ending the run in {terminal.RUN.directory}</p>
+              ]}
           <button
             aria-label={run.stopping ? next() : `Run ${next()}`}
             class={PARTS.prompt}
@@ -104,7 +142,9 @@ export const CommandsTerminal = defineComponent({
             onClick={press}
             type="button"
           >
-            <span aria-hidden="true" class={PARTS.sigil}>$</span>
+            <span aria-hidden="true" class={PARTS.sigil}>
+              $
+            </span>
             <code>{next()}</code>
           </button>
         </div>

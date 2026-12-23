@@ -1,22 +1,22 @@
-import type { MaybeElementRef }                                        from '@vueuse/core'
+import type { MaybeElementRef } from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, onMounted, ref, watch } from 'vue'
 
-import { RoomImages }                                from '../../game/images.ts'
+import { RoomImages } from '../../game/images.ts'
 import { type Canvas, type Painting, useCanvasLoop } from '../../widgets/frames.ts'
-import { type Playback, useScrub }                   from '../../widgets/scrub.ts'
-import { clockText }                                 from '../learning.ts'
-import * as transition                               from './transition.ts'
-import type { Walks }                                from './walks.ts'
+import { type Playback, useScrub } from '../../widgets/scrub.ts'
+import { clockText } from '../learning.ts'
+import * as transition from './transition.ts'
+import type { Walks } from './walks.ts'
 
 /**
  * The walk picked out, the one a mouse points at or else the one pressed,
  * beside the one pressed and the calls that point at a walk and press one.
  */
 export interface Picking {
-  hover  : (walk: number | null) => void
-  picked : ComputedRef<number | null>
-  pin    : (walk: number) => void
-  pinned : Ref<number | null>
+  hover: (walk: number | null) => void
+  picked: ComputedRef<number | null>
+  pin: (walk: number) => void
+  pinned: Ref<number | null>
 }
 
 /**
@@ -31,19 +31,23 @@ const SLIDER = 'The clock of presses every walk shares, which holds every walk a
  */
 export function usePicking(painting: Painting, walks: Walks): Picking {
   const hovered = ref<number | null>(null)
-  const pinned  = ref<number | null>(null)
-  const picked  = computed(() => hovered.value ?? pinned.value)
+  const pinned = ref<number | null>(null)
+  const picked = computed(() => hovered.value ?? pinned.value)
 
-  watch(picked, focus => {
+  watch(picked, (focus) => {
     walks.focus = focus
     painting.paint()
   })
 
   return {
-    hover  : walk => { hovered.value = walk },
-    picked : picked,
-    pin    : walk => { pinned.value = pinned.value === walk ? null : walk },
-    pinned : pinned
+    hover: (walk) => {
+      hovered.value = walk
+    },
+    picked: picked,
+    pin: (walk) => {
+      pinned.value = pinned.value === walk ? null : walk
+    },
+    pinned: pinned
   }
 }
 
@@ -54,7 +58,7 @@ export function usePicking(painting: Painting, walks: Walks): Picking {
  * moves it with the keys.
  */
 export function usePlayback(painting: Painting, root: MaybeElementRef, walks: Walks): Playback {
-  const at    = ref(0)
+  const at = ref(0)
   let closing = false
 
   const seek = (press: number) => {
@@ -65,36 +69,40 @@ export function usePlayback(painting: Painting, root: MaybeElementRef, walks: Wa
     painting.paint()
   }
 
-  const scrub = useScrub(root, {
-    beat   : () => closing ? transition.TRANSITION.frame : walks.play.press,
-    done   : () => at.value >= walks.longest && !closing,
-    finish : () => seek(walks.longest),
+  const scrub = useScrub(
+    root,
+    {
+      beat: () => (closing ? transition.TRANSITION.frame : walks.play.press),
+      done: () => at.value >= walks.longest && !closing,
+      finish: () => seek(walks.longest),
 
-    restart: () => {
-      closing = true
-      walks.encounter(() => {
-        walks.set(0)
-        at.value = 0
-      })
-      painting.wake()
-    },
+      restart: () => {
+        closing = true
+        walks.encounter(() => {
+          walks.set(0)
+          at.value = 0
+        })
+        painting.wake()
+      },
 
-    tick: () => {
-      if (closing) {
-        closing = walks.closing
-        return
+      tick: () => {
+        if (closing) {
+          closing = walks.closing
+          return
+        }
+        walks.set(at.value + 1, walks.play.press)
+        at.value++
+        painting.wake()
       }
-      walks.set(at.value + 1, walks.play.press)
-      at.value++
-      painting.wake()
+    },
+    {
+      at: at,
+      count: walks.longest + 1,
+      describe: (press) => clockText(walks.moments, press),
+      label: SLIDER,
+      seek: seek
     }
-  }, {
-    at       : at,
-    count    : walks.longest + 1,
-    describe : press => clockText(walks.moments, press),
-    label    : SLIDER,
-    seek     : seek
-  })
+  )
 
   return { at, scrub }
 }
@@ -109,16 +117,20 @@ export function useTownCanvas(canvas: Canvas, walks: Walks): Painting {
   let town: transition.Town | undefined
 
   const painting = useCanvasLoop(canvas, {
-    advance : elapsed => walks.advance(elapsed),
-    draw    : context => { if (town) walks.draw(context, town) }
+    advance: (elapsed) => walks.advance(elapsed),
+    draw: (context) => {
+      if (town) walks.draw(context, town)
+    }
   })
 
-  onMounted(() => images.whenReady(() => {
-    const context = canvas.value?.getContext('2d')
-    if (!context) return
-    town = transition.townFrom(context, images.image('pallet'), walks.view)
-    painting.paint()
-  }, ['pallet']))
+  onMounted(() =>
+    images.whenReady(() => {
+      const context = canvas.value?.getContext('2d')
+      if (!context) return
+      town = transition.townFrom(context, images.image('pallet'), walks.view)
+      painting.paint()
+    }, ['pallet'])
+  )
 
   return painting
 }

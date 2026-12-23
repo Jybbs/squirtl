@@ -16,16 +16,17 @@ whereas the plugin's cases start pytest in an interpreter of their own over
 a module written under `tmp_path`.
 """
 
-from collections.abc import Callable, Mapping
-from coverage        import CoverageData
-from json            import loads
-from os              import pathsep
-from pathlib         import Path
-from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
-from shutil          import copyfile
-from subprocess      import CompletedProcess, run
-from sys             import executable
-from types           import ModuleType
+from collections.abc    import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
+from coverage           import CoverageData
+from json               import loads
+from os                 import pathsep
+from pathlib            import Path
+from pytest             import CaptureFixture, Config, MonkeyPatch, fixture, mark, param
+from shutil             import copyfile
+from subprocess         import CompletedProcess, run
+from sys                import executable
+from types              import ModuleType
 
 BASE = {
     ".mise/bin/pytest"                : "",
@@ -211,6 +212,10 @@ def test_affected_runs_the_modules_reaching_a_file_testmon_does_not_follow(
     """
     branch(committed, path)
 
+    if modules == ["tests/py"]:
+        assert printed("py/affected", "--diff") == ["--diff"]
+        return
+
     assert printed("py/affected", "--diff") == [
         "--testmon-noselect",
         *(["--diff", *modules] if modules else []),
@@ -227,7 +232,14 @@ def stand_in_pytest(body: str, monkeypatch: MonkeyPatch, tmp_path: Path):
     script = folder / "pytest"
 
     folder.mkdir()
-    script.write_text(f"#!/bin/sh\n{body}\n")
+    script.write_text(
+        f"""#!/bin/sh
+if [ "$1" = --testmon-noselect ]; then
+  echo baseline > "$TESTMON_DATAFILE"
+fi
+{body}
+"""
+    )
     script.chmod(0o755)
     monkeypatch.setenv("PATH", str(folder), prepend=pathsep)
 
@@ -354,10 +366,8 @@ def test_affected_records_the_merge_base_into_the_database_it_selects_from(
 ):
     """
     Pins that `py:affected` records the export of the merge base, whose
-    `src/` leads the import path, into `.cache/testmon/data` of the
-    checkout, and selects from that same file, by printing the database,
-    the import path, and the last line of a file the branch changed from
-    each run.
+    `src/` leads the import path, then selects from a private copy of the
+    completed baseline in the checkout's `.cache/testmon/` directory.
     """
     monkeypatch.delenv("PYTHONPATH", raising=False)
     monkeypatch.delenv("TESTMON_DATAFILE", raising=False)
@@ -368,17 +378,25 @@ def test_affected_records_the_merge_base_into_the_database_it_selects_from(
         tmp_path    = tmp_path
     )
     branch(True, "src/squirtl/docs/references.bib")
-    database = str(clone / ".cache/testmon/data")
+    cache = clone / ".cache/testmon"
 
     lines = printed("py/affected")
     record, modules, selected = lines[:4], lines[4:8], lines[8:]
 
-    assert record[:2] == ["--testmon-noselect", database]
+    assert record[0] == "--testmon-noselect"
+    assert Path(record[1]).parent.parent == cache
     assert record[2].endswith("/src")
     assert record[2] != str(clone / "src")
     assert record[3] == "@misc{sutton2018}"
     assert modules == ["tests/py/repo/checks.py", "", "", "changed"]
-    assert selected == ["--testmon-forceselect", database, "", "changed"]
+    assert selected == [
+        "--testmon-forceselect",
+        str(Path(record[1]).with_name("data")),
+        "", "changed"
+    ]
+    assert not Path(record[1]).parent.exists()
+    baseline, = cache.iterdir()
+    assert baseline.read_text() == "baseline\n"
 
 
 def test_affected_reports_a_selection_testmon_leaves_empty(
@@ -400,6 +418,54 @@ def test_affected_reports_a_selection_testmon_leaves_empty(
     branch(False, "docs/glossary.md")
 
     assert printed("py/affected")[-1].startswith("No test runs a line changed since ")
+
+
+@mark.parametrize("failure", ["--testmon-noselect", "--testmon-forceselect"])
+def test_selection_failure_runs_the_full_suite_and_reports_it(
+    branch       : Callable,
+    failure      : str,
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    tmp_path     : Path
+):
+    """
+    Rejects a failed recording or selection and returns the full suite's
+    status.
+    """
+    branch(False, "docs/glossary.md")
+    stand_in_pytest(
+        body = f"""case "$1" in
+  {failure}) exit 3 ;;
+  --testmon-noselect) exit 0 ;;
+  *) echo "$@"; exit 1 ;;
+esac""",
+        monkeypatch = monkeypatch,
+        tmp_path    = tmp_path
+    )
+    result = run(
+        [pytestconfig.rootpath / ".mise/tasks/py/affected", "--diff"],
+        capture_output = True,
+        text           = True
+    )
+    assert "full Python suite" in result.stderr
+    assert (result.returncode, result.stdout) == (1, "--diff\n")
+
+
+def test_combine_requires_exactly_the_expected_shards_before_reporting(
+    load_task : Callable,
+    tmp_path  : Path
+):
+    """
+    A local coverage file cannot fill in for a missing shard in CI.
+    """
+    combine = load_task(".mise/tasks/py/combine.py").combine
+    parts   = tmp_path / "parts"
+    assert combine(parts, 3) == 1
+    for group in (1, 3, 4):
+        folder = parts / f"coverage-data-{group}"
+        folder.mkdir(parents=True)
+        (folder / "data").touch()
+    assert combine(parts, 3) == 1
 
 
 def test_combine_stops_on_a_part_it_cannot_read(
@@ -427,11 +493,61 @@ def test_combine_stops_on_a_part_it_cannot_read(
     assert not (tmp_path / "htmlcov").exists()
 
 
+def test_concurrent_selectors_receive_independent_copies(
+    branch       : Callable,
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config,
+    tmp_path     : Path
+):
+    """
+    Verifies distinct writable data files and an unchanged published
+    baseline.
+    """
+    branch(False, "docs/glossary.md")
+    stand_in_pytest(
+        body = """if [ "$1" = --testmon-forceselect ]; then
+  echo "$TESTMON_DATAFILE"
+  echo changed > "$TESTMON_DATAFILE"
+fi""",
+        monkeypatch = monkeypatch,
+        tmp_path    = tmp_path
+    )
+    task = pytestconfig.rootpath / ".mise/tasks/py/affected"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        runs = list(
+            pool.map(
+                lambda _: run(
+                    [task],
+                    capture_output = True,
+                    check          = True,
+                    text           = True
+                ).stdout,
+                range(2)
+            )
+        )
+    assert len(set(runs)) == 2
+    baseline, = (tmp_path / ".cache/testmon").iterdir()
+    assert baseline.read_text() == "baseline\n"
+
+
 @mark.parametrize(
     ("files", "status", "percent"),
     [
-        param({"parts/1/data": [1, 2], "parts/2/data": [3, 4]}, 0, 100, id="combined"),
-        param({"parts/1/data": [1, 2], "parts/2/data": [3]}, 2, 75, id="below"),
+        param(
+            {
+                "parts/coverage-data-1/data" : [1, 2],
+                "parts/coverage-data-2/data" : [3, 4]
+            },
+            0,
+            100,
+            id = "combined"
+        ),
+        param(
+            {"parts/coverage-data-1/data": [1, 2], "parts/coverage-data-2/data": [3]},
+            2,
+            75,
+            id = "below"
+        ),
         param({"data": [1, 2, 3, 4]}, 0, 100, id="local")
     ]
 )
@@ -464,10 +580,11 @@ def test_combine_reports_the_combined_data_and_gates_its_total(
     for name, lines in files.items():
         (data / name).parent.mkdir(exist_ok=True, parents=True)
         recorded = CoverageData(basename=str(data / name))
-        recorded.add_lines({str(source): lines})
+        recorded.add_arcs({str(source): [(-1, line) for line in lines]})
         recorded.write()
 
-    assert load_task(".mise/tasks/py/combine.py").combine(data / "parts") == status
+    combine = load_task(".mise/tasks/py/combine.py").combine
+    assert combine(data / "parts", None if "data" in files else 2) == status
     assert (data / "html/index.html").is_file()
     assert "TOTAL" in capsys.readouterr().out
     assert loads(

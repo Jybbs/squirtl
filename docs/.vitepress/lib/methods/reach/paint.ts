@@ -1,14 +1,14 @@
 import { clamp } from '@vueuse/core'
 
-import WORLD                                        from '../../art/world.json' with { type: 'json' }
-import { emoteRuns }                                from '../../front/learning/walker.ts'
-import { frameFor }                                 from '../../game/actors.ts'
-import type { Faded }                               from '../../game/fades.ts'
+import WORLD from '../../art/world.json' with { type: 'json' }
+import { emoteRuns } from '../../front/learning/walker.ts'
+import { frameFor } from '../../game/actors.ts'
+import type { Faded } from '../../game/fades.ts'
 import { PLAIN, colorOf, paintGround, spriteFills } from '../../game/palettes.ts'
-import type { Direction }                           from '../../game/rooms.ts'
-import { LIFT, SQUARE, paintRuns, paintSprite }     from '../../game/screen.ts'
-import { hueHex, roleHue }                          from '../../identity/identity.ts'
-import * as reach                                   from '../reach.ts'
+import type { Direction } from '../../game/rooms.ts'
+import { LIFT, SQUARE, paintRuns, paintSprite } from '../../game/screen.ts'
+import { hueHex, roleHue } from '../../identity/identity.ts'
+import * as reach from '../reach.ts'
 
 /**
  * The part of Pallet Town a screen shows, in squares: three columns round the
@@ -30,10 +30,10 @@ export const PALETTES = [PLAIN, '2100', '1000', '0000'] as const
  * and the way it fills outward from the pad's middle.
  */
 const ARMS: Readonly<Record<Direction, readonly [number, number, number, number, number, number]>> = {
-  down  : [6, 10, 4, 4, 0, 1],
-  left  : [2, 6, 4, 4, -1, 0],
-  right : [10, 6, 4, 4, 1, 0],
-  up    : [6, 2, 4, 4, 0, -1]
+  down: [6, 10, 4, 4, 0, 1],
+  left: [2, 6, 4, 4, -1, 0],
+  right: [10, 6, 4, 4, 1, 0],
+  up: [6, 2, 4, 4, 0, -1]
 }
 
 /**
@@ -44,8 +44,10 @@ const AGENT = hueHex(roleHue('agent'))
 /**
  * Reads where pressed square `k` sits on a screen, in the game's pixels.
  */
-const squareOf = (k: number): [number, number] =>
-  [(reach.WALK[k]![0] - CROP.x) * SQUARE, (reach.WALK[k]![1] - CROP.y) * SQUARE]
+const squareOf = (k: number): [number, number] => [
+  (reach.WALK[k]![0] - CROP.x) * SQUARE,
+  (reach.WALK[k]![1] - CROP.y) * SQUARE
+]
 
 /**
  * Draws the pad at pressed square `k`, its edge in the room's darkest shade
@@ -53,13 +55,13 @@ const squareOf = (k: number): [number, number] =>
  * far as `arms` reach, the fill fainter as the screen fades.
  */
 function paintPad(
-  context : CanvasRenderingContext2D,
-  faded   : Faded,
-  k       : number,
-  arms    : Record<Direction, number>,
-  fade    : number
+  context: CanvasRenderingContext2D,
+  faded: Faded,
+  k: number,
+  arms: Record<Direction, number>,
+  fade: number
 ): void {
-  const [x, y]      = squareOf(k)
+  const [x, y] = squareOf(k)
   context.fillStyle = colorOf(faded.shades[Number(PALETTES[fade]![0])]!)
   context.fillRect(x + 5, y + 1, 6, 14)
   context.fillRect(x + 1, y + 5, 14, 6)
@@ -67,7 +69,7 @@ function paintPad(
   context.fillRect(x + 6, y + 2, 4, 12)
   context.fillRect(x + 2, y + 6, 12, 4)
   context.globalAlpha = 1 - fade / 3
-  context.fillStyle   = AGENT
+  context.fillStyle = AGENT
   const placed = Object.entries(ARMS) as [Direction, (typeof ARMS)[Direction]][]
   for (const [press, [left, top, width, height, dx, dy]] of placed) {
     const level = clamp(arms[press], 0, 1)
@@ -92,12 +94,12 @@ function paintPad(
  */
 function paintBlue(context: CanvasRenderingContext2D, faded: Faded, moment: reach.Moment): void {
   const stride = reach.STRIDE[moment.walk]
-  const edge   = !stride && moment.where === 'end'
+  const edge = !stride && moment.where === 'end'
   const square = reach.WALK[edge ? reach.PRESSES : 0]!
-  const fills  = spriteFills(PALETTES[moment.fade]!)
-  const x      = (square[0] - CROP.x) * SQUARE
-  const y      = (stride ? stride.y : square[1] * SQUARE) - CROP.y * SQUARE - LIFT
-  const pad    = WORLD.pallet.pad
+  const fills = spriteFills(PALETTES[moment.fade]!)
+  const x = (square[0] - CROP.x) * SQUARE
+  const y = (stride ? stride.y : square[1] * SQUARE) - CROP.y * SQUARE - LIFT
+  const pad = WORLD.pallet.pad
   paintSprite(context, frameFor('player', edge ? 'down' : 'up', stride?.stance), x, y, fills)
   if (edge) {
     context.drawImage(
@@ -122,11 +124,11 @@ function paintBlue(context: CanvasRenderingContext2D, faded: Faded, moment: reac
  * the ground alone until the town's image loads.
  */
 export function paintScreen(
-  context : CanvasRenderingContext2D,
-  faded   : Faded | null,
-  series  : { odds: boolean, values: reach.Run[keyof Omit<reach.Run, 'copied'>] },
-  shared  : number,
-  moment  : reach.Moment
+  context: CanvasRenderingContext2D,
+  faded: Faded | null,
+  series: { odds: boolean; values: reach.Run[keyof Omit<reach.Run, 'copied'>] },
+  shared: number,
+  moment: reach.Moment
 ): void {
   const { h, scale, w, x, y } = CROP
   context.setTransform(scale, 0, 0, scale, 0, 0)

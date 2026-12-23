@@ -1,9 +1,9 @@
-import * as chart             from '../../../../lib/front/race/chart.ts'
+import * as chart from '../../../../lib/front/race/chart.ts'
 import { RACERS, type Racer } from '../../../../lib/front/race.ts'
-import { counted }            from '../../../../lib/widgets/numbers.ts'
-import * as clock             from '../../kit/clock.tsx'
-import { ROLES }              from '../../kit/hues.ts'
-import * as plots             from '../../kit/plots.tsx'
+import { counted } from '../../../../lib/widgets/numbers.ts'
+import * as clock from '../../kit/clock.tsx'
+import { ROLES } from '../../kit/hues.ts'
+import * as plots from '../../kit/plots.tsx'
 
 /**
  * Draws the axes of `plot`: the gridlines and their counts, the steps, the
@@ -14,7 +14,7 @@ function drawAxes(plot: chart.RacePlot) {
 
   return [
     plots.drawAxis(plot.grid),
-    ...[...plot.counts, ...plot.steps].map(label => plots.drawLabel(label)),
+    ...[...plot.counts, ...plot.steps].map((label) => plots.drawLabel(label)),
     plots.drawLabel(plot.title, plots.TITLE),
     <line
       class="stroke-quiet"
@@ -37,7 +37,7 @@ function drawClock(plot: chart.RacePlot, mark: chart.StopMark) {
 
   return [
     clock.drawClockLine(plot.floor, plot.top - overhang, mark.x),
-    ...RACERS.map(racer => (
+    ...RACERS.map((racer) => (
       <circle
         class={['stroke-ground', ROLES[racer].fill]}
         cx={mark.x}
@@ -57,7 +57,7 @@ function drawClock(plot: chart.RacePlot, mark: chart.StopMark) {
  * in its hue through the clip `clip` names, and the clock.
  */
 export function drawRace(plot: chart.RacePlot, clip: string, stop: number) {
-  const mark  = plot.stops[stop]!
+  const mark = plot.stops[stop]!
   const curve = (racer: Racer, faint: boolean) => (
     <path
       class={['fill-none', faint && 'opacity-25', ROLES[racer].stroke]}
@@ -71,8 +71,8 @@ export function drawRace(plot: chart.RacePlot, clip: string, stop: number) {
     <svg {...plots.SVG} viewBox={`0 0 ${plot.width} ${plot.height}`}>
       {clock.drawReveal(plot.height, clip, mark.x + chart.CHART.strokes.line)}
       {drawAxes(plot)}
-      {RACERS.map(racer => curve(racer, true))}
-      <g clip-path={`url(#${clip})`}>{RACERS.map(racer => curve(racer, false))}</g>
+      {RACERS.map((racer) => curve(racer, true))}
+      <g clip-path={`url(#${clip})`}>{RACERS.map((racer) => curve(racer, false))}</g>
       {drawClock(plot, mark)}
     </svg>
   )

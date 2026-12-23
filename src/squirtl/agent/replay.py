@@ -160,6 +160,14 @@ class Replay:
         Allocates `capacity` slots of each entry `space` declares, drawing
         every batch from `generator`.
         """
+        if capacity <= (depth := max(entry.shape[0] for entry in space.values())):
+            raise ValueError(
+                f"replay capacity {capacity} must exceed stack depth {depth}"
+            )
+
+        self.depth = depth
+        self.slots = zeros(capacity, int64)
+        self.first = self.count = self.lower = 0
         self.actions    = zeros(capacity, int64)
         self.columns    = {key: Column(capacity, entry) for key, entry in space.items()}
         self.generator  = generator
@@ -183,14 +191,6 @@ class Replay:
             "terminated" : self.terminated,
             **{key: column.elements for key, column in self.columns.items()}
         }
-
-    @property
-    def depth(self) -> int:
-        """
-        Reads the deepest entry's depth, the most slots one observation
-        reads.
-        """
-        return max(column.depth for column in self.columns.values())
 
     def begin(self, observation: Mapping[str, ndarray]):
         """
@@ -256,6 +256,13 @@ class Replay:
         )(arrays)
         self.pushed = arrays["pushed"].item()
 
+        slots      = flatnonzero(self.held)
+        self.first = 0
+        self.count = len(slots)
+        self.lower = int(slots.searchsorted((self.pushed - 1) % len(self.held)))
+        self.slots[:self.count - self.lower]           = slots[self.lower:]
+        self.slots[self.count - self.lower:self.count] = slots[:self.lower]
+
         for key, column in self.columns.items():
             column.elements = arrays[key]
 
@@ -264,7 +271,17 @@ class Replay:
         Writes one element of each entry into the oldest slot, releasing
         each transition whose observations read that slot.
         """
-        self.held.put(self.pushed + arange(self.depth), False, mode="wrap")
+        capacity = len(self.held)
+        expired  = (self.pushed + self.depth - 1) % capacity
+
+        # Each push advances the overwritten window by one. Only its far
+        # end can still hold a transition, the oldest in the queue.
+        if self.held[expired]:
+            self.held[expired] = False
+            self.first         = (self.first + 1) % capacity
+            self.count        -= 1
+
+        self.lower = min(self.lower, self.count) if self.pushed % capacity else 0
 
         for key, element in elements.items():
             self.columns[key].write(element, self.pushed % len(self.held))
@@ -276,7 +293,16 @@ class Replay:
         Draws `size` transitions uniformly with replacement from those held
         and moves them onto `device` as one batch.
         """
-        slots = self.generator.choice(flatnonzero(self.held), size)
+        if not self.count:
+            raise ValueError("cannot sample empty replay memory")
+
+        # The queue holds the slots in time order. Its last `lower` slots
+        # follow the wrap, so drawing those first preserves the physical
+        # order of flatnonzero(held) for each seeded draw.
+        ranks = self.generator.choice(self.count, size)
+        slots = self.slots[(self.first + (ranks - self.lower) % self.count) % len(
+            self.held
+        )]
 
         return Batch(
             actions    = as_tensor(self.actions[slots], device=device),
@@ -302,6 +328,9 @@ class Replay:
         """
         slot = (self.pushed - 1) % len(self.held)
 
+        self.slots[(self.first + self.count) % len(self.held)] = slot
+        self.count           += 1
+        self.lower           += 1
         self.actions[slot]    = action
         self.held[slot]       = True
         self.rewards[slot]    = reward

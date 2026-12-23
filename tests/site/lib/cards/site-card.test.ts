@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import TOWN             from '../../../../docs/.vitepress/lib/art/town.json' with { type: 'json' }
+import TOWN from '../../../../docs/.vitepress/lib/art/town.json' with { type: 'json' }
 import { drawSiteCard } from '../../../../docs/.vitepress/lib/cards/site-card.ts'
-import { IDENTITY }     from '../../../../docs/.vitepress/lib/identity/identity.ts'
-import { logoColors }   from '../../../../docs/.vitepress/lib/marks/logo.ts'
-import { FACTS }        from '../../common/facts.ts'
+import { IDENTITY } from '../../../../docs/.vitepress/lib/identity/identity.ts'
+import { logoColors } from '../../../../docs/.vitepress/lib/marks/logo.ts'
+import { FACTS } from '../../common/facts.ts'
 
 /**
  * Counts the times `part` occurs in `svg`.
  */
 const count = (svg: string, part: string): number => svg.split(part).length - 1
 
-describe.each(['dark', 'light'] as const)('drawSiteCard in the %s scheme', scheme => {
-  const svg        = drawSiteCard(FACTS, scheme)
+describe.each(['dark', 'light'] as const)('drawSiteCard in the %s scheme', (scheme) => {
+  const svg = drawSiteCard(FACTS, scheme)
   const { thirds } = logoColors(scheme)
 
   it('draws the card over Pallet Town', () => {
@@ -28,7 +28,7 @@ describe.each(['dark', 'light'] as const)('drawSiteCard in the %s scheme', schem
 
   it('fades the walk in thirds', () => {
     const halo = `stroke="${IDENTITY.tones[scheme].ground}" stroke-width="5" paint-order="stroke"`
-    expect(thirds.map(hex => count(svg, `fill="${hex}" ${halo}`))).toEqual([5, 4, 4])
+    expect(thirds.map((hex) => count(svg, `fill="${hex}" ${halo}`))).toEqual([5, 4, 4])
   })
 
   it('sets the R and the L in the newest third', () => {

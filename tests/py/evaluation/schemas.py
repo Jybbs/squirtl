@@ -14,7 +14,7 @@ from common.evaluation import outcome, played
 from pydantic          import ValidationError
 from pytest            import MonkeyPatch, approx, raises
 
-from squirtl.evaluation.schemas import Evaluation, EvaluationSettings
+from squirtl.evaluation.schemas import Evaluation, EvaluationProtocol, EvaluationSettings
 from squirtl.reward.schemas     import Event, Term
 
 
@@ -164,21 +164,28 @@ def test_the_argmax_episodes_read_as_an_evaluation_of_their_own():
 def test_the_sticky_episodes_read_as_an_evaluation_of_their_own():
     """
     Asserts that `sticky_play` reads the episodes `sticky` holds at the same
-    step and goal, exposing its share reaching the goal and mean steps to
-    it, and reads `None` where the evaluation holds none.
+    step and goal under the same network digest and protocol, exposing its
+    share reaching the goal and mean steps to it, and reads `None` where the
+    evaluation holds none.
     """
-    base   = played([0.0, 0.0], 100, goal=Event.EVENT_GOT_POKEDEX)
-    sticky = [
+    base     = played([0.0, 0.0], 100, goal=Event.EVENT_GOT_POKEDEX)
+    protocol = EvaluationProtocol(console="console", settings="settings")
+    sticky   = [
         outcome(0.5, length=40, terminated=True),
         outcome(0.0, length=100, terminated=False)
     ]
 
-    played_sticky = base.model_copy(update={"sticky": sticky}).sticky_play
+    played_sticky = base.model_copy(
+        update = {"model_digest": "digest", "protocol": protocol, "sticky": sticky}
+    ).sticky_play
 
     assert (
         played_sticky.goal, played_sticky.outcomes, played_sticky.step,
         played_sticky.argmax, played_sticky.sticky
     ) == (Event.EVENT_GOT_POKEDEX, sticky, 100, None, None)
+    assert (played_sticky.model_digest, played_sticky.protocol) == (
+        "digest", protocol
+    )
     assert (
         played_sticky.reached, played_sticky.steps, base.steps, base.sticky_play
     ) == (0.5, 40.0, None, None)

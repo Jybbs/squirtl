@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import * as results from '../../../../docs/.vitepress/lib/results/results.ts'
-import * as sticky  from '../../../../docs/.vitepress/lib/results/sticky.ts'
-import FIXTURE      from './fixtures/results.json' with { type: 'json' }
+import * as sticky from '../../../../docs/.vitepress/lib/results/sticky.ts'
+import FIXTURE from './fixtures/results.json' with { type: 'json' }
 
 /**
  * Seven runs across every agent and both starts, none carrying sticky plays.
@@ -14,21 +14,21 @@ const RESULTS = FIXTURE as unknown as results.Results
  */
 function replaceLast(run: results.Results['runs'][number], play: results.Sticky | null) {
   const scores = [...run.scores]
-  const last   = scores.at(-1)!
+  const last = scores.at(-1)!
   scores[scores.length - 1] = {
-    argmax  : last.argmax,
-    reached : last.reached,
-    reward  : last.reward,
-    step    : last.step,
-    sticky  : play
+    argmax: last.argmax,
+    reached: last.reached,
+    reward: last.reward,
+    step: last.step,
+    sticky: play
   }
   return {
-    agent      : run.agent,
-    baseline   : run.baseline,
-    curriculum : run.curriculum,
-    name       : run.name,
-    scores     : scores,
-    seed       : run.seed
+    agent: run.agent,
+    baseline: run.baseline,
+    curriculum: run.curriculum,
+    name: run.name,
+    scores: scores,
+    seed: run.seed
   }
 }
 
@@ -38,9 +38,9 @@ function replaceLast(run: results.Results['runs'][number], play: results.Sticky 
  */
 function withSticky(byName: Readonly<Record<string, results.Sticky | null>>): results.Results {
   return {
-    comparisons : RESULTS.comparisons,
-    random      : RESULTS.random,
-    runs        : RESULTS.runs.map(run => run.name in byName ? replaceLast(run, byName[run.name]!) : run)
+    comparisons: RESULTS.comparisons,
+    random: RESULTS.random,
+    runs: RESULTS.runs.map((run) => (run.name in byName ? replaceLast(run, byName[run.name]!) : run))
   }
 }
 
@@ -69,16 +69,16 @@ function allRecorded(): results.Results {
  */
 function noneReached(): results.Results {
   return {
-    comparisons : [RESULTS.comparisons[0]!],
-    random      : RESULTS.random,
-    runs        : [replaceLast(RESULTS.runs[0]!, { reached: 0, steps: null })]
+    comparisons: [RESULTS.comparisons[0]!],
+    random: RESULTS.random,
+    runs: [replaceLast(RESULTS.runs[0]!, { reached: 0, steps: null })]
   }
 }
 
 /**
  * Finds the first PPO bedroom run's name in `RESULTS`.
  */
-const FIRST_PPO_BEDROOM = RESULTS.runs.find(run => run.agent === 'ppo' && !run.curriculum)!.name
+const FIRST_PPO_BEDROOM = RESULTS.runs.find((run) => run.agent === 'ppo' && !run.curriculum)!.name
 
 describe('stickyOf', () => {
   it('returns null where no run is committed', () => {
@@ -88,23 +88,28 @@ describe('stickyOf', () => {
   it('reads runs recorded before sticky actions as lacking that play across every agent', () => {
     const laid = sticky.stickyOf(RESULTS)!
 
-    expect([laid.recorded, laid.runs, laid.lanes.map(lane => [lane.group.id, lane.reached, lane.steps])])
-      .toStrictEqual([
-        0, 7, [
-          ['dqn-bedroom', null, null],
-          ['ppo-bedroom', null, null],
-          ['ppo-curriculum', null, null],
-          ['pqn-bedroom', null, null],
-          ['pqn-curriculum', null, null]
-        ]
-      ])
+    expect([
+      laid.recorded,
+      laid.runs,
+      laid.lanes.map((lane) => [lane.group.id, lane.reached, lane.steps])
+    ]).toStrictEqual([
+      0,
+      7,
+      [
+        ['dqn-bedroom', null, null],
+        ['ppo-bedroom', null, null],
+        ['ppo-curriculum', null, null],
+        ['pqn-bedroom', null, null],
+        ['pqn-curriculum', null, null]
+      ]
+    ])
     expect(laid.takeaway.head).toBe('No committed run records the sticky-action play yet.')
   })
 
   it('aggregates sticky share and steps per group across every agent', () => {
     const laid = sticky.stickyOf(allRecorded())!
 
-    expect(laid.lanes.map(lane => [lane.group.id, lane.reached, lane.steps])).toStrictEqual([
+    expect(laid.lanes.map((lane) => [lane.group.id, lane.reached, lane.steps])).toStrictEqual([
       ['dqn-bedroom', 0, null],
       ['ppo-bedroom', 0.8, 510],
       ['ppo-curriculum', 0.8, 420],
@@ -124,15 +129,16 @@ describe('stickyOf', () => {
 describe('stickyOf’s takeaway', () => {
   it('picks the leading agent by share and breaks ties by fewer steps', () => {
     expect(sticky.stickyOf(allRecorded())!.takeaway).toStrictEqual({
-      head : 'PPO, curriculum reaches the goal in 80% of sticky-action episodes in 420 steps.',
-      says : 'Across all 7 committed runs, interquartile mean at each run’s last evaluation under '
-           + 'repeat probability 0.25.'
+      head: 'PPO, curriculum reaches the goal in 80% of sticky-action episodes in 420 steps.',
+      says:
+        'Across all 7 committed runs, interquartile mean at each run’s last evaluation under ' +
+        'repeat probability 0.25.'
     })
   })
 
   it('handles partial coverage where only some runs carry sticky plays', () => {
     const laid = sticky.stickyOf(withSticky({ [FIRST_PPO_BEDROOM]: { reached: 0.6, steps: 350.4 } }))!
-    const lane = laid.lanes.find(each => each.group.id === 'ppo-bedroom')!
+    const lane = laid.lanes.find((each) => each.group.id === 'ppo-bedroom')!
 
     expect([laid.recorded, laid.runs, lane.recorded, lane.reached, lane.steps]).toStrictEqual([
       1, 7, 1, 0.6, 350.4
@@ -143,9 +149,10 @@ describe('stickyOf’s takeaway', () => {
 
   it('reports when every recorded sticky play reaches no goal', () => {
     expect(sticky.stickyOf(noneReached())!.takeaway).toStrictEqual({
-      head : 'No agent reaches the goal under sticky actions at its last evaluation.',
-      says : 'Across all 1 committed run, every recorded sticky-action play at repeat probability '
-           + '0.25 ended without reaching the goal.'
+      head: 'No agent reaches the goal under sticky actions at its last evaluation.',
+      says:
+        'Across all 1 committed run, every recorded sticky-action play at repeat probability ' +
+        '0.25 ended without reaching the goal.'
     })
   })
 })

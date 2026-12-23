@@ -1,11 +1,11 @@
 import { clamp } from '@vueuse/core'
 
-import type { Term }    from '../game/episode.ts'
-import type { Flag }    from '../game/flags.ts'
-import { seeded }          from '../game/random.ts'
-import type * as rooms     from '../game/rooms.ts'
-import SETTINGS            from '../rendered/settings.json' with { type: 'json' }
-import { count }           from '../widgets/numbers.ts'
+import type { Term } from '../game/episode.ts'
+import type { Flag } from '../game/flags.ts'
+import { seeded } from '../game/random.ts'
+import type * as rooms from '../game/rooms.ts'
+import SETTINGS from '../rendered/settings.json' with { type: 'json' }
+import { count } from '../widgets/numbers.ts'
 import { type Row, TRACE } from './memory.ts'
 
 /**
@@ -16,12 +16,12 @@ import { type Row, TRACE } from './memory.ts'
  * window back, and the steps a window spans.
  */
 export interface Curriculum {
-  back       : readonly [number, number]
-  completion : number
-  forward    : readonly [number, number]
-  recent     : number
-  required   : number
-  window     : number
+  back: readonly [number, number]
+  completion: number
+  forward: readonly [number, number]
+  recent: number
+  required: number
+  window: number
 }
 
 /**
@@ -30,9 +30,9 @@ export interface Curriculum {
  * goal, and the term of the reward its flags pay.
  */
 export interface Segment {
-  end  : number
-  tag  : string
-  term : Term
+  end: number
+  tag: string
+  term: Term
 }
 
 /**
@@ -43,8 +43,8 @@ export interface Segment {
  * batch, after which its episodes start in the bedroom.
  */
 export interface Shown {
-  solved : boolean
-  start  : number
+  solved: boolean
+  start: number
 }
 
 /**
@@ -52,10 +52,10 @@ export interface Shown {
  * the game names it, with the first and last steps he stands there.
  */
 export interface Stretch {
-  first : number
-  last  : number
-  name  : string
-  place : rooms.Place
+  first: number
+  last: number
+  name: string
+  place: rooms.Place
 }
 
 /**
@@ -63,22 +63,22 @@ export interface Stretch {
  * last flag its press sets.
  */
 const TAGS: Readonly<Record<Flag, string>> = {
-  appeared : 'Oak stops Blue',
-  asked    : 'Oak asks Blue to choose',
-  followed : 'Blue follows Oak in',
-  starter  : 'Blue takes a starter'
+  appeared: 'Oak stops Blue',
+  asked: 'Oak asks Blue to choose',
+  followed: 'Blue follows Oak in',
+  starter: 'Blue takes a starter'
 }
 
 /**
  * The settings the drawing plays, the defaults the package declares.
  */
 export const CURRICULUM: Curriculum = {
-  back       : [SETTINGS.curriculum.back[0]!, SETTINGS.curriculum.back[1]!],
-  completion : SETTINGS.curriculum.completion,
-  forward    : [SETTINGS.curriculum.forward[0]!, SETTINGS.curriculum.forward[1]!],
-  recent     : SETTINGS.curriculum.recent,
-  required   : SETTINGS.curriculum.required,
-  window     : SETTINGS.curriculum.window
+  back: [SETTINGS.curriculum.back[0]!, SETTINGS.curriculum.back[1]!],
+  completion: SETTINGS.curriculum.completion,
+  forward: [SETTINGS.curriculum.forward[0]!, SETTINGS.curriculum.forward[1]!],
+  recent: SETTINGS.curriculum.recent,
+  required: SETTINGS.curriculum.required,
+  window: SETTINGS.curriculum.window
 }
 
 /**
@@ -91,10 +91,10 @@ export const TIMING = { replay: 1100, rest: 2200 } as const
  * The places of the recording, each named as the game names it.
  */
 const NAMES: Readonly<Record<rooms.Place, string>> = {
-  bedroom : 'Bedroom',
-  house   : 'House',
-  lab     : 'Oak’s Lab',
-  pallet  : 'Pallet Town'
+  bedroom: 'Bedroom',
+  house: 'House',
+  lab: 'Oak’s Lab',
+  pallet: 'Pallet Town'
 }
 
 /**
@@ -106,7 +106,7 @@ const NAMES: Readonly<Record<rooms.Place, string>> = {
 function segmentsOf(trace: readonly Row[] = TRACE): Segment[] {
   const seen = new Set<Flag>()
   return trace.flatMap((row, n) => {
-    const fresh = [...row.flags].filter(flag => !seen.has(flag))
+    const fresh = [...row.flags].filter((flag) => !seen.has(flag))
     for (const flag of fresh) seen.add(flag)
     return fresh.length > 0
       ? [{ end: n - 1, tag: TAGS[fresh.at(-1)!], term: fresh.includes('starter') ? 'goal' : 'milestone' }]
@@ -137,34 +137,38 @@ export const odds = (left: number, batch: number): number =>
  *   What each batch shows of each segment.
  */
 export function runOf(
-  curriculum : Curriculum         = CURRICULUM,
-  segments   : readonly Segment[] = SEGMENTS,
-  seed       : number             = 34
+  curriculum: Curriculum = CURRICULUM,
+  segments: readonly Segment[] = SEGMENTS,
+  seed: number = 34
 ): Shown[][] {
-  const random  = seeded(seed)
-  const draw    = ([low, high]: readonly [number, number]) => low + random() * (high - low)
-  const stride  = (range: readonly [number, number]) => Math.round(draw(range) * curriculum.window)
-  const windows = segments.map(segment => ({ latest: segment.end, solved: false }))
+  const random = seeded(seed)
+  const draw = ([low, high]: readonly [number, number]) => low + random() * (high - low)
+  const stride = (range: readonly [number, number]) => Math.round(draw(range) * curriculum.window)
+  const windows = segments.map((segment) => ({ latest: segment.end, solved: false }))
   const batches: Shown[][] = []
 
-  for (let b = 0; !windows.every(window => window.solved); b++) {
-    batches.push(segments.map((segment, k) => {
-      const window = windows[k]!
-      const low    = Math.max(0, window.latest - curriculum.window)
-      if (window.solved) return { solved: true, start: 0 }
-      const tries = Array.from({ length: curriculum.recent }, () => {
-        const start = Math.round(low + random() * (window.latest - low))
-        return { start, won: random() < odds(segment.end - start, b) }
+  for (let b = 0; !windows.every((window) => window.solved); b++) {
+    batches.push(
+      segments.map((segment, k) => {
+        const window = windows[k]!
+        const low = Math.max(0, window.latest - curriculum.window)
+        if (window.solved) return { solved: true, start: 0 }
+        const tries = Array.from({ length: curriculum.recent }, () => {
+          const start = Math.round(low + random() * (window.latest - low))
+          return { start, won: random() < odds(segment.end - start, b) }
+        })
+        const share = tries.filter((each) => each.won).length / tries.length
+        const won = share >= curriculum.required
+        if (window.latest === 0 && share >= curriculum.completion) window.solved = true
+        else if (won) window.latest = Math.max(0, window.latest - stride(curriculum.back))
+        else window.latest = Math.min(segment.end, window.latest + stride(curriculum.forward))
+        const miss = (each: { won: boolean }) => Number(each.won !== won)
+        const shown = tries.toSorted(
+          (left, right) => miss(left) - miss(right) || left.start - right.start
+        )[0]!
+        return { solved: false, start: shown.start }
       })
-      const share = tries.filter(each => each.won).length / tries.length
-      const won   = share >= curriculum.required
-      if (window.latest === 0 && share >= curriculum.completion) window.solved = true
-      else if (won) window.latest = Math.max(0, window.latest - stride(curriculum.back))
-      else window.latest = Math.min(segment.end, window.latest + stride(curriculum.forward))
-      const miss  = (each: { won: boolean }) => Number(each.won !== won)
-      const shown = tries.toSorted((left, right) => miss(left) - miss(right) || left.start - right.start)[0]!
-      return { solved: false, start: shown.start }
-    }))
+    )
   }
 
   return batches
@@ -180,8 +184,8 @@ export const LAST = TRACE.length - 1
  * The places of the recording, each with the steps Blue stands in it.
  */
 export const STRETCHES: readonly Stretch[] = (Object.keys(NAMES) as rooms.Place[])
-  .map(place => {
-    const steps = TRACE.flatMap((row, n) => row.place === place ? [n] : [])
+  .map((place) => {
+    const steps = TRACE.flatMap((row, n) => (row.place === place ? [n] : []))
     return { first: steps[0]!, last: steps.at(-1)!, name: NAMES[place], place }
   })
   .toSorted((left, right) => left.first - right.first)
@@ -201,7 +205,7 @@ export const batchName = (b: number): string => `Batch ${count(b + 1)} of ${coun
  * Describes batch `b` for a screen reader, with the segments solved by its end.
  */
 export function describe(b: number): string {
-  const solved = RUN[b + 1]?.filter(each => each.solved).length ?? SEGMENTS.length
+  const solved = RUN[b + 1]?.filter((each) => each.solved).length ?? SEGMENTS.length
   return `${batchName(b)}, ${count(solved)} of ${count(SEGMENTS.length)} segments solved`
 }
 

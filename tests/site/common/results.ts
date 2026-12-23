@@ -6,14 +6,16 @@ import { vi } from 'vitest'
  */
 const held = vi.hoisted(() => ({ runs: false }))
 
-vi.mock('../../../docs/.vitepress/lib/results/results.ts', async original => {
-  const module  = await original<typeof import('../../../docs/.vitepress/lib/results/results.ts')>()
+vi.mock('../../../docs/.vitepress/lib/results/results.ts', async (original) => {
+  const module = await original<typeof import('../../../docs/.vitepress/lib/results/results.ts')>()
   const fixture = await import('../lib/results/fixtures/results.json')
-  const none    = { comparisons: [], random: null, runs: [] }
-  const shown   = () => (held.runs ? fixture.default : none) as unknown as typeof module.COMMITTED
+  const none = { comparisons: [], random: null, runs: [] }
+  const shown = () => (held.runs ? fixture.default : none) as unknown as typeof module.COMMITTED
   return {
     ...module,
-    get COMMITTED() { return shown() },
+    get COMMITTED() {
+      return shown()
+    },
     groupsOf: (results = shown()) => module.groupsOf(results)
   }
 })

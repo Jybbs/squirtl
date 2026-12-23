@@ -14,6 +14,7 @@ on:
       - .mise/bunfig.toml
       - .mise/config.toml
       - .mise/mise.lock
+      - .mise/tasks/gha/reuse.py
       - .mise/tasks/py/coverage
       - .mise/tasks/site/**
       - bun.lock
@@ -34,6 +35,7 @@ concurrency:
 jobs:
   press:
     name            : 💾 Press
+    permissions     : { actions: read, contents: read }
     runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15
 
@@ -45,13 +47,19 @@ jobs:
 
       - name : Provision the tools and the caches the suite's and the site's tasks read
         uses : $/.github/actions/provision
-        with : { caches: uv, tools: bun lychee node python uv }
+        with : { caches: bun uv, tools: bun lychee node python taplo uv }
+
+      - name : mise run gha:reuse
+        id   : reuse
+        env  : { GH_TOKEN: "${{ github.token }}" }
+        run  : mise run gha:reuse
 
       - name : mise run py:coverage
+        if   : steps.reuse.outputs.reused != 'true'
         run  : mise run py:coverage
 
-      - name : "mise run site:press ::: site:links"
-        run  : "mise run site:press ::: site:links"
+      - name : mise run site:links
+        run  : mise run site:links
 
       - name : Upload the built site
         uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

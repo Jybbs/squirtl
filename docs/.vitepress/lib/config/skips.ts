@@ -5,15 +5,23 @@ import type { Reporter, Vitest } from 'vitest/node'
  * selected case calling `ctx.skip()` records an attempt even on a filtered run.
  */
 export const failSkips = (): Reporter => {
-  let vitest  : Vitest
+  let vitest: Vitest
   let partial = false
   return {
-    onInit(context) { vitest = context },
+    onInit(context) {
+      vitest = context
+    },
     onTestRunStart(specifications) {
-      partial = Boolean(vitest.getGlobalTestNamePattern() || vitest.config.tagsFilter?.length)
-        || specifications.some(spec =>
-          spec.testLines?.length || spec.testNamePattern || spec.testIds?.length || spec.testNames?.length
-          || spec.testTagsFilter?.length)
+      partial =
+        Boolean(vitest.getGlobalTestNamePattern() || vitest.config.tagsFilter?.length) ||
+        specifications.some(
+          (spec) =>
+            spec.testLines?.length ||
+            spec.testNamePattern ||
+            spec.testIds?.length ||
+            spec.testNames?.length ||
+            spec.testTagsFilter?.length
+        )
     },
     onTestCaseResult(testCase) {
       if (testCase.result().state === 'skipped' && (!partial || testCase.attempts().length > 0)) {

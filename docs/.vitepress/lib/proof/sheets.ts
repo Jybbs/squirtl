@@ -1,10 +1,10 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { compile } from '@tailwindcss/node'
 import { Scanner } from '@tailwindcss/oxide'
 
-import { docsDir }  from '../config/paths.ts'
+import { docsDir } from '../config/paths.ts'
 import { literals } from './literals.ts'
 
 /**
@@ -13,9 +13,9 @@ import { literals } from './literals.ts'
  * it from the identity.
  */
 export interface Sheet {
-  css         : string
-  handwritten : boolean
-  name        : string
+  css: string
+  handwritten: boolean
+  name: string
 }
 
 /**
@@ -24,16 +24,17 @@ export interface Sheet {
  * and each other sheet under `theme/styles/`.
  */
 export async function siteSheets(metaUrl: string): Promise<Sheet[]> {
-  const styles   = path.join(docsDir(metaUrl), '.vitepress', 'theme', 'styles')
-  const entry    = fs.readFileSync(path.join(styles, 'site.css'), 'utf8')
+  const styles = path.join(docsDir(metaUrl), '.vitepress', 'theme', 'styles')
+  const entry = fs.readFileSync(path.join(styles, 'site.css'), 'utf8')
   const compiler = await compile(entry, { base: styles, onDependency: () => {} })
-  const scanner  = new Scanner({ sources: compiler.sources })
-  const others   = fs.globSync('**/*.css', { cwd: styles, exclude: ['site.css'] })
+  const scanner = new Scanner({ sources: compiler.sources })
+  const others = fs
+    .globSync('**/*.css', { cwd: styles, exclude: ['site.css'] })
     .toSorted()
-    .map(file => ({
-      css         : fs.readFileSync(path.join(styles, file), 'utf8'),
-      handwritten : true,
-      name        : `theme/styles/${file}`
+    .map((file) => ({
+      css: fs.readFileSync(path.join(styles, file), 'utf8'),
+      handwritten: true,
+      name: `theme/styles/${file}`
     }))
 
   return [{ css: compiler.build(scanner.scan()), handwritten: false, name: 'the utilities' }, ...others]
@@ -48,7 +49,8 @@ export async function siteSheets(metaUrl: string): Promise<Sheet[]> {
  */
 export function prove(sheets: readonly Sheet[]): number {
   const found = sheets.flatMap(({ css, handwritten, name }) =>
-    literals(css, handwritten).map(declaration => `${name} sets ${declaration}`))
+    literals(css, handwritten).map((declaration) => `${name} sets ${declaration}`)
+  )
   for (const each of found) console.error(`${each}, which no theme variable supplies`)
   return found.length > 0 ? 1 : 0
 }

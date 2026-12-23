@@ -75,7 +75,6 @@ class Novelty:
             )
 
         self.device     = agent.device
-        self.executor   = ThreadPoolExecutor(1, "novelty")
         self.normalizer = RunningMeanStd(shape=space.shape[1:])
         self.optimizer  = Adam(self.predictor.parameters(), lr=settings.learning_rate)
         self.pending: list[tuple[ndarray, ndarray]] = []
@@ -84,7 +83,8 @@ class Novelty:
         self.settings = settings
         self.shape    = space.shape
         self.training: list[Future[float]] | None = None
-        self.updates = 0
+        self.updates  = 0
+        self.executor = ThreadPoolExecutor(1, "novelty")
 
     @property
     def arrays(self) -> dict[str, ndarray]:
@@ -153,8 +153,9 @@ class Novelty:
         Measures the squared error of `predictor` against the target on
         each stack of `frames`, a `(batch, depth, height, width)` tensor
         of `uint8`, after normalizing each pixel by the running statistics
-        `normalizer` holds and clipping it, the stacks laid out in the
-        `channels_last` memory format the convolutions hold.
+        `normalizer` holds, flooring the deviation at 1e-8 and clipping the
+        result, the stacks laid out in the `channels_last` memory format the
+        convolutions hold.
 
         Returns:
             A `(batch,)` tensor.
@@ -164,7 +165,7 @@ class Novelty:
             for values in (normalizer.mean, normalizer.var ** 0.5)
         )
         inputs = (
-            ((frames.to(float32) - mean) / deviation)
+            ((frames.to(float32) - mean) / deviation.clamp_min(1e-8))
             .clamp(-5, 5)
             .contiguous(memory_format=channels_last)
         )

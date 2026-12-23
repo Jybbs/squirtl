@@ -1,6 +1,6 @@
+import { useDevicePixelRatio, useEventListener, useResizeObserver } from '@vueuse/core'
 import type { Router } from 'vitepress'
-
-import { nextTick } from 'vue'
+import { effectScope, nextTick, onScopeDispose, watch } from 'vue'
 
 /**
  * Reads the pixels an inline `left` or `top` holds, an unset one reading as 0.
@@ -26,11 +26,11 @@ export function followFootnotes(root: Document) {
     }
   }
 
-  root.addEventListener('click', event => {
-    const links  = '.footnote-ref a[href], .footnote-backref'
-    const link   = (event.target as Element).closest<HTMLAnchorElement>(links)
-    const target = link
-      && root.querySelector<HTMLElement>(`#${CSS.escape(decodeURIComponent(link.hash.slice(1)))}`)
+  return useEventListener(root, 'click', (event) => {
+    const links = '.footnote-ref a[href], .footnote-backref'
+    const link = (event.target as Element).closest<HTMLAnchorElement>(links)
+    const target =
+      link && root.querySelector<HTMLElement>(`#${CSS.escape(decodeURIComponent(link.hash.slice(1)))}`)
     if (!target) return
 
     clear()
@@ -59,19 +59,19 @@ export function followFootnotes(root: Document) {
  */
 export function snapFootnotes(root: Document) {
   const ratio = root.defaultView!.devicePixelRatio || 1
-  const off   = (value: number) => Math.round(value * ratio) / ratio - value
+  const off = (value: number) => Math.round(value * ratio) / ratio - value
 
   for (const selector of ['.footnote-snap', '.footnote-run, .footnote-backref']) {
-    const moves = [...root.querySelectorAll<HTMLElement>(selector)].flatMap(item => {
+    const moves = [...root.querySelectorAll<HTMLElement>(selector)].flatMap((item) => {
       const probe = item.matches('.footnote-snap') ? item : item.querySelector('.footnote-tile, svg')
-      const box   = probe?.getBoundingClientRect()
+      const box = probe?.getBoundingClientRect()
       if (!box?.width) return []
       return [[item, offset(item.style.left) + off(box.left), offset(item.style.top) + off(box.top)] as const]
     })
 
     for (const [item, left, top] of moves) {
       item.style.left = `${left}px`
-      item.style.top  = `${top}px`
+      item.style.top = `${top}px`
     }
   }
 }
@@ -82,23 +82,31 @@ export function snapFootnotes(root: Document) {
  * route `router` reaches, keeping whatever hook the router already runs.
  */
 export function watchFootnotes(router: Pick<Router, 'onAfterRouteChange'>, root: Document) {
-  const view  = root.defaultView!
+  const scope = effectScope()
+  const view = root.defaultView!
   const after = router.onAfterRouteChange
-  const snap  = () => snapFootnotes(root)
-  const watchRatio = () => {
-    view.matchMedia(`(resolution: ${view.devicePixelRatio || 1}dppx)`).addEventListener('change', () => {
-      snap()
-      watchRatio()
-    }, { once: true })
+  const snap = () => {
+    if (scope.active) snapFootnotes(root)
   }
 
-  followFootnotes(root)
-  new view.ResizeObserver(snap).observe(root.documentElement)
-  root.fonts?.addEventListener('loadingdone', snap)
-  watchRatio()
+  scope.run(() => {
+    followFootnotes(root)
+    useResizeObserver(root.documentElement, snap, { window: view })
+    if (root.fonts) useEventListener(root.fonts, 'loadingdone', snap)
 
-  router.onAfterRouteChange = async to => {
-    await after?.(to)
-    await nextTick(snap)
-  }
+    const { pixelRatio } = useDevicePixelRatio({ window: view })
+    watch(pixelRatio, snap)
+
+    const changed = async (to: string) => {
+      await after?.(to)
+      await nextTick(snap)
+    }
+
+    router.onAfterRouteChange = changed
+    onScopeDispose(() => {
+      if (router.onAfterRouteChange === changed) router.onAfterRouteChange = after
+    })
+  })
+
+  return () => scope.stop()
 }

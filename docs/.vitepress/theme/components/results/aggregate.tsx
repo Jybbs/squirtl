@@ -1,13 +1,13 @@
 import { type Ref, type VNode, defineComponent, ref } from 'vue'
 
-import { IDENTITY }                             from '../../../lib/identity/identity.ts'
-import * as aggregateColumns                    from '../../../lib/results/aggregate-columns.ts'
+import { IDENTITY } from '../../../lib/identity/identity.ts'
+import * as aggregateColumns from '../../../lib/results/aggregate-columns.ts'
 import { type Seeds, committedSeeds, useSeeds } from '../../../lib/results/aggregate-switches.ts'
-import * as aggregate                           from '../../../lib/results/aggregate.ts'
-import { useMotion }                            from '../../../lib/widgets/motion.ts'
-import { useDrawnWidth }                        from '../../../lib/widgets/width.ts'
-import { LABEL, LIST }                          from '../kit/widget.ts'
-import { type Plot, WIDTH, drawPlot }           from './aggregate-columns.tsx'
+import * as aggregate from '../../../lib/results/aggregate.ts'
+import { useMotion } from '../../../lib/widgets/motion.ts'
+import { useDrawnWidth } from '../../../lib/widgets/width.ts'
+import { LABEL, LIST } from '../kit/widget.ts'
+import { type Plot, WIDTH, drawPlot } from './aggregate-columns.tsx'
 
 /**
  * The classes of the widget's parts: one column laid over the plot and the
@@ -16,18 +16,20 @@ import { type Plot, WIDTH, drawPlot }           from './aggregate-columns.tsx'
  * holding them.
  */
 const PARTS = {
-  column   : 'focus-ring block size-full cursor-pointer rounded-1 border-0 bg-transparent p-0 '
-           + 'transition-colors data-[state=on]:bg-lift',
-  columns  : [LIST, 'absolute inset-y-0 right-0 grid auto-cols-fr grid-flow-col'],
-  drawing  : 'pointer-events-none absolute inset-0',
-  layout   : 'grid gap-x-6 gap-y-3 @sm:grid-cols-4',
-  plot     : 'relative h-race-plot @sm:col-span-3',
-  seed     : 'font-code text-label leading-snug font-semibold tracking-caps whitespace-nowrap uppercase',
-  side     : 'grid content-start gap-2',
-  switch   : 'focus-ring grid w-full justify-items-center rounded-1 border-hairline border-rule bg-lift '
-           + 'px-2 py-1 text-quiet transition-colors motion-reduce:transition-none '
-           + 'data-[state=on]:border-ink data-[state=on]:text-ink',
-  switches : [LIST, 'grid grid-cols-3 gap-2 sm:grid-cols-5 @sm:grid-cols-1 @sm:content-start']
+  column:
+    'focus-ring block size-full cursor-pointer rounded-1 border-0 bg-transparent p-0 ' +
+    'transition-colors data-[state=on]:bg-lift',
+  columns: [LIST, 'absolute inset-y-0 right-0 grid auto-cols-fr grid-flow-col'],
+  drawing: 'pointer-events-none absolute inset-0',
+  layout: 'grid gap-x-6 gap-y-3 @sm:grid-cols-4',
+  plot: 'relative h-race-plot @sm:col-span-3',
+  seed: 'font-code text-label leading-snug font-semibold tracking-caps whitespace-nowrap uppercase',
+  side: 'grid content-start gap-2',
+  switch:
+    'focus-ring grid w-full justify-items-center rounded-1 border-hairline border-rule bg-lift ' +
+    'px-2 py-1 text-quiet transition-colors motion-reduce:transition-none ' +
+    'data-[state=on]:border-ink data-[state=on]:text-ink',
+  switches: [LIST, 'grid grid-cols-3 gap-2 sm:grid-cols-5 @sm:grid-cols-1 @sm:content-start']
 }
 
 /**
@@ -37,14 +39,14 @@ const PARTS = {
  * reader reads them.
  */
 function drawColumns(
-  aggregates : readonly aggregate.Aggregate[],
-  drawn      : Plot,
-  opening    : ReturnType<typeof aggregateColumns.useOpen>,
-  plot       : Ref<HTMLElement | undefined>,
-  width      : number
+  aggregates: readonly aggregate.Aggregate[],
+  drawn: Plot,
+  opening: ReturnType<typeof aggregateColumns.useOpen>,
+  plot: Ref<HTMLElement | undefined>,
+  width: number
 ): VNode {
   const picked = opening.picked.value
-  const spoken = aggregates.map(each => aggregate.spokenOf(each)).join('. ')
+  const spoken = aggregates.map((each) => aggregate.spokenOf(each)).join('. ')
   return (
     <div class={PARTS.plot} onPointerleave={opening.leave} onPointermove={opening.point} ref={plot}>
       <ul
@@ -90,7 +92,9 @@ function drawSeeds({ flipped, press, seeds, switches }: Seeds): VNode {
               {...switches.item(`${seed}`)}
               {...press}
               class={PARTS.switch}
-              ref={(el: unknown) => { flipped[k] = el as Element | null }}
+              ref={(el: unknown) => {
+                flipped[k] = el as Element | null
+              }}
               type="button"
             >
               <span class={PARTS.seed}>{`Seed ${seed}`}</span>
@@ -119,38 +123,37 @@ function drawSeeds({ flipped, press, seeds, switches }: Seeds): VNode {
  * switching its seed. Nothing is drawn until a run is committed.
  */
 export const ResultsAggregate = defineComponent({
-  name  : 'ResultsAggregate',
-  setup : () => {
+  name: 'ResultsAggregate',
+  setup: () => {
     const aggregates = aggregate.aggregatesOf()
     if (aggregates.length === 0) return () => null
 
-    const plot    = ref<HTMLElement>()
-    const whole   = ref<HTMLElement>()
-    const across  = useDrawnWidth(whole, 0)
-    const width   = useDrawnWidth(plot, 240)
-    const motion  = useMotion()
-    const kept    = useSeeds(
-      aggregateColumns.MOVE.rock,
-      () => across.value >= IDENTITY.lengths.breakpoints.sm ? 'vertical' : 'horizontal'
+    const plot = ref<HTMLElement>()
+    const whole = ref<HTMLElement>()
+    const across = useDrawnWidth(whole, 0)
+    const width = useDrawnWidth(plot, 240)
+    const motion = useMotion()
+    const kept = useSeeds(aggregateColumns.MOVE.rock, () =>
+      across.value >= IDENTITY.lengths.breakpoints.sm ? 'vertical' : 'horizontal'
     )
     const opening = aggregateColumns.useOpen(plot, aggregates.length, WIDTH.scale)
-    const shown   = aggregateColumns.useColumns(aggregates, kept.seeds)
-    const means   = () => shown.columns.value.map(({ estimate }) => estimate.value)
-    const balls   = aggregateColumns.useLanding(means)
-    const band    = aggregateColumns.useLanding(() => [shown.random.value.value], aggregateColumns.SETTLE)
-    const popped  = aggregateColumns.useSwitched(() => kept.seeds.value)
+    const shown = aggregateColumns.useColumns(aggregates, kept.seeds)
+    const means = () => shown.columns.value.map(({ estimate }) => estimate.value)
+    const balls = aggregateColumns.useLanding(means)
+    const band = aggregateColumns.useLanding(() => [shown.random.value.value], aggregateColumns.SETTLE)
+    const popped = aggregateColumns.useSwitched(() => kept.seeds.value)
 
     return () => {
       const drawn: Plot = {
-        balls   : balls,
-        band    : band,
-        columns : shown.columns.value,
-        open    : opening.open.value,
-        popped  : popped,
-        random  : shown.random.value,
-        seeds   : kept.seeds.value,
-        still   : !motion.value,
-        toggle  : kept.toggle
+        balls: balls,
+        band: band,
+        columns: shown.columns.value,
+        open: opening.open.value,
+        popped: popped,
+        random: shown.random.value,
+        seeds: kept.seeds.value,
+        still: !motion.value,
+        toggle: kept.toggle
       }
       return (
         <div class="@container" ref={whole}>

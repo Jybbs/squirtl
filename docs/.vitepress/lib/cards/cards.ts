@@ -1,8 +1,8 @@
 import type { PageData } from 'vitepress'
 
-import type { ProjectFacts }     from '../config/manifest.ts'
-import { sectionOf }             from '../config/sections.ts'
-import { dotText, layout }       from '../drawing/dots.ts'
+import type { ProjectFacts } from '../config/manifest.ts'
+import { sectionOf } from '../config/sections.ts'
+import { dotText, layout } from '../drawing/dots.ts'
 import { IDENTITY, type Scheme } from '../identity/identity.ts'
 
 /**
@@ -28,21 +28,21 @@ type Face = keyof typeof IDENTITY.faces
  * each character.
  */
 interface Lettering {
-  fill     : string
-  size     : number
-  x        : number
-  y        : number
-  face?    : Face
-  italic?  : boolean
-  spacing? : number
+  fill: string
+  size: number
+  x: number
+  y: number
+  face?: Face
+  italic?: boolean
+  spacing?: number
 }
 
 /**
  * A point on a card, in the card's pixels.
  */
 export interface Point {
-  x : number
-  y : number
+  x: number
+  y: number
 }
 
 /**
@@ -63,12 +63,12 @@ export const CARD = { height: 630, width: 1200 } as const
  * naming the host.
  */
 const EDITION = {
-  frames  : { corners: [6, 3], inset: 7, strokes: [2, 1] },
-  height  : 92,
-  pad     : 24,
-  rule    : { gap: 10, height: 48 },
-  version : { baseline: 60, cell: 4.4 },
-  words   : { baseline: 55, gap: 22, size: 24 }
+  frames: { corners: [6, 3], inset: 7, strokes: [2, 1] },
+  height: 92,
+  pad: 24,
+  rule: { gap: 10, height: 48 },
+  version: { baseline: 60, cell: 4.4 },
+  words: { baseline: 55, gap: 22, size: 24 }
 }
 
 /**
@@ -121,23 +121,25 @@ export function drawPlate(facts: Edition, scheme: Scheme): string {
   const { frames, height, pad, rule, version, words } = EDITION
   const { ink, quiet } = IDENTITY.tones[scheme]
   const [outer, inner] = frames.corners as [number, number]
-  const [thick, thin]  = frames.strokes as [number, number]
-  const { inset: x }   = MARGIN
-  const host           = `Edition · ${facts.host}`
-  const named          = Math.ceil(codeWidth(host, words.size, IDENTITY.lengths.track))
-  const figure         = layout(facts.version).width * version.cell
-  const width          = 2 * pad + figure + words.gap + named
-  const left           = x + pad + figure
+  const [thick, thin] = frames.strokes as [number, number]
+  const { inset: x } = MARGIN
+  const host = `Edition · ${facts.host}`
+  const named = Math.ceil(codeWidth(host, words.size, IDENTITY.lengths.track))
+  const figure = layout(facts.version).width * version.cell
+  const width = 2 * pad + figure + words.gap + named
+  const left = x + pad + figure
 
-  return `<rect x="${x}" y="${plateTop}" width="${width}" height="${height}" rx="${outer}" fill="none" `
-       + `stroke="${quiet}" stroke-width="${thick}"/>`
-       + `<rect x="${x + frames.inset}" y="${plateTop + frames.inset}" width="${width - 2 * frames.inset}" `
-       + `height="${height - 2 * frames.inset}" rx="${inner}" fill="none" stroke="${quiet}" `
-       + `stroke-width="${thin}"/>`
-       + dotText(facts.version, { cell: version.cell, fill: ink, x: x + pad, y: plateTop + version.baseline })
-       + `<rect x="${left + rule.gap}" y="${plateTop + (height - rule.height) / 2}" width="1" `
-       + `height="${rule.height}" fill="${quiet}"/>`
-       + setCaps(host, { fill: ink, size: words.size, x: left + words.gap, y: plateTop + words.baseline })
+  return (
+    `<rect x="${x}" y="${plateTop}" width="${width}" height="${height}" rx="${outer}" fill="none" ` +
+    `stroke="${quiet}" stroke-width="${thick}"/>` +
+    `<rect x="${x + frames.inset}" y="${plateTop + frames.inset}" width="${width - 2 * frames.inset}" ` +
+    `height="${height - 2 * frames.inset}" rx="${inner}" fill="none" stroke="${quiet}" ` +
+    `stroke-width="${thin}"/>` +
+    dotText(facts.version, { cell: version.cell, fill: ink, x: x + pad, y: plateTop + version.baseline }) +
+    `<rect x="${left + rule.gap}" y="${plateTop + (height - rule.height) / 2}" width="1" ` +
+    `height="${rule.height}" fill="${quiet}"/>` +
+    setCaps(host, { fill: ink, size: words.size, x: left + words.gap, y: plateTop + words.baseline })
+  )
 }
 
 /**
@@ -146,7 +148,7 @@ export function drawPlate(facts: Edition, scheme: Scheme): string {
  * dots reach past the text's cells.
  */
 export function fitCell(text: string, most: number, room: number): number {
-  return Math.min(most, Math.floor(10 * room / (layout(text).width + 0.2)) / 10)
+  return Math.min(most, Math.floor((10 * room) / (layout(text).width + 0.2)) / 10)
 }
 
 /**
@@ -164,12 +166,14 @@ export function setCaps(text: string, lettering: Omit<Lettering, 'face' | 'itali
  */
 export function setLine(text: string, lettering: Lettering): string {
   const { face = 'body', fill, italic = false, size, spacing, x, y } = lettering
-  const escaped = text.replaceAll(/[&<>]/gu, char => ENTITIES[char as keyof typeof ENTITIES])
-  const slant   = italic ? ' font-style="italic"' : ''
+  const escaped = text.replaceAll(/[&<>]/gu, (char) => ENTITIES[char as keyof typeof ENTITIES])
+  const slant = italic ? ' font-style="italic"' : ''
   const tracked = spacing ? ` letter-spacing="${spacing.toFixed(1)}"` : ''
 
-  return `<text x="${x}" y="${y}" font-family="${IDENTITY.faces[face].stack}" font-size="${size}" `
-       + `fill="${fill}"${slant}${tracked}>${escaped}</text>`
+  return (
+    `<text x="${x}" y="${y}" font-family="${IDENTITY.faces[face].stack}" font-size="${size}" ` +
+    `fill="${fill}"${slant}${tracked}>${escaped}</text>`
+  )
 }
 
 /**
@@ -178,13 +182,18 @@ export function setLine(text: string, lettering: Lettering): string {
  * word whole on the first line.
  */
 export function splitInTwo(text: string): [string, string] {
-  const words  = text.split(' ')
+  const words = text.split(' ')
   const halves = (at: number): [string, string] => [words.slice(0, at).join(' '), words.slice(at).join(' ')]
-  const gap    = (at: number): number => {
+  const gap = (at: number): number => {
     const [first, second] = halves(at)
     return Math.abs(first.length - second.length)
   }
-  return halves(words.keys().drop(1).reduce((best, at) => gap(at) < gap(best) ? at : best, words.length))
+  return halves(
+    words
+      .keys()
+      .drop(1)
+      .reduce((best, at) => (gap(at) < gap(best) ? at : best), words.length)
+  )
 }
 
 /**
@@ -193,7 +202,9 @@ export function splitInTwo(text: string): [string, string] {
  */
 export function wrapCard(body: string, scheme: Scheme): string {
   const { height, width } = CARD
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" `
-       + `viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" `
-       + `fill="${IDENTITY.tones[scheme].ground}"/>${body}</svg>`
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
+    `viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" ` +
+    `fill="${IDENTITY.tones[scheme].ground}"/>${body}</svg>`
+  )
 }
