@@ -50,12 +50,13 @@ def made(cartridge: Cartridge) -> Iterator[Callable[..., Env]]:
 def following(timed: Cartridge) -> Iterator[Callable[..., Env]]:
     """
     Builds a factory making the environment on PyBoy from `timed` along
-    one demonstration of 13 idle presses at a `timer_div` of 0, or one
-    of each of the presses it is given, each step advancing 64 frames, so
-    the presses at steps 4, 8, and 12 set the cartridge's flags, the last
-    reaching the starter, each episode ending at the starter by default, any
-    further keyword a field of `EnvironmentSettings` to set in its place,
-    and closing each with the test.
+    one demonstration of 13 idle presses, or one of each of the presses it
+    is given, each at a `timer_div` of its place among them counted from
+    0 and each step advancing 64 frames, so the presses at steps 4, 8,
+    and 12 set the cartridge's flags, the last reaching the starter, each
+    episode ending at the starter by default, any further keyword a field
+    of `EnvironmentSettings` to set in its place, and closing each with
+    the test.
     """
     with ExitStack() as stack:
 
@@ -75,8 +76,8 @@ def following(timed: Cartridge) -> Iterator[Callable[..., Env]]:
                     EnvironmentSettings(frames_per_step=64, **environment),
                     RewardSettings(),
                     tuple(
-                        Recording(presses=each, timer_div=0)
-                        for each in presses or (bytes(13),)
+                        Recording(presses=each, timer_div=number)
+                        for number, each in enumerate(presses or (bytes(13),))
                     ),
                     tolerance
                 ).make()

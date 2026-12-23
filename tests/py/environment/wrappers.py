@@ -281,16 +281,33 @@ def test_a_demonstration_keeps_each_state_compressed_through_zstd(
     assert max(map(len, states)) < min(sizes) // 10
 
 
-def test_a_later_demonstration_short_of_the_goal_is_refused(
-    following: Callable[..., Env]
+@mark.parametrize(
+    ("presses", "message"),
+    [
+        param(
+            bytes(12),
+            "demonstration 2's 12 presses never set EVENT_GOT_STARTER",
+            id = "short-of-the-goal"
+        ),
+        param(
+            bytes(14),
+            "demonstration 2 sets EVENT_GOT_STARTER at its press on step 12, ",
+            id = "past-it"
+        )
+    ]
+)
+def test_a_later_demonstration_missing_the_goal_is_refused_by_its_number(
+    following : Callable[..., Env],
+    message   : str,
+    presses   : bytes
 ):
     """
     Asserts that every demonstration is played as the wrapper wraps the
-    environment, so a second one short of the goal is refused after a first
-    that reaches it.
+    environment, so a second one missing the goal at its last press is
+    refused by its number after a first that reaches it.
     """
-    with raises(ValueError, match="12 presses never set EVENT_GOT_STARTER"):
-        following(bytes(13), bytes(12))
+    with raises(ValueError, match=f"^{escape(message)}"):
+        following(bytes(13), presses)
 
 
 def test_a_played_back_bedroom_episode_keeps_the_limit_it_started_with(
@@ -319,26 +336,26 @@ def test_a_played_back_bedroom_episode_keeps_the_limit_it_started_with(
         param(
             Event.EVENT_GOT_STARTER,
             bytes(12),
-            "the demonstration's 12 presses never set EVENT_GOT_STARTER",
+            "demonstration 1's 12 presses never set EVENT_GOT_STARTER",
             id = "short-of-the-goal"
         ),
         param(
             Event.EVENT_GOT_STARTER,
             bytes(14),
-            "the demonstration sets EVENT_GOT_STARTER at its press on step 12, "
+            "demonstration 1 sets EVENT_GOT_STARTER at its press on step 12, "
             "before the last of its 14 presses",
             id = "past-it"
         ),
         param(
             Event.EVENT_GOT_POKEDEX,
             bytes(13),
-            "the demonstration's 13 presses never set EVENT_GOT_POKEDEX",
+            "demonstration 1's 13 presses never set EVENT_GOT_POKEDEX",
             id = "short-of-a-later-goal"
         ),
         param(
             Event.EVENT_GOT_STARTER,
             b"",
-            "the demonstration's 0 presses never set EVENT_GOT_STARTER",
+            "demonstration 1's 0 presses never set EVENT_GOT_STARTER",
             id = "no-press"
         )
     ]
@@ -643,6 +660,8 @@ def test_a_start_along_the_second_demonstration_takes_its_presses_and_states(
         True,
         bytes([1]) * 6 + bytes(3)
     )
+    assert info["recording"].timer_div == 1
+    assert env.get_wrapper_attr("snapshots")[1][0].timer_div == 1
 
 
 def test_a_start_falling_short_by_less_than_the_tolerance_succeeds(

@@ -450,8 +450,9 @@ class Results(Record):
     @classmethod
     def read(cls, folder: Path = folder) -> Self:
         """
-        Reads every run directory `folder` holds that trained an agent, none
-        where it is missing, each through `Trained.read`.
+        Reads every run directory `folder` holds that trained an agent under
+        a curriculum `default_curriculum` passes, none where `folder` is
+        missing, each through `Trained.read`.
 
         Raises:
             ValueError: Where the runs end their episodes at more than one

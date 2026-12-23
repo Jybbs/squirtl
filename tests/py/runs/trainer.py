@@ -1786,7 +1786,7 @@ def test_the_run_puts_each_signals_handler_back_once_it_ends(
         param(
             bytes(12),
             True,
-            "the demonstration's 12 presses never set EVENT_GOT_STARTER",
+            "demonstration 1's 12 presses never set EVENT_GOT_STARTER",
             id = "short-of-it"
         )
     ]

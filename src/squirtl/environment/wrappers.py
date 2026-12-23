@@ -68,7 +68,10 @@ class FollowDemonstration(Wrapper, RecordConstructorArgs):
         self.takeover : Takeover | None = None
         self.tolerance = tolerance
 
-        self.snapshots = [self.follow(each) for each in demonstrations]
+        self.snapshots = [
+            self.follow(each, number)
+            for number, each in enumerate(demonstrations, start=1)
+        ]
 
     @cached_property
     def ends(self) -> list[list[int]]:
@@ -124,7 +127,7 @@ class FollowDemonstration(Wrapper, RecordConstructorArgs):
             timer_div = int(self.np_random.integers(256))
         )
 
-    def follow(self, demonstration: Recording) -> list[Snapshot]:
+    def follow(self, demonstration: Recording, number: int) -> list[Snapshot]:
         """
         Plays each press of `demonstration` from Blue's bedroom, and stops
         at the press that terminates the episode. It reads no truncation,
@@ -136,9 +139,11 @@ class FollowDemonstration(Wrapper, RecordConstructorArgs):
             the last.
 
         Raises:
-            ValueError: Where no press sets the goal, naming the presses and
-                        the goal, or a press before the last sets it, naming
-                        the step of that press.
+            ValueError: Where no press sets the goal, naming the presses
+                        and the goal, or a press before the last sets it,
+                        naming the step of that press, each naming the
+                        demonstration by `number`, its place among them
+                        counted from 1.
         """
         capture   = self.get_wrapper_attr("capture")
         goal      = self.get_wrapper_attr("settings").goal.name
@@ -161,14 +166,14 @@ class FollowDemonstration(Wrapper, RecordConstructorArgs):
                 break
         else:
             raise ValueError(
-                f"the demonstration's {len(presses):,} presses never set {goal}"
+                f"demonstration {number}'s {len(presses):,} presses never set {goal}"
             )
 
         snapshots.append(capture())
 
         if step < len(presses) - 1:
             raise ValueError(
-                f"the demonstration sets {goal} at its press on step {step:,}, "
+                f"demonstration {number} sets {goal} at its press on step {step:,}, "
                 f"before the last of its {len(presses):,} presses"
             )
 

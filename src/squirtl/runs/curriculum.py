@@ -31,14 +31,14 @@ class Segment(Record):
 
     latest: int
     """
-    The demonstration the segment splits, counted from 0 in the order the
-    settings name them.
+    The latest step the segment's window starts an episode at, from `end`
+    back to 0.
     """
 
     demonstration: int = 0
     """
-    The latest step the segment's window starts an episode at, from `end`
-    back to 0.
+    The demonstration the segment splits, counted from 0 in the order the
+    settings name them.
     """
 
     moves: int = 0
