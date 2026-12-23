@@ -16,6 +16,44 @@ from squirtl.environment.schemas import Outcome
 from squirtl.reward.schemas      import Flag, Term
 
 
+class EvaluationProtocol(Record):
+    """
+    The starting console state and the settings determining an evaluation.
+    """
+
+    console  : str
+    settings : str
+
+
+class EvaluationSettings(Record):
+    """
+    The settings an evaluation reads, each a field of
+    `RunSettings.evaluation` and a key under `[tool.squirtl.evaluation]`
+    in `pyproject.toml`.
+    """
+
+    environments: PositiveInt = Field(default_factory=processors)
+    """
+    The environments an evaluation plays its episodes across in parallel,
+    each in a worker process of its own, which defaults to the CPUs the
+    process may use.
+    """
+
+    episodes: PositiveInt = 30
+    """
+    The episodes each evaluation plays of the agent and of the random
+    baseline, whose default follows Mnih et al.
+    """
+
+    epsilon: UnitInterval = 0.05
+    """
+    The chance of a random action at each step of an evaluation episode of
+    the deep Q-network or of PQN, whose default follows Mnih et al. PPO
+    samples each action from its policy and plays the same episodes again
+    taking its most likely action at every step.
+    """
+
+
 class Evaluation(Record):
     """
     The episodes one evaluation played of one policy, the agent's at a step
@@ -48,6 +86,16 @@ class Evaluation(Record):
     the random baseline.
     """
 
+    model_digest: str | None = None
+    """
+    The acting network's digest, absent for baselines and older records.
+    """
+
+    protocol: EvaluationProtocol | None = None
+    """
+    The protocol shared with the matching baseline, absent in older records.
+    """
+
     @property
     def greedy(self) -> Self | None:
         """
@@ -55,10 +103,12 @@ class Evaluation(Record):
         step and toward the same goal, or `None` where it holds none.
         """
         return None if self.argmax is None else type(self)(
-            argmax   = None,
-            goal     = self.goal,
-            outcomes = self.argmax,
-            step     = self.step
+            argmax       = None,
+            goal         = self.goal,
+            model_digest = self.model_digest,
+            outcomes     = self.argmax,
+            protocol     = self.protocol,
+            step         = self.step
         )
 
     @cached_property
@@ -122,32 +172,3 @@ class Evaluation(Record):
             )
 
         return self
-
-
-class EvaluationSettings(Record):
-    """
-    The settings an evaluation reads, each a field of
-    `RunSettings.evaluation` and a key under `[tool.squirtl.evaluation]`
-    in `pyproject.toml`.
-    """
-
-    environments: PositiveInt = Field(default_factory=processors)
-    """
-    The environments an evaluation plays its episodes across in parallel,
-    each in a worker process of its own, which defaults to the CPUs the
-    process may use.
-    """
-
-    episodes: PositiveInt = 30
-    """
-    The episodes each evaluation plays of the agent and of the random
-    baseline, whose default follows Mnih et al.
-    """
-
-    epsilon: UnitInterval = 0.05
-    """
-    The chance of a random action at each step of an evaluation episode of
-    the deep Q-network or of PQN, whose default follows Mnih et al. PPO
-    samples each action from its policy and plays the same episodes again
-    taking its most likely action at every step.
-    """

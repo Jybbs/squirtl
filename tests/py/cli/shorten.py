@@ -21,6 +21,7 @@ from pytest          import fixture, mark
 from squirtl.emulator.schemas      import Cartridge
 from squirtl.environment.overworld import Overworld
 from squirtl.environment.schemas   import EnvironmentSettings
+from squirtl.releases.schemas      import PackedRun, checked
 from squirtl.reward.schemas        import Event
 from squirtl.runs.schemas          import Run
 from squirtl.runs.settings         import RunSettings
@@ -104,17 +105,21 @@ def test_a_run_recording_another_digest_than_the_consoles_exits_one_with_no_run(
 
 
 @mark.usefixtures("windows")
-def test_a_shortened_demonstration_plays_back_under_watch(
-    invoke : Invoker,
-    source : Run
+def test_a_shortened_demonstration_packs_into_a_tar_that_unpacks_as_it(
+    invoke   : Invoker,
+    source   : Run,
+    tmp_path : Path
 ):
     """
-    Asserts that `squirtl watch` plays the shortened run to the return the
-    run recorded.
+    Asserts that the run the command writes passes the checks a release
+    holds a demonstration to, and that its tar unpacks as the run it packed.
     """
-    run = shortened(invoke(["shorten", str(source.directory)]).output)
+    run    = shortened(invoke(["shorten", str(source.directory)]).output)
+    packed = PackedRun.pack(tmp_path, checked(run.directory, run.name))
+    held   = packed.unpack(tmp_path / "unpacked", tmp_path / packed.asset)
 
-    assert invoke(["watch", str(run.directory)]).code == 0
+    assert (held.name, held.shortens) == (run.name, source.name)
+    assert held.episodes.read_bytes() == run.episodes.read_bytes()
 
 
 def test_a_shortened_demonstration_is_a_run_naming_the_search_it_shortens(
@@ -137,3 +142,16 @@ def test_a_shortened_demonstration_is_a_run_naming_the_search_it_shortens(
     ) == (0, source.name, True, 9, True)
     assert "Segment 1 ends at step 8 from 10" in invocation.log
     assert "The demonstration takes 9 presses from 11" in invocation.log
+
+
+def test_a_shortened_demonstration_plays_back_under_watch(
+    invoke : Invoker,
+    source : Run
+):
+    """
+    Asserts that `squirtl watch` plays the shortened run to the return the
+    run recorded.
+    """
+    run = shortened(invoke(["shorten", str(source.directory)]).output)
+
+    assert invoke(["watch", str(run.directory)]).code == 0

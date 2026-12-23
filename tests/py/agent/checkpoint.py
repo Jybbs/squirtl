@@ -16,7 +16,7 @@ Pins the file the agents write at each checkpoint, covering:
 """
 
 from collections.abc import Callable
-from numpy           import load as load_npz, zeros
+from numpy           import load as load_npz, save as save_npy, zeros
 from numpy.testing   import assert_array_equal
 from os              import fstat, truncate
 from pathlib         import Path
@@ -255,13 +255,13 @@ def test_a_save_flushes_the_whole_archive_then_the_directory_it_lands_in(
     flushed     = []
     directories = []
     monkeypatch.setattr(
-        "squirtl.agent.checkpoint.flush",
+        "squirtl.agent.schemas.flush",
         lambda descriptor: flushed.append(
             (fstat(descriptor).st_ino, fstat(descriptor).st_size)
         )
     )
     monkeypatch.setattr(
-        "squirtl.agent.checkpoint.fsync",
+        "squirtl.agent.schemas.fsync",
         lambda descriptor: directories.append(S_ISDIR(fstat(descriptor).st_mode))
     )
     path = tmp_path / "checkpoint.npz"
@@ -302,15 +302,29 @@ def test_a_damaged_checkpoint_is_refused_naming_its_file(
         ReplayCheckpoint.from_path(path)
 
 
-def test_a_save_writes_over_the_partial_file_a_killed_save_left(tmp_path: Path):
+def test_a_save_leaves_another_writers_partial_file_alone(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
     """
-    Asserts that a save beside the `.partial` file a killed save left behind
-    writes over it and leaves the checkpoint alone in its directory.
+    Asserts that a second save publishes while a first still holds its
+    partial archive open, and that neither leaves a partial file behind.
     """
-    (tmp_path / "checkpoint.npz.partial").write_bytes(b"left by a killed save")
-    blank().save(tmp_path / "checkpoint.npz")
+    path = tmp_path / "checkpoint.npz"
 
-    assert [path.name for path in tmp_path.iterdir()] == ["checkpoint.npz"]
+    def overlap(*args):
+        """
+        Runs the second save to its end before the first writes an array.
+        """
+        blank(step=4).save(path)
+        assert Weights.from_path(path).step == 4
+        save_npy(*args)
+
+    monkeypatch.setattr("squirtl.agent.checkpoint.save_npy", overlap)
+    blank(replay={"actions": zeros(4, "int64")}, step=3).save(path)
+
+    assert list(tmp_path.iterdir()) == [path]
+    assert ReplayCheckpoint.from_path(path).step == 3
 
 
 def test_a_write_interrupted_partway_leaves_the_last_checkpoint_as_it_was(
