@@ -326,6 +326,46 @@ def test_a_step_returns_its_score_and_never_truncates(
     }
 
 
+def test_buttons_only_drops_no_press_from_the_action_space_and_each_step(
+    cartridge   : Cartridge,
+    monkeypatch : MonkeyPatch,
+    settings    : RewardSettings
+):
+    """
+    Asserts that setting `buttons_only` sizes the action space to the six
+    `Button`s alone, maps action `n` directly to the `n`th `Button` without
+    any no press, and replays a recorded episode through those six buttons.
+    """
+    monkeypatch.setattr(console, "PyBoy", StandIn)
+    overworld = Overworld(
+        cartridge,
+        EmulatorSettings(hold=3),
+        EnvironmentSettings(buttons_only=True, frames_per_step=20),
+        settings
+    )
+
+    assert (overworld.action_space, overworld.presses) == (
+        Discrete(len(Button)),
+        tuple(Button)
+    )
+
+    overworld.reset(seed=0)
+    calls = overworld.game_boy.emulator.calls
+
+    for action, button in enumerate(Button):
+        calls.clear()
+        overworld.step(action)
+
+        assert calls == [("button", button, 3), ("tick", 20), ("screen",)]
+
+    calls.clear()
+    overworld.play(overworld.recording)
+
+    assert [call for call in calls if call[0] == "button"] == [
+        ("button", button, 3) for button in Button
+    ]
+
+
 def test_resets_with_no_seed_draw_on_from_the_seeded_generator(overworld: Overworld):
     """
     Asserts that resets after a seeded one draw each episode's `timer_div`
@@ -644,7 +684,14 @@ def test_a_takeover_plays_the_demonstrations_presses_then_writes_its_div(
     assert overworld.play(recording) == 0.125
 
 
-def test_the_unwrapped_environment_passes_gymnasiums_checks(made: Callable[..., Env]):
+@mark.parametrize(
+    "buttons_only",
+    [param(False, id="seven-presses"), param(True, id="six-buttons")]
+)
+def test_the_unwrapped_environment_passes_gymnasiums_checks(
+    buttons_only : bool,
+    made         : Callable[..., Env]
+):
     """
     Asserts that Gymnasium's `check_env` passes on the unwrapped
     environment with every warning it issues raised as an error under the
@@ -652,4 +699,4 @@ def test_the_unwrapped_environment_passes_gymnasiums_checks(made: Callable[..., 
     seeded reset's determinism, a step's returns, the RGB render, and a
     second close.
     """
-    check_env(made().unwrapped)
+    check_env(made(buttons_only=buttons_only).unwrapped)

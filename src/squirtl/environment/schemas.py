@@ -25,7 +25,7 @@ from pydantic         import ValidationInfo, model_validator
 from typing           import Annotated, Self
 
 from squirtl.emulator.console import GameBoy
-from squirtl.emulator.schemas import Record, Symbol, UnitInterval
+from squirtl.emulator.schemas import Button, Record, Symbol, UnitInterval
 from squirtl.reward.schemas   import Event, Flag, Map, Position, ProgressTally, Term
 
 type Compressed = Annotated[
@@ -90,6 +90,14 @@ class EnvironmentSettings(Record):
     smoothing factor of Mhammedi and Cohan's Table 8.
     """
 
+    buttons_only: bool = False
+    """
+    Whether each step chooses among the six buttons alone, dropping the no
+    press that otherwise stands as action 0 before A, B, and the four
+    directions. By default the no press stays, so every run and checkpoint
+    recorded before the setting loads and plays as it did.
+    """
+
     frame_shape: tuple[PositiveInt, PositiveInt] = (72, 80)
     """
     The height and width in pixels each frame shrinks to, each dividing the
@@ -131,6 +139,14 @@ class EnvironmentSettings(Record):
     The steps after which `TimeLimit` truncates an episode, by default the
     budget Pleines et al. start each episode with.
     """
+
+    @property
+    def presses(self) -> tuple[Button | None, ...]:
+        """
+        Lists each action's press, the six `Button`s in their declared order
+        where `buttons_only` is set and `None` before them otherwise.
+        """
+        return tuple(Button) if self.buttons_only else (None, *Button)
 
     @property
     def steps_per_second(self) -> float:

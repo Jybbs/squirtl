@@ -296,6 +296,11 @@ class Run(Record):
             },
             mode = "json"
         )
+
+        # An unset `buttons_only` hashes as a record naming none does.
+        if not settings["environment"]["buttons_only"]:
+            del settings["environment"]["buttons_only"]
+
         settings["seed"] = self.settings.seeds[Stream.EVALUATION]
         return EvaluationProtocol(
             console  = self.digest,

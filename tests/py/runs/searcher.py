@@ -36,15 +36,16 @@ from re               import findall
 from signal           import SIGINT, SIGTERM, Signals, getsignal, raise_signal
 from unittest.mock    import Mock
 
-from squirtl.emulator.schemas  import Cartridge, Record
-from squirtl.reward.schemas    import RewardSettings
-from squirtl.runs.schemas      import Episode, Run
-from squirtl.runs.searcher     import Searcher
-from squirtl.runs.settings     import RunSettings, Stream
-from squirtl.search.checkpoint import SearchCheckpoint
-from squirtl.search.particles  import Search
-from squirtl.search.schemas    import SearchSettings
-from squirtl.search.workers    import boot
+from squirtl.emulator.schemas    import Cartridge, Record
+from squirtl.environment.schemas import EnvironmentSettings
+from squirtl.reward.schemas      import RewardSettings
+from squirtl.runs.schemas        import Episode, Run
+from squirtl.runs.searcher       import Searcher
+from squirtl.runs.settings       import RunSettings, Stream
+from squirtl.search.checkpoint   import SearchCheckpoint
+from squirtl.search.particles    import Search
+from squirtl.search.schemas      import SearchSettings
+from squirtl.search.workers      import boot
 
 
 def landing(built: Searcher, monkeypatch: MonkeyPatch) -> list[int]:
@@ -80,6 +81,18 @@ def signaling(number: Signals) -> Callable[[int, Searcher], None]:
             raise_signal(number)
 
     return stop
+
+
+def test_a_buttons_only_search_draws_from_six_actions(
+    searcher: Callable[..., Searcher]
+):
+    """
+    Asserts that a `buttons_only` search draws each press from six actions.
+    """
+    built = searcher(environment=EnvironmentSettings(buttons_only=True))
+    finish(built)
+
+    assert built.search.actions == 6
 
 
 def test_a_checkpoint_follows_the_iterations_it_holds_onto_the_disk(

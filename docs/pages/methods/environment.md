@@ -10,7 +10,13 @@ A press of a direction Blue is not already facing from rest turns him in place w
 
 ## The Presses
 
-The agent chooses among seven actions each step, no press, A, B, and the four directions, since no step on the way to the Pokédex takes START or SELECT.
+By default the agent chooses among seven actions each step, no press, A, B, and the four directions, since no step on the way to the Pokédex takes START or SELECT. Setting `--environment.buttons-only` drops the no press so a run chooses among the six buttons alone:
+
+- Standing in the overworld, B changes nothing a no press would not, since pret/pokered's `OverworldLoop` and `JoypadOverworld` in `home/overworld.asm` read B only on Cycling Road
+- Where B does act, a no press only stalls, since a text box moves on after A, B, or a pause of its own, and `DisplayTwoOptionMenu` in `engine/menus/text_box.asm` waits on A or B
+- B stays needed, since `HandlePartyMenuInput` in `home/pokemon.asm` leaves the party menu only on B
+
+Kanervisto et al.[^kanervisto2020] find that in a discrete action space, each added action that does nothing raises the steps a toy task takes to solve. Every checkpoint and run recorded before `--environment.buttons-only` keeps the seven presses, and a curriculum refuses a `--curriculum.demonstration` whose run recorded another action set than the run following it.
 
 ## What the Agent Sees
 
@@ -39,6 +45,7 @@ The table below is written from the help `squirtl train` prints for each `--envi
 | `--environment.bedroom-buffer` | `2000` | *The steps a training episode from Blue's bedroom takes beyond `bedroom_multiplier` times the moving average of the lengths of the bedroom episodes that reached the goal before it truncates, which PQN and PPO apply once a bedroom episode has reached the goal and an evaluation never applies. Over five recorded runs, the default of 2,000 steps cuts short 13 to 30 successes of each, where 500 steps cut short 91 to 136.* |
 | `--environment.bedroom-multiplier` | `2.0` | *The multiple of the moving average of the lengths of the bedroom episodes that reached the goal a training episode from Blue's bedroom takes before `bedroom_buffer` and then truncates, whose default is the early termination multiplier of Mhammedi and Cohan's Table 8.* |
 | `--environment.bedroom-smoothing` | `0.9` | *The weight the moving average of the lengths of the bedroom episodes that reached the goal gives each new length, whose default is the smoothing factor of Mhammedi and Cohan's Table 8.* |
+| `--environment.buttons-only` | `false` | *Whether each step chooses among the six buttons alone, dropping the no press that otherwise stands as action 0 before A, B, and the four directions. By default the no press stays, so every run and checkpoint recorded before the setting loads and plays as it did.* |
 | `--environment.frame-shape` | `72, 80` | *The height and width in pixels each frame shrinks to, each dividing the screen's own, whose default is the half-resolution grayscale screen Pleines et al. observe.* |
 | `--environment.frame-stack` | `4` | *The frames each observation stacks, the newest last, whose default follows Mnih et al.* |
 | `--environment.frames-per-step` | `17` | *The frames a step advances from its press, by default the fewest under which a direction pressed on open ground moves the player one square whichever frame the press lands on.* |
@@ -59,6 +66,8 @@ The table below is written from the help `squirtl train` prints for each `--emul
 | `--emulator.open-window` | `false` | *Whether PyBoy draws the last frame of each step in an SDL2 window, pacing the steps at sixty a second, where otherwise a run draws nothing and advances as fast as the machine allows.* |
 
 <!-- /settings:emulator -->
+
+[^kanervisto2020]: Kanervisto et al. 2020. "Action Space Shaping in Deep Reinforcement Learning." *2020 IEEE Conference on Games (CoG)*: 479–486. <https://doi.org/10.1109/cog47356.2020.9231687>
 
 [^pleines2025]: Pleines et al. 2025. "Pokémon Red via Reinforcement Learning." *2025 IEEE Conference on Games (CoG)*: 1–8. <https://doi.org/10.1109/cog64752.2025.11114399>
 

@@ -32,6 +32,7 @@ from pydantic            import ValidationError
 from pytest              import approx, mark, param, raises
 from re import escape
 
+from squirtl.emulator.schemas    import Button
 from squirtl.environment.schemas import EnvironmentSettings, Finale, Outcome, Pace, Recording, Snapshot, Takeover
 from squirtl.reward.schemas      import Event, Position, ProgressTally, Term
 
@@ -297,6 +298,29 @@ def test_the_pace_starts_at_the_first_length_and_limits_at_the_multiple_plus_the
     pace = pace.took(30, settings)
 
     assert (pace.average, pace.limit(settings)) == (approx(29), 2058)
+
+
+def test_the_settings_presses_drop_no_press_only_when_buttons_only_is_set():
+    """
+    Asserts that `EnvironmentSettings.presses` keeps `None` ahead of
+    each `Button` by default and when loaded from JSON written without
+    `buttons_only`, and lists the six buttons alone when `buttons_only`
+    is set.
+    """
+    default = EnvironmentSettings()
+    legacy  = loads(default.model_dump_json())
+    legacy.pop("buttons_only")
+
+    assert (
+        default.buttons_only, default.presses,
+        EnvironmentSettings.model_validate(legacy).presses,
+        EnvironmentSettings(buttons_only=True).presses
+    ) == (
+        False,
+        (None, *Button),
+        (None, *Button),
+        tuple(Button)
+    )
 
 
 def test_the_settings_read_the_screen_and_the_clock_pyboy_declares():

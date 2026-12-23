@@ -47,6 +47,7 @@ from common.agents     import each_agent
 from common.console    import set_event, stand
 from common.evaluation import EvaluatorStandIn, played
 from common.processes  import starts_processes
+from common.records    import idled
 from common.runs       import Played, Unbroken
 from datetime          import UTC, datetime
 from functools         import partial
@@ -474,6 +475,105 @@ def test_a_signal_ends_the_run_at_the_end_of_its_episode(
     run = finish(trainer(), lambda step, _: step == 3 and raise_signal(number))
 
     assert ReplayCheckpoint.from_path(run.checkpoint).step == 6
+
+
+def test_a_buttons_only_run_builds_a_six_action_agent_and_follows_its_demonstration(
+    clone   : Path,
+    rolling : Callable[..., Trainer],
+    timed   : Cartridge
+):
+    """
+    Asserts that a `buttons_only` run builds a six-action agent and follows
+    a demonstration recorded with `buttons_only` set.
+    """
+    source = Run.start(
+        "0",
+        RunSettings(environment=EnvironmentSettings(buttons_only=True)),
+        datetime(2026, 10, 3, tzinfo=UTC)
+    )
+    source.append(source.episodes, idled())
+
+    built = rolling(
+        Algorithm.PPO,
+        cartridge  = timed,
+        curriculum = CurriculumSettings(
+            demonstration = source.directory,
+            recent        = 2,
+            window        = 2
+        ),
+        environment = EnvironmentSettings(
+            buttons_only      = True,
+            frames_per_step   = 64,
+            max_episode_steps = 32
+        )
+    )
+
+    with built:
+        assert built.agent.actions == 6
+        assert built.env.single_action_space.n == 6
+
+
+def test_a_buttons_only_run_builds_a_six_action_deep_q_network(
+    trainer: Callable[..., Trainer]
+):
+    """
+    Asserts that a `buttons_only` run of the deep Q-network builds an agent
+    of six actions.
+    """
+    with trainer(environment=EnvironmentSettings(buttons_only=True)) as built:
+        assert built.agent.actions == 6
+
+
+@mark.parametrize(
+    ("recorded", "chosen", "expected"),
+    [
+        param(
+            False,
+            True,
+            r"recorded 7 presses \(no press, A, B, DOWN, LEFT, RIGHT, UP\), "
+            r"where this run chooses among 6 presses \(A, B, DOWN, LEFT, RIGHT, UP\)",
+            id = "seven-followed-by-six"
+        ),
+        param(
+            True,
+            False,
+            r"recorded 6 presses \(A, B, DOWN, LEFT, RIGHT, UP\), where this run "
+            r"chooses among 7 presses \(no press, A, B, DOWN, LEFT, RIGHT, UP\)",
+            id = "six-followed-by-seven"
+        )
+    ]
+)
+def test_a_demonstration_with_another_action_set_is_refused_before_any_directory(
+    chosen   : bool,
+    clone    : Path,
+    expected : str,
+    recorded : bool,
+    rolling  : Callable[..., Trainer],
+    timed    : Cartridge
+):
+    """
+    Asserts that a run following a demonstration recorded under another
+    action set is refused before it makes a directory of its own, naming
+    both action sets.
+    """
+    source = Run.start(
+        "0",
+        RunSettings(environment=EnvironmentSettings(buttons_only=recorded)),
+        datetime(2026, 10, 3, tzinfo=UTC)
+    )
+    source.append(source.episodes, idled())
+
+    with raises(ValueError, match=expected):
+        rolling(
+            Algorithm.PPO,
+            cartridge   = timed,
+            curriculum  = CurriculumSettings(demonstration=source.directory),
+            environment = EnvironmentSettings(buttons_only=chosen)
+        )
+
+    assert [path.name for path in source.directory.parent.iterdir()] == [
+        source.directory.name
+    ]
 
 
 def test_a_demonstration_ending_at_another_goal_is_refused_before_any_directory(
