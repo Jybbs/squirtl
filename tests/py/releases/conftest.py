@@ -80,7 +80,7 @@ def recorded(checkout: Callable[[Mapping[str, str]], None]) -> Recorder:
                 reward     = 0.125,
                 seconds    = 0.5,
                 shares     = dict.fromkeys(Term, 0.0) | {Term.NOVELTY: 0.125},
-                terminated = False,
+                terminated = searches,
                 update     = None
             )
         )

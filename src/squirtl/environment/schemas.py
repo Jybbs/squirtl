@@ -282,47 +282,6 @@ class Snapshot(Record, ser_json_bytes="base64", val_json_bytes="base64"):
         return frombuffer(decompress(self.frames), uint8).reshape(shape)
 
 
-class Snapshot(Record, ser_json_bytes="base64", val_json_bytes="base64"):
-    """
-    The whole environment once a step or a reset has run, meaning the
-    emulator's state, the frames the observation stacked, and the episode's
-    progress, which a reset given it under `snapshot` restores, as Mhammedi
-    and Cohan's Appendix C restores a node. The state and the frames are
-    held compressed through zstd.
-    """
-
-    frames: bytes
-    """
-    The frames the observation stacked, the newest last, as the `uint8`
-    bytes of the stack compressed.
-    """
-
-    state: bytes
-    """
-    The whole state of the emulator as `GameBoy.state` saves it, the frame
-    it last rendered among it, compressed.
-    """
-
-    tally: ProgressTally
-    """
-    The episode's progress.
-    """
-
-    timer_div: TimerDiv
-    """
-    The value the episode's reset wrote into DIV.
-    """
-
-    def stack(self, shape: tuple[int, int, int]) -> ndarray:
-        """
-        Decompresses the frames the observation stacked.
-
-        Returns:
-            An array of `uint8` of `shape`, a `(depth, height, width)` triple.
-        """
-        return frombuffer(decompress(self.frames), uint8).reshape(shape)
-
-
 class Takeover(Record):
     """
     Where an episode starting along a demonstration took over from it, which
@@ -354,34 +313,6 @@ class Takeover(Record):
     """
     The moves the segment's window had taken when the start was drawn from
     it.
-    """
-
-
-class Window(Record):
-    """
-    The steps of a demonstration an episode may start from to reach the end
-    of one segment.
-    """
-
-    earliest: NonNegativeInt
-    """
-    The first step a start may be drawn at.
-    """
-
-    latest: NonNegativeInt
-    """
-    The last step a start may be drawn at.
-    """
-
-    segment: NonNegativeInt
-    """
-    The segment whose end an episode from the window aims for.
-    """
-
-    moves: NonNegativeInt = 0
-    """
-    The moves the segment's window has taken, which each start drawn from it
-    carries in its takeover.
     """
 
 
@@ -432,6 +363,34 @@ class Recording(Record, ser_json_bytes="base64", val_json_bytes="base64"):
         Slices the presses the episode's own steps made.
         """
         return self.presses[len(self.demonstrated) :]
+
+
+class Window(Record):
+    """
+    The steps of a demonstration an episode may start from to reach the end
+    of one segment.
+    """
+
+    earliest: NonNegativeInt
+    """
+    The first step a start may be drawn at.
+    """
+
+    latest: NonNegativeInt
+    """
+    The last step a start may be drawn at.
+    """
+
+    segment: NonNegativeInt
+    """
+    The segment whose end an episode from the window aims for.
+    """
+
+    moves: NonNegativeInt = 0
+    """
+    The moves the segment's window has taken, which each start drawn from it
+    carries in its takeover.
+    """
 
 
 class Outcome(Record):
@@ -491,34 +450,6 @@ class Outcome(Record):
         episode's steps set none.
         """
         return max(self.flags, default=None, key=self.flags.__getitem__)
-
-
-class Window(Record):
-    """
-    The steps of a demonstration an episode may start from to reach the end
-    of one segment.
-    """
-
-    earliest: NonNegativeInt
-    """
-    The first step a start may be drawn at.
-    """
-
-    latest: NonNegativeInt
-    """
-    The last step a start may be drawn at.
-    """
-
-    segment: NonNegativeInt
-    """
-    The segment whose end an episode from the window aims for.
-    """
-
-    moves: NonNegativeInt = 0
-    """
-    The moves the segment's window has taken, which each start drawn from it
-    carries in its takeover.
-    """
 
 
 class Pace(Record):

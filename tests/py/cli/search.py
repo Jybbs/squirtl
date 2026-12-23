@@ -142,6 +142,26 @@ def test_a_resume_it_cannot_continue_exits_1_before_making_any_directory(
     assert [*Path("data/runs").iterdir()] == [halted]
 
 
+@mark.parametrize("missing", ["episodes", "checkpoint"])
+def test_a_resume_recovers_a_win_in_place(found: Path, invoke: Invoker, missing: str):
+    """
+    Asserts that a win surviving in either the episodes or the checkpoint
+    leaves one playable recording and the same iterations in the directory
+    the command prints.
+    """
+    run            = Run.read(found)
+    winner, before = run.demonstration, run.iterations.read_bytes()
+    getattr(run, missing).unlink()
+
+    invocation = invoke(["search", "--resume", str(found)])
+
+    assert (invocation.code, Path(invocation.output.strip())) == (0, found)
+    assert run.iterations.read_bytes() == before
+    assert not any(line.startswith("Iteration") for line in invocation.messages)
+    assert [episode.recording for episode in run.recorded] == [winner]
+    assert [*Path("data/runs").iterdir()] == [found]
+
+
 def test_a_resume_of_a_finished_search_exits_1_before_making_any_directory(
     invoke   : Invoker,
     searched : Path

@@ -41,8 +41,9 @@ jobs:
           - caches : bun
             path   : ~/.bun/install/cache
             tools  : bun lychee node
-          - tools: bun lychee node python uv
+          - tools: bun lychee node python taplo uv
           - tools: bun python uv
+          - tools: python taplo uv
           - tools: taplo
           - tools: zizmor
 
