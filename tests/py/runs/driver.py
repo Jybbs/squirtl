@@ -84,3 +84,19 @@ def test_a_step_is_due_past_each_multiple_of_its_interval(
     after the last step that was due.
     """
     assert Counting(run, step).due(10, last) is due
+
+
+def test_signal_handling_does_not_log_even_on_the_second_signal(
+    logged : list[str],
+    run    : Run
+):
+    """
+    Asserts that the signal handler records the first signal and raises on
+    the second without logging either.
+    """
+    driver = Counting(run, 1)
+    driver.interrupt(15, None)
+    assert driver.interrupted == 15
+    with raises(KeyboardInterrupt):
+        driver.interrupt(2, None)
+    assert logged == []
