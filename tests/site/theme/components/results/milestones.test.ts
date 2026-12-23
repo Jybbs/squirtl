@@ -31,6 +31,7 @@ describe('ResultsMilestones', () => {
       expect(dials).toHaveLength(5)
       expect(dials[2]!.attributes('data-state')).toBe('on')
       expect(arcs).toHaveLength(2)
+      expect(wrapper.findAll('.results-milestones-track[stroke-dasharray]')).toHaveLength(3)
       expect(arcs[0]!.attributes('stroke-dasharray')).not.toBe(arcs[1]!.attributes('stroke-dasharray'))
       expect(wrapper.find('.results-milestones-tray').text()).toContain('PPO, curriculum')
       expect(wrapper.find('.results-milestones-tray').text()).toContain('S429/30')
@@ -77,6 +78,7 @@ describe('ResultsMilestones’s controls', () => {
 
     await dials[0]!.trigger('click')
     expect(wrapper.find('.results-milestones-tray').text()).toContain('0 of 30 episodes on flag 4')
+    expect(wrapper.findAll('.results-milestones-seed-miss')).toHaveLength(0)
     expect(wrapper.findAll('.results-milestones-spark-pip-hit')).toHaveLength(0)
   })
 })

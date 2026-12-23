@@ -9,7 +9,7 @@ const RESULTS = FIXTURE as unknown as results.Results
 
 describe('milestonesOf', () => {
   it('aggregates per-flag shares, frontiers, and sorted seeds across every committed group', () => {
-    const data = milestones.milestonesOf(RESULTS)!
+    const data = milestones.milestonesOf({ ...RESULTS, runs: RESULTS.runs.toReversed() })!
 
     expect(data.stops.map((stop) => [stop.name, stop.place])).toStrictEqual([
       ['Oak appeared', 'Pallet Town'],
