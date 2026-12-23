@@ -119,6 +119,10 @@ describe('stickyOf', () => {
       ]
     ])
     expect(laid.takeaway.head).toBe('No committed run records the sticky-action play yet.')
+    expect(laid.takeaway.says).toBe(
+      'Runs recorded before sticky actions were added lack this play, so each agent stands ' +
+        'unrecorded until an evaluation holding it is committed.'
+    )
   })
 
   it('aggregates sticky share and steps per group across every agent', () => {
@@ -146,7 +150,7 @@ describe('stickyOf’s takeaway', () => {
     expect(sticky.stickyOf(allRecorded())!.takeaway).toStrictEqual({
       head: 'PPO, curriculum reaches the goal in 80% of sticky-action episodes in 420 steps.',
       says:
-        'Across all 7 committed runs, interquartile mean at each run’s last evaluation under ' +
+        'Across all 7 committed runs, each agent’s interquartile mean at its runs’ last evaluations under ' +
         'repeat probability 0.25.'
     })
   })
@@ -159,7 +163,7 @@ describe('stickyOf’s takeaway', () => {
       1, 7, 1, 0.6, 350.4
     ])
     expect(laid.takeaway.says).toBe(
-      'Across 1 of 7 committed runs, interquartile mean at each run’s last evaluation under ' +
+      'Across 1 of 7 committed runs, each agent’s interquartile mean at its runs’ last evaluations under ' +
         'repeat probability 0.25, since earlier runs lack this play.'
     )
   })
@@ -180,7 +184,7 @@ describe('stickyOf’s takeaway', () => {
     expect(laid.takeaway).toStrictEqual({
       head: 'Every recorded agent’s interquartile mean share reaching the goal under sticky actions is 0%.',
       says:
-        'Across all 5 committed runs, interquartile mean at each run’s last evaluation under ' +
+        'Across all 5 committed runs, each agent’s interquartile mean at its runs’ last evaluations under ' +
         'repeat probability 0.25.'
     })
   })
@@ -209,5 +213,11 @@ describe('shareText, stepsText, and laneSummary', () => {
       '0%, no goal reached',
       '75%, 412 steps'
     ])
+  })
+
+  it('names the steps of a 0% interquartile mean lane as those where the goal was reached', () => {
+    const lane = sticky.stickyOf(oneSeedReaching())!.lanes[0]!
+
+    expect(sticky.laneSummary(lane)).toBe('0% interquartile mean, 812 steps where reached')
   })
 })

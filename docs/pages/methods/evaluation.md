@@ -13,7 +13,7 @@ Beside the player's own presses, an evaluation episode carries one random draw f
 - PPO samples each press from its policy, as Schulman et al.[^schulman2017] score PPO on the episodes its training samples, and plays the same episodes again under the same seeds taking its most likely press at every step, as Mhammedi and Cohan[^mhammedi2026] play it in the evaluation rollouts that choose their best checkpoint, so that greedy play carries no randomness past the reset's DIV byte
 - Every agent plays the same episodes once more at its most likely press under sticky actions, repeating the previous step's press with probability 0.25 at each step past the first, as Machado et al.[^machado2018] test a policy's robustness in Section 5.2, drawing each repeat from the episode's seeded generator as [Gymnasium's `StickyAction`](https://gymnasium.farama.org/api/wrappers/action_wrappers/#gymnasium.wrappers.StickyAction) does, whereas training stays free of sticky actions
 
-Every comparison reads the sampled or epsilon-greedy episodes, and [The Most Likely Press](../results/most-likely.md) sets beside each PPO seed's count of sampled episodes reaching the goal its count at the most likely press, and reports each agent's sticky-action share reaching the goal and steps to it.
+Every comparison reads the sampled or epsilon-greedy episodes, and [The Most Likely Press](../results/most-likely.md) sets beside each PPO seed's count of sampled episodes reaching the goal its count at the most likely press, and reports each agent's sticky-action share reaching the goal and steps to it where its runs record that play.
 
 ## The Measures
 

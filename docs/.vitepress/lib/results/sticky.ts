@@ -74,9 +74,9 @@ export function stepsText(steps: number | null, recorded: boolean): string {
 export function laneSummary(lane: StickyLane): string {
   if (lane.reached === null) return 'Not recorded'
   const share = `${Math.round(lane.reached * 100)}%`
-  return lane.steps === null
-    ? `${share}, no goal reached`
-    : `${share}, ${count(Math.round(lane.steps))} steps`
+  if (lane.steps === null) return `${share}, no goal reached`
+  const steps = `${count(Math.round(lane.steps))} steps`
+  return lane.reached === 0 ? `${share} interquartile mean, ${steps} where reached` : `${share}, ${steps}`
 }
 
 /**
@@ -103,7 +103,7 @@ function takeawayOf(lanes: readonly StickyLane[], recorded: number, runs: number
       head: 'No committed run records the sticky-action play yet.',
       says:
         'Runs recorded before sticky actions were added lack this play, so each agent stands ' +
-        'unrecorded until new runs are committed.'
+        'unrecorded until an evaluation holding it is committed.'
     }
 
   const withData = lanes.filter((lane) => lane.reached !== null)
@@ -112,7 +112,7 @@ function takeawayOf(lanes: readonly StickyLane[], recorded: number, runs: number
   const scope =
     runs === 1
       ? 'In the only committed run, at its last evaluation'
-      : `Across ${coverage} committed runs, interquartile mean at each run’s last evaluation`
+      : `Across ${coverage} committed runs, each agent’s interquartile mean at its runs’ last evaluations`
   const tail = recorded < runs ? ', since earlier runs lack this play' : ''
   const says = `${scope} under repeat probability 0.25${tail}.`
 
