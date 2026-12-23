@@ -155,7 +155,7 @@ export function pressesText(value: number | null): string {
  * from `least` to `end`.
  */
 export function pressesAt(at: number, least: number, end: number, steps: number = RACE.steps): number {
-  return least * (end / least) ** (at / steps)
+  return at >= steps ? end : least * (end / least) ** (at / steps)
 }
 
 /**
@@ -248,10 +248,17 @@ function ticksOf(least: number, end: number): number[] {
 
 /**
  * Builds the complete layout and statistics the rollback race widget draws
- * from `comparison`, or returns `null` when no comparison is present.
+ * from `comparison`, or returns `null` when no comparison is present. Throws
+ * where a range's runs or a flag's press counts do not number one for each seed.
  */
 export function rollbackOf(comparison: RollbackComparison | null): RollbackLayout | null {
   if (comparison === null || comparison.flags.length === 0 || comparison.seeds.length === 0) return null
+
+  const seeds = comparison.seeds.length
+  const lists = [...comparison.runs, ...comparison.flags.flatMap((flag) => flag.presses)]
+  if (lists.some((list) => list.length !== seeds)) {
+    throw new Error(`Each rollback range needs one run and one press count for each of the ${seeds} seeds`)
+  }
 
   const [low, high] = comparison.range
   const flags = comparison.flags.map((flag) => flagOf(flag))
