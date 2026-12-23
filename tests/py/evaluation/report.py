@@ -80,6 +80,32 @@ def test_a_report_lays_out_each_run_each_measure_and_each_comparison(
     assert report.markdown(default_rng(0)) == snapshot
 
 
+def test_a_report_lists_sticky_actions_beneath_its_run():
+    """
+    Asserts that a report prints a `Sticky` row beneath its run where the
+    evaluation holds sticky outcomes, leaves it out where it holds none, and
+    still averages and compares the agent's primary outcomes alone.
+    """
+    sticky = [outcome(0.75, length=42, terminated=True)]
+    agent  = played([0.0], 100).model_copy(update={"sticky": sticky})
+    plain  = played([0.0], 100)
+    base   = played([0.0], None)
+
+    with_sticky = Report(against={}, runs={"r1": (agent, base)}).markdown(
+        default_rng(0)
+    )
+    without_sticky = Report(against={}, runs={"r1": (plain, base)}).markdown(
+        default_rng(0)
+    )
+
+    assert [
+        line.split(" | ")[1] for line in with_sticky.splitlines()
+        if line.startswith("| `r1`")
+    ] == ["Agent", "Sticky", "Baseline"]
+    assert "| Steps to the goal | none | none |" in with_sticky
+    assert "Sticky" not in without_sticky
+
+
 def test_a_report_names_the_goal_each_evaluation_ended_its_episodes_at():
     """
     Asserts that each row of a report's table names the goal its evaluation

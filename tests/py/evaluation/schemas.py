@@ -14,7 +14,7 @@ from common.evaluation import outcome, played
 from pydantic          import ValidationError
 from pytest            import MonkeyPatch, approx, raises
 
-from squirtl.evaluation.schemas import Evaluation, EvaluationSettings
+from squirtl.evaluation.schemas import Evaluation, EvaluationProtocol, EvaluationSettings
 from squirtl.reward.schemas     import Event, Term
 
 
@@ -51,6 +51,17 @@ def test_an_evaluation_averages_each_measure_over_its_episodes():
     }
 
 
+def test_an_evaluation_line_written_without_sticky_reads_as_none():
+    """
+    Asserts that a line written before `sticky` existed loads cleanly with
+    `sticky` as `None`, so runs recorded before the change stay readable.
+    """
+    line = played([0.5], 100).model_dump_json(exclude={"sticky"})
+    read = Evaluation.model_validate_json(line)
+
+    assert (read.sticky, read.sticky_play) == (None, None)
+
+
 def test_an_evaluation_line_written_without_the_argmax_episodes_is_refused():
     """
     Asserts that a line holding no `argmax` field, as a line written before
@@ -71,9 +82,7 @@ def test_an_evaluation_no_episode_of_which_reaches_the_goal_takes_no_steps_to_it
     """
     measures = played([0.0, 0.0], 100).measures
 
-    assert (measures["Reached the goal"], measures["Steps to the goal"]) == (
-        0.0, None
-    )
+    assert (measures["Reached the goal"], measures["Steps to the goal"]) == (0.0, None)
 
 
 def test_an_evaluation_refuses_an_empty_list_of_episodes():
@@ -106,6 +115,23 @@ def test_an_evaluation_refuses_argmax_episodes_other_than_its_own():
             )
 
 
+def test_an_evaluation_refuses_sticky_episodes_other_than_its_own():
+    """
+    Asserts that an evaluation whose `sticky` holds another count of
+    episodes than `outcomes` is refused, since it plays the same episodes
+    again, an empty one among them.
+    """
+    for sticky in ([outcome()], []):
+        with raises(ValidationError, match=r"number \d and 2"):
+            Evaluation(
+                argmax   = None,
+                goal     = Event.EVENT_GOT_STARTER,
+                outcomes = [outcome(), outcome()],
+                step     = 100,
+                sticky   = sticky
+            )
+
+
 def test_an_evaluation_runs_one_environment_where_the_cpus_are_unknown(
     monkeypatch: MonkeyPatch
 ):
@@ -133,3 +159,33 @@ def test_the_argmax_episodes_read_as_an_evaluation_of_their_own():
         Event.EVENT_GOT_POKEDEX, argmax, 100, None
     )
     assert (greedy.reached, sampled.reached, sampled.greedy) == (1.0, 0.0, None)
+
+
+def test_the_sticky_episodes_read_as_an_evaluation_of_their_own():
+    """
+    Asserts that `sticky_play` reads the episodes `sticky` holds at the same
+    step and goal under the same network digest and protocol, exposing its
+    share reaching the goal and mean steps to it, and reads `None` where the
+    evaluation holds none.
+    """
+    base     = played([0.0, 0.0], 100, goal=Event.EVENT_GOT_POKEDEX)
+    protocol = EvaluationProtocol(console="console", settings="settings")
+    sticky   = [
+        outcome(0.5, length=40, terminated=True),
+        outcome(0.0, length=100, terminated=False)
+    ]
+
+    played_sticky = base.model_copy(
+        update = {"model_digest": "digest", "protocol": protocol, "sticky": sticky}
+    ).sticky_play
+
+    assert (
+        played_sticky.goal, played_sticky.outcomes, played_sticky.step,
+        played_sticky.argmax, played_sticky.sticky
+    ) == (Event.EVENT_GOT_POKEDEX, sticky, 100, None, None)
+    assert (played_sticky.model_digest, played_sticky.protocol) == (
+        "digest", protocol
+    )
+    assert (
+        played_sticky.reached, played_sticky.steps, base.steps, base.sticky_play
+    ) == (0.5, 40.0, None, None)

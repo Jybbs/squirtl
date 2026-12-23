@@ -162,10 +162,12 @@ class Report(Record):
     @property
     def listing(self) -> str:
         """
-        Lays out a table holding a row of measures for each evaluation,
-        the agent's or the `--against` run's, then the same episodes at
-        PPO's most likely action where the evaluation holds them, then its
-        baseline's, each naming the goal its episodes ended at.
+        Lays out a table holding a row of measures for each evaluation, the
+        agent's or the `--against` run's, then the same episodes at PPO's
+        most likely action where the evaluation holds them, then the same
+        episodes at the agent's most likely action under sticky actions
+        where it holds them, then its baseline's, each naming the goal its
+        episodes ended at.
         """
         return tabulate(
             header = ["Run", "Policy", "Goal", "Step", "Episodes", *self.measures],
@@ -183,6 +185,7 @@ class Report(Record):
                 for policy, evaluation in (
                     (label, agent),
                     ("Argmax", agent.greedy),
+                    ("Sticky", agent.sticky_play),
                     ("Baseline", baseline)
                 )
                 if evaluation is not None

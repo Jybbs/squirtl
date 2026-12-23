@@ -166,14 +166,14 @@ class Article(Published):
     The BibTeX entry type a journal article takes.
     """
 
-    number: str
-    """
-    The issue.
-    """
-
     volume: str
     """
     The volume.
+    """
+
+    number: str | None = None
+    """
+    The issue, for a journal that numbers issues inside a volume.
     """
 
     pages: str | None = None
@@ -184,12 +184,13 @@ class Article(Published):
     @property
     def venue(self) -> str:
         """
-        Writes `*Journal* Volume(Issue): Pages.`, leaving the pages out
-        where the entry holds none.
+        Writes `*Journal* Volume(Issue): Pages.`, leaving the issue or the
+        pages out where the entry holds none.
         """
-        pages = f": {self.pages}" if self.pages else ""
+        number = f"({self.number})" if self.number else ""
+        pages  = f": {self.pages}" if self.pages else ""
 
-        return f"*{self.journal}* {self.volume}({self.number}){pages}."
+        return f"*{self.journal}* {self.volume}{number}{pages}."
 
 
 class Proceedings(Published):

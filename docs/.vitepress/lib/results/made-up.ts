@@ -52,7 +52,13 @@ const scores = (final: number, rise: number, seed: number) =>
     const wobble = climb > 0 ? ((seed * 7 + n * 3) % 5) - 2 : 0
     const count =
       n === STEPS.length - 1 ? final : Math.max(0, Math.min(EPISODES, Math.round(final * climb) + wobble))
-    return { argmax: null, reached: share(count), reward: share(count) * 0.9 + 0.05, step: step }
+    return {
+      argmax: null,
+      reached: share(count),
+      reward: share(count) * 0.9 + 0.05,
+      step: step,
+      sticky: null
+    }
   })
 
 const agents = Object.keys(FINALS) as Agent[]
@@ -90,7 +96,13 @@ export const MADE_UP: Results = {
   runs: agents.flatMap((agent) =>
     SEEDS.map((seed, k) => ({
       agent: agent,
-      baseline: { argmax: null, reached: share(RANDOM[k]!), reward: share(RANDOM[k]!) * 0.8, step: null },
+      baseline: {
+        argmax: null,
+        reached: share(RANDOM[k]!),
+        reward: share(RANDOM[k]!) * 0.8,
+        step: null,
+        sticky: null
+      },
       curriculum: false,
       name: `made-up-${agent}-${seed}`,
       scores: scores(FINALS[agent].counts[k]!, FINALS[agent].rise, seed),
