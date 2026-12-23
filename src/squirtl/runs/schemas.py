@@ -606,8 +606,8 @@ class Run(Record):
 
         Raises:
             ValueError: Where the run holds no iteration or its last one
-                        records no first presses, as a training run holds
-                        none.
+                        records no first presses, as a training run and a
+                        packed search hold none.
         """
         last = deque(self.lines(self.iterations), maxlen=1)
 
@@ -752,7 +752,7 @@ class Run(Record):
         """
         return (
             self.presses_to(flag)
-            if self.iterations.exists()
+            if self.searches
             else self.steps_to(flag)
         )
 

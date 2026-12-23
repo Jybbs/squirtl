@@ -30,7 +30,7 @@ Pins the records one run writes, covering:
 - A training run's steps to a flag, counted back from its episodes, and a
   run recording none, which is refused
 - The time a run took to a flag, a search's presses or a training run's
-  steps
+  steps, and a packed search, which is refused
 - A run's check of its episodes, refusing the first line that does not
   parse as an episode by its number and passing a log whose finished lines
   all do
@@ -549,8 +549,8 @@ def test_a_run_recording_no_steps_is_refused(lines: tuple[Episode, ...], run: Ru
 @mark.usefixtures("clone")
 def test_a_run_holding_no_search_takes_its_steps_as_its_time_to_a_flag(run: Run):
     """
-    Asserts that the time to a flag of a run holding no iterations is its
-    steps to the flag.
+    Asserts that the time to a flag of a training run is its steps to the
+    flag.
     """
     run.directory.mkdir(parents=True)
     run.append(
@@ -566,16 +566,33 @@ def test_a_run_holding_no_search_takes_its_steps_as_its_time_to_a_flag(run: Run)
 @mark.usefixtures("clone")
 def test_a_search_takes_its_presses_as_its_time_to_a_flag(run: Run):
     """
-    Asserts that the time to a flag of a run holding iterations is its
-    presses to the flag.
+    Asserts that the time to a flag of a search is its presses to the flag.
     """
-    run.directory.mkdir(parents=True)
-    run.iterations.write_text(
+    search = run.model_copy(update={"searches": True})
+    search.directory.mkdir(parents=True)
+    search.iterations.write_text(
         iterated({Event.EVENT_GOT_STARTER: 12}, 30),
         encoding = "utf-8"
     )
 
-    assert run.time_to(Event.EVENT_GOT_STARTER) == (12, True)
+    assert search.time_to(Event.EVENT_GOT_STARTER) == (12, True)
+
+
+@mark.usefixtures("clone")
+def test_a_packed_searchs_time_to_a_flag_is_refused_for_its_presses(run: Run):
+    """
+    Asserts that a search packed without its iterations is refused for the
+    presses it does not record, never read for the steps of a training run.
+    """
+    search = run.model_copy(update={"searches": True})
+    search.directory.mkdir(parents=True)
+    search.append(
+        search.episodes,
+        idled().model_copy(update={"flags": {Event.EVENT_GOT_STARTER: 12}})
+    )
+
+    with raises(ValueError, match="records no presses to each flag"):
+        search.time_to(Event.EVENT_GOT_STARTER)
 
 
 @mark.usefixtures("clone")
