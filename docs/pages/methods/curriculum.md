@@ -12,7 +12,7 @@ The demonstration plays to its last press whatever `--environment.max-episode-st
 
 An episode from a start succeeds once the reward for the flags it sets reaches what the demonstration earned for them from the same step to its segment's end, which ends the episode. Every 32 episodes from a window, the share that succeeded moves it:
 
-- At 20% or more, the window moves back toward the bedroom by between a quarter and three quarters of its span, drawn uniformly
+- At 20% or more, the window moves back toward the bedroom by between a quarter and three quarters of its span, drawn uniformly, or of a longer scale where [`--curriculum.growth`](#growing-the-moves) sets one
 - Below 20%, it moves forward by between half and all of its span
 
 A segment counts as solved once its window has reached Blue's bedroom and 95% of the recent episodes from there succeed, after which no episode starts from it. An episode from a start also truncates after twice the moving average of the lengths of the episodes that succeeded, plus 500 steps.
@@ -29,17 +29,25 @@ For a short segment the estimate counts at least the first and last batches of 3
 
 The shortened demonstration is a run of its own under `data/runs/`, whose record names the search it shortens and whose settings, the reward among them, are the search's. `--curriculum.demonstration` reads it and `squirtl watch` plays it as it plays any search. The command logs each segment's end before and after shortening, beside the steps the curriculum would train at the demonstration's pace.
 
-The search run `20261114T150123.008714Z` reaches `EVENT_GOT_POKEDEX` in 10,429 presses and its shortened demonstration in 2,060. The seven segments of each end at the steps below, which at that pace train about 213 million steps before shortening and 10.5 million after.
+The search run `20261114T150123.008714Z` reaches `EVENT_GOT_POKEDEX` in 10,429 presses and its shortened demonstration in 2,060. At that pace, their seven segments train about 213 million steps before shortening and 10.5 million after.
 
-| **Segment** | **Ends at Step** | **Steps Trained** | **Ends Once Shortened** | **Steps Trained Once Shortened** |
-|---|---|---|---|---|
-| 0 | 391 | 201,944 | 126 | 22,337 |
-| 1 | 486 | 310,107 | 221 | 66,052 |
-| 2 | 612 | 489,208 | 347 | 159,676 |
-| 3 | 806 | 844,430 | 541 | 383,288 |
-| 4 | 1,354 | 2,368,308 | 1,089 | 1,535,403 |
-| 5 | 7,349 | 69,247,569 | 1,500 | 2,904,000 |
-| 6 | 10,428 | 139,358,124 | 2,059 | 5,459,480 |
+## Growing the Moves
+
+A move back covers between a quarter and three quarters of a scale, the larger of `--curriculum.window` and `--curriculum.growth` times the steps between the window's latest start and its segment's end. At the default growth of 0 the scale is always the window, so each move goes back 6 to 19 steps whatever the segment's length. Above 0, a window that has covered enough of its segment moves by a share of what it has covered, as TCP's slow start adds a packet to its congestion window for each acknowledgment and so doubles that window each round trip[^jacobson1988]. At a growth of 1 the steps covered then grow by half with each move on average. The growth leaves a window's span and its moves forward as they are.
+
+The table sets each segment's floor at a growth of 0 beside its floor at 1, for the search's demonstration and for the shortened one. A floor counts one batch of 32 episodes at each latest start the moves pass through, each episode running from its window's middle, whereas the estimate above runs it from the latest start. Each move goes back by half its scale, with no episode failing and no window moving forward, so a run trains about that many steps at least. Growth cuts the search's total from about 214 million steps to 2.4 million, and the shortened demonstration's from 10.8 million to 0.67 million.
+
+| **Segment** | **Ends at Step** | **Floor at 0** | **Floor at 1** | **Ends Once Shortened** | **Shortened Floor at 0** | **Shortened Floor at 1** |
+|---|---|---|---|---|---|---|
+| 0 | 391 | 223,224 | 42,250 | 126 | 29,864 | 13,332 |
+| 1 | 486 | 327,304 | 59,358 | 221 | 75,144 | 27,297 |
+| 2 | 612 | 509,368 | 63,390 | 347 | 173,208 | 40,842 |
+| 3 | 806 | 883,384 | 90,501 | 541 | 412,824 | 61,118 |
+| 4 | 1,354 | 2,440,856 | 139,192 | 1,089 | 1,600,696 | 130,712 |
+| 5 | 7,349 | 69,501,336 | 941,398 | 1,500 | 2,951,800 | 190,396 |
+| 6 | 10,428 | 139,945,192 | 1,039,926 | 2,059 | 5,543,576 | 208,284 |
+
+A floor leaves out the episodes that fail, and a longer move back may leave more of them failing. The default stays 0, since no training run compares a growth of 1 with 0.
 
 ## Playing Back a Start
 
@@ -53,11 +61,12 @@ The table below is written from the help `squirtl train` prints for each `--curr
 
 | **Flag** | **Default** | **What It Sets** |
 |---|---|---|
-| `--curriculum.back` | `0.25, 0.75` | *The least and the most a window moves back, each a multiple of `window`, between which each move draws uniformly, whose default is the decrease multipliers of Mhammedi and Cohan's Table 8.* |
+| `--curriculum.back` | `0.25, 0.75` | *The least and the most a window moves back, each a multiple of `window`, or of the longer scale `growth` sets, between which each move draws uniformly, whose default is the decrease multipliers of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.buffer` | `500` | *The steps an episode from a start takes beyond `multiplier` times the moving average of successful lengths before it truncates, whose default is the rollout length buffer of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.completion` | `0.95` | *The share of the recent episodes from a window reaching Blue's bedroom that have to succeed before its segment counts as solved, whose default is the completion threshold of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.demonstration` | `none` | *The directory of the run whose shortest episode reaching the goal each training episode starts along, a run ending its episodes at the same goal, or `None` to start every episode in Blue's bedroom.* |
 | `--curriculum.forward` | `0.5, 1.0` | *The least and the most a window moves forward, each a multiple of `window`, between which each move draws uniformly, whose default is the increase multipliers of Mhammedi and Cohan's Table 8.* |
+| `--curriculum.growth` | `0.0` | *The multiple of the presses between a window's latest start and its segment's end that a move back scales by where it exceeds `window`, as TCP's slow start in Jacobson 1988 grows its congestion window with the window it has, whose default of 0 keeps every move back a multiple of `window`.* |
 | `--curriculum.multiplier` | `2.0` | *The multiple of the moving average of successful lengths an episode from a start takes before `buffer` and then truncates, whose default is the early termination multiplier of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.recent` | `32` | *The episodes from a window whose share of successes moves it, after which the count starts again, whose default is the minimum rollouts for an update of Mhammedi and Cohan's Table 8.* |
 | `--curriculum.required` | `0.2` | *The share of the recent episodes from a window that have to succeed for it to move back, where a smaller share moves it forward, whose default is the required success rate of Mhammedi and Cohan's Table 8.* |
@@ -72,3 +81,5 @@ The table below is written from the help `squirtl train` prints for each `--curr
 [^mhammedi2026]: Mhammedi and Cohan 2026. "Decoupling Exploration and Policy Optimization: Uncertainty Guided Tree Search for Hard Exploration." arXiv:2603.22273v4. <https://arxiv.org/abs/2603.22273v4>
 
 [^ecoffet2019]: Ecoffet et al. 2019. "Go-Explore: a New Approach for Hard-Exploration Problems." arXiv:1901.10995v4. <https://arxiv.org/abs/1901.10995v4>
+
+[^jacobson1988]: Jacobson 1988. "Congestion Avoidance and Control." *Symposium Proceedings on Communications Architectures and Protocols*, SIGCOMM '88: 314–329. <https://doi.org/10.1145/52324.52356>

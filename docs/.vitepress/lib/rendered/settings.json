@@ -51,6 +51,7 @@
       0.5,
       1.0
     ],
+    "growth": 0.0,
     "multiplier": 2.0,
     "recent": 32,
     "required": 0.2,

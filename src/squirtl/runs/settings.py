@@ -30,16 +30,17 @@ class CurriculumSettings(Record):
     The settings of the curriculum that starts each training episode
     along a demonstration and moves the start back toward Blue's
     bedroom, each a field of `RunSettings.curriculum` and a key under
-    `[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but
-    `demonstration` is the one Mhammedi and Cohan's Table 8 sets for the
-    backward algorithm of their Appendix B.
+    `[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but those
+    of `demonstration` and `growth` is the one Mhammedi and Cohan's Table 8
+    sets for the backward algorithm of their Appendix B.
     """
 
     back: Range[PositiveFloat] = (0.25, 0.75)
     """
     The least and the most a window moves back, each a multiple of `window`,
-    between which each move draws uniformly, whose default is the decrease
-    multipliers of Mhammedi and Cohan's Table 8.
+    or of the longer scale `growth` sets, between which each move draws
+    uniformly, whose default is the decrease multipliers of Mhammedi and
+    Cohan's Table 8.
     """
 
     buffer: PositiveInt = 500
@@ -68,6 +69,15 @@ class CurriculumSettings(Record):
     The least and the most a window moves forward, each a multiple of
     `window`, between which each move draws uniformly, whose default is the
     increase multipliers of Mhammedi and Cohan's Table 8.
+    """
+
+    growth: NonNegativeFloat = 0.0
+    """
+    The multiple of the presses between a window's latest start and its
+    segment's end that a move back scales by where it exceeds `window`, as
+    TCP's slow start in Jacobson 1988 grows its congestion window with the
+    window it has, whose default of 0 keeps every move back a multiple of
+    `window`.
     """
 
     multiplier: PositiveFloat = 2.0
@@ -113,27 +123,46 @@ class CurriculumSettings(Record):
     and Cohan's Table 8.
     """
 
+    def scale(self, covered: float) -> float:
+        """
+        Reads the steps a move back scales by, the larger of `window` and
+        `growth` times the `covered` steps between a window's latest start
+        and its segment's end.
+        """
+        return max(self.window, self.growth * covered)
+
     def steps(self, end: int) -> float:
         """
         Estimates the environment steps the curriculum trains a segment
-        ending at step `end` of the demonstration, where every move of its
-        window goes back by the mean of `back` times `window` steps, each
+        ending at step `end` of the demonstration, where every move of
+        its window goes back by the mean of `back` times its `scale`, each
         window trains `recent` episodes, and each episode takes as many
-        steps as the demonstration does from its start to `end`, so the
-        steps grow with the square of `end`.
+        steps as the demonstration does from its start to `end`.
 
-        The estimate counts at least the first and last batches of episodes.
-        They coincide only where the first press ends the segment.
+        At a `growth` of 0, the steps grow with the square of `end`. Above
+        it, the estimate adds up the batch at Blue's bedroom and one at each
+        latest start the moves pass through on the way. Either way it counts
+        at least the first and last batches of episodes, which coincide only
+        where the first press ends the segment.
         """
         if end == 0:
             return float(self.recent)
 
-        move = self.window * fmean(self.back)
+        back  = fmean(self.back)
+        least = end + 2 + min(end, self.window) / 2
 
-        return self.recent * max(
-            end * (end + move) / (2 * move),
-            end + 2 + min(end, self.window) / 2
-        )
+        if not self.growth:
+            move = self.window * back
+
+            return self.recent * max(end * (end + move) / (2 * move), least)
+
+        latest, presses = end, end
+
+        while latest:
+            presses += end - latest + min(latest, self.window) / 2
+            latest   = max(0, latest - back * self.scale(end - latest))
+
+        return self.recent * max(presses, least)
 
     @model_validator(mode="after")
     def verify(self) -> Self:
