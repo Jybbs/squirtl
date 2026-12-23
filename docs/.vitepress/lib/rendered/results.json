@@ -224,6 +224,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -286,6 +287,7 @@
           "step": 2502656
         }
       ],
+      "step": 2502656,
       "stops": [
         {
           "count": 30,
@@ -308,6 +310,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -370,6 +373,7 @@
           "step": 2502656
         }
       ],
+      "step": 2502656,
       "stops": [
         {
           "count": 30,
@@ -392,6 +396,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -454,6 +459,7 @@
           "step": 2502656
         }
       ],
+      "step": 2502656,
       "stops": [
         {
           "count": 30,
@@ -476,6 +482,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -496,6 +503,7 @@
           "step": 753503
         }
       ],
+      "step": 753503,
       "stops": [
         {
           "count": 30,
@@ -518,6 +526,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -580,6 +589,7 @@
           "step": 2502656
         }
       ],
+      "step": 2502656,
       "stops": [
         {
           "count": 30,
@@ -602,6 +612,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -622,6 +633,7 @@
           "step": 756666
         }
       ],
+      "step": 756666,
       "stops": [
         {
           "count": 30,
@@ -644,6 +656,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -664,6 +677,7 @@
           "step": 752566
         }
       ],
+      "step": 752566,
       "stops": [
         {
           "count": 30,
@@ -686,6 +700,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -706,6 +721,7 @@
           "step": 759968
         }
       ],
+      "step": 759968,
       "stops": [
         {
           "count": 30,
@@ -728,6 +744,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -748,6 +765,7 @@
           "step": 755609
         }
       ],
+      "step": 755609,
       "stops": [
         {
           "count": 30,
@@ -770,6 +788,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -832,6 +851,7 @@
           "step": 2502656
         }
       ],
+      "step": 2502656,
       "stops": [
         {
           "count": 30,
@@ -854,6 +874,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -916,6 +937,7 @@
           "step": 2502656
         }
       ],
+      "step": 2502656,
       "stops": [
         {
           "count": 30,
@@ -938,6 +960,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -1000,6 +1023,7 @@
           "step": 2502656
         }
       ],
+      "step": 2502656,
       "stops": [
         {
           "count": 30,
@@ -1022,6 +1046,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -1084,6 +1109,7 @@
           "step": 2502656
         }
       ],
+      "step": 2502656,
       "stops": [
         {
           "count": 30,
@@ -1106,6 +1132,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -1168,6 +1195,7 @@
           "step": 2502656
         }
       ],
+      "step": 2502656,
       "stops": [
         {
           "count": 30,
@@ -1190,6 +1218,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": null,
@@ -1252,6 +1281,7 @@
           "step": 2502656
         }
       ],
+      "step": 2502656,
       "stops": [
         {
           "count": 30,
@@ -1274,6 +1304,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": 0.0,
@@ -1336,6 +1367,7 @@
           "step": 2506752
         }
       ],
+      "step": 2506752,
       "stops": []
     },
     {
@@ -1350,6 +1382,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": 0.0,
@@ -1412,6 +1445,7 @@
           "step": 2506752
         }
       ],
+      "step": 2506752,
       "stops": [
         {
           "count": 1,
@@ -1434,6 +1468,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": 0.0,
@@ -1496,6 +1531,7 @@
           "step": 2506752
         }
       ],
+      "step": 2506752,
       "stops": []
     },
     {
@@ -1510,6 +1546,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": 0.0,
@@ -1572,6 +1609,7 @@
           "step": 2506752
         }
       ],
+      "step": 2506752,
       "stops": []
     },
     {
@@ -1586,6 +1624,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": 0.0,
@@ -1648,6 +1687,7 @@
           "step": 2506752
         }
       ],
+      "step": 2506752,
       "stops": []
     },
     {
@@ -1662,6 +1702,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": 0.0,
@@ -1724,6 +1765,7 @@
           "step": 2506752
         }
       ],
+      "step": 2506752,
       "stops": []
     },
     {
@@ -1738,6 +1780,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": 0.0,
@@ -1800,6 +1843,7 @@
           "step": 2506752
         }
       ],
+      "step": 2506752,
       "stops": []
     },
     {
@@ -1814,6 +1858,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": 0.0,
@@ -1876,6 +1921,7 @@
           "step": 2506752
         }
       ],
+      "step": 2506752,
       "stops": []
     },
     {
@@ -1890,6 +1936,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": 0.0,
@@ -1952,6 +1999,7 @@
           "step": 2506752
         }
       ],
+      "step": 2506752,
       "stops": []
     },
     {
@@ -1966,6 +2014,7 @@
         "step": null
       },
       "goal": "EVENT_GOT_STARTER",
+      "planned": 2500000,
       "scores": [
         {
           "argmax": 0.0,
@@ -2028,6 +2077,7 @@
           "step": 2506752
         }
       ],
+      "step": 2506752,
       "stops": []
     }
   ]

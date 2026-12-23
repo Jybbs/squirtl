@@ -29,7 +29,8 @@ const CAPS = {
 
 /**
  * Draws one seed's row of cells in its agent's hue, hatched along the
- * curriculum, traced out to the share `shown` of its width through its clip.
+ * curriculum, with a dotted frame across its unrun planned steps where the run
+ * stopped short, traced out to the share `shown` of its width through its clip.
  */
 function drawRow(row: SeedRow, shown: number, clip: string, hatch: string) {
   return [
@@ -48,6 +49,15 @@ function drawRow(row: SeedRow, shown: number, clip: string, hatch: string) {
       ))}
       {row.hatch ? (
         <rect fill={`url(#${hatch})`} height={LANES.row} width={row.hatch.width} x={row.hatch.x} y={row.y} />
+      ) : null}
+      {row.unrun ? (
+        <rect
+          class="results-unrun"
+          height={LANES.row - 1}
+          width={row.unrun.width}
+          x={row.unrun.x}
+          y={row.y + 0.5}
+        />
       ) : null}
     </g>
   ]
@@ -117,9 +127,10 @@ function drawFinals(lane: Lane, risen: number) {
 }
 
 /**
- * Draws one group's lane in its agent's hue: its glyph and heads, its rows,
- * its last evaluation, its verdicts as far as they have opened, and its tab
- * as far as the last evaluation has folded.
+ * Draws one group's lane in its agent's hue: its glyph, heads, and last
+ * evaluation steps, its rows and plan ticks, its last evaluation, its verdicts
+ * as far as they have opened, and its tab as far as the last evaluation has
+ * folded.
  */
 function drawLane(lane: Lane, n: number, drawn: Lanes, motion: Motion) {
   const { group } = lane
@@ -134,10 +145,18 @@ function drawLane(lane: Lane, n: number, drawn: Lanes, motion: Motion) {
       ))}
       <g class={HUES[group.hue].text}>{plots.drawLabel(lane.heads[0]!, CAPS.named)}</g>
       {plots.drawLabel(lane.heads[1]!)}
+      <text class={plots.TICK} x={lane.steps.x} y={lane.steps.y}>
+        {'LAST '}
+        <tspan class={`${HUES[group.hue].text} fill-current font-semibold`}>{lane.steps.value}</tspan>
+        {lane.steps.of ? <tspan class="results-short">{` OF ${lane.steps.of}`}</tspan> : null}
+      </text>
       <g opacity={1 - drawn.folded.curves}>
         {lane.rows.map((row, k) =>
           drawRow(row, motion.rows[k]!, `${motion.id}-${n}-${k}`, `${motion.id}-hatch`)
         )}
+        {lane.plans.map((plan) => (
+          <path class="results-plan" d={`M${plan.x},${plan.top}V${plan.bottom}`} />
+        ))}
       </g>
       <g opacity={1 - drawn.folded.finals}>{drawFinals(lane, motion.bells[n]!)}</g>
       {drawn.opened > 0 ? (

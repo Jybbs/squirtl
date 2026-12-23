@@ -37,4 +37,20 @@ describe('legendOf', () => {
       ]).toStrictEqual([['fern', 'denim', 'heath'], [false, true], '10% [0, 25]'])
     }
   )
+
+  it('adds the steps row only when a run falls short of its planned steps', () => {
+    const dqn = GROUPS[0]!
+    const short = { ...dqn, runs: [{ ...dqn.runs[0]!, planned: 2_500_000, step: 750_000 }] }
+    const steps = legendOf([short, ...GROUPS.slice(1)], RESULTS.random!, 'hatch').find(
+      (row) => row.head === 'Steps'
+    )!
+
+    expect(
+      steps.entries.map((entry) => [
+        entry.name,
+        entry.mark!.includes('results-unrun'),
+        entry.mark!.includes('results-plan')
+      ])
+    ).toStrictEqual([['Planned, never run', true, true]])
+  })
 })

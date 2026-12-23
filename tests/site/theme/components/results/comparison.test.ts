@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
-import { nextTick } from 'vue'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { createSSRApp, nextTick } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 
+import type { Results } from '../../../../../docs/.vitepress/lib/results/results.ts'
 import * as browser from '../../../common/browser.ts'
 import { held } from '../../../common/results.ts'
+import FIXTURE from '../../../lib/results/fixtures/results.json' with { type: 'json' }
 
 const { ResultsComparison } =
   await import('../../../../../docs/.vitepress/theme/components/results/comparison.tsx')
@@ -73,6 +76,25 @@ describe('ResultsComparison', () => {
   )
 })
 
+describe('ResultsComparison’s entrance', () => {
+  it('holds every row at 0 until the figure comes into view, then traces each out whole', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'requestAnimationFrame', 'setTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const sight = browser.stubSight()
+    const wrapper = await mounted(688, 'no-preference')
+    const widths = () => wrapper.findAll('svg clipPath rect').map((rect) => Number(rect.attributes('width')))
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(new Set(widths())).toStrictEqual(new Set([0]))
+
+    sight.show(true)
+    await vi.advanceTimersByTimeAsync(4000)
+
+    expect(Math.min(...widths())).toBeGreaterThan(250)
+  })
+})
+
 describe('ResultsComparison rows', () => {
   it('stands every seed’s row whole at once under reduced motion', async () => {
     const wrapper = await mounted()
@@ -83,6 +105,30 @@ describe('ResultsComparison rows', () => {
         .findAll('clipPath rect')
         .filter((rect) => Number(rect.attributes('width')) <= 0)
     ).toStrictEqual([])
+  })
+
+  it('stands rows and risen seeds whole on a server render hydrated under reduced motion', async () => {
+    held.runs = true
+    const host = document.createElement('div')
+    host.innerHTML = await renderToString(createSSRApp(ResultsComparison))
+    document.body.append(host)
+    browser.preference.value = 'reduce'
+    const page = createSSRApp(ResultsComparison)
+    onTestFinished(() => {
+      page.unmount()
+      host.remove()
+    })
+
+    page.mount(host)
+    await flushPromises()
+
+    const rows = [...host.querySelectorAll('clipPath rect')]
+    const seeds = [...host.querySelectorAll('.results-solid[opacity]')]
+    expect([rows.length > 0, seeds.length > 0]).toStrictEqual([true, true])
+    expect([
+      rows.filter((row) => Number(row.getAttribute('width')) <= 0),
+      seeds.filter((seed) => seed.getAttribute('opacity') !== '1')
+    ]).toStrictEqual([[], []])
   })
 
   it('draws a whisker for each verdict whose odds carry an interval', async () => {
@@ -185,5 +231,32 @@ describe('ResultsComparison’s layout', () => {
 
     expect(wrapper.text()).toContain('Random presses')
     expect(wrapper.text()).toContain('10% [0, 25]')
+  })
+
+  it('draws each lane’s step label and marks a run that stopped short of its planned steps', async () => {
+    const base = FIXTURE as unknown as Results
+    const [first, ...rest] = base.runs
+    const partial = {
+      ...base,
+      runs: [{ ...first!, planned: 2_500_000, scores: first!.scores.slice(0, 1), step: 750_000 }, ...rest]
+    }
+    held.runs = true
+    browser.preference.value = 'reduce'
+    const resize = browser.stubSize()
+    const wrapper = mount(ResultsComparison, {
+      attachTo: document.body,
+      props: { results: partial }
+    })
+    await nextTick()
+    resize(688, 300)
+    await flushPromises()
+
+    expect(wrapper.find('svg').text()).toContain('LAST 0.75M OF 2.5M')
+    expect(wrapper.find('svg').text()).toContain('LAST 1.5M')
+    expect(wrapper.find('svg').findAll('.results-unrun')).toHaveLength(1)
+    expect(wrapper.find('svg').findAll('.results-plan')).toHaveLength(1)
+    expect(wrapper.find('svg').findAll('.results-short')).toHaveLength(1)
+    expect(wrapper.text()).toContain('Steps')
+    expect(wrapper.text()).toContain('Planned, never run')
   })
 })

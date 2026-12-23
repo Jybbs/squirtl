@@ -1,4 +1,4 @@
-import { useElementVisibility, useTransition } from '@vueuse/core'
+import { useElementVisibility, useMounted, useTransition } from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, ref } from 'vue'
 
 import { BEAT, TRAVEL, useMotion } from '../widgets/motion.ts'
@@ -8,6 +8,7 @@ import { type Side, finalsWidth } from './lanes.ts'
 import { lanesOf } from './layout.ts'
 import { legendOf } from './legend.ts'
 import { COMMITTED, type Results, groupsOf } from './results.ts'
+import { labelWidth } from './steps.ts'
 
 /**
  * The listeners a side of the figure takes, widening it while a mouse rests on
@@ -22,15 +23,19 @@ export interface SideListeners {
 }
 
 /**
- * Widens the side of a figure `width` wide that a mouse rests on, or else the
- * side holding focus, folding the other, and eases the last evaluation's width
- * there over one glide, landing at once under reduced motion.
+ * Widens the side of a figure `width` wide with a name column `label` wide
+ * that a mouse rests on, or else the side holding focus, folding the other,
+ * and eases the last evaluation's width there over one glide, landing at once
+ * under reduced motion.
  *
  * Returns:
  *   The width the last evaluation takes, the side widened, and the listeners
  *   each side takes.
  */
-function useFold(width: Ref<number>): {
+function useFold(
+  width: Ref<number>,
+  label: ComputedRef<number>
+): {
   finals: ComputedRef<number>
   listeners: (side: Side) => SideListeners
   side: ComputedRef<Side | null>
@@ -39,7 +44,7 @@ function useFold(width: Ref<number>): {
   const hovered = ref<Side | null>(null)
   const focused = ref<Side | null>(null)
   const side = computed(() => hovered.value ?? focused.value)
-  const finals = useTransition(() => finalsWidth(width.value, side.value), {
+  const finals = useTransition(() => finalsWidth(width.value, side.value, label.value), {
     disabled: computed(() => !motion.value),
     duration: 2 * BEAT,
     easing: TRAVEL
@@ -72,7 +77,8 @@ function useFold(width: Ref<number>): {
  * Plays the figure in once `seen` holds: each seed's row traces out along the
  * steps over two glides, the rows a beat apart down each lane, and each seed's
  * last evaluation rises from its random share over one glide, the lanes a beat
- * apart, every part standing whole at once under reduced motion.
+ * apart. Every part stands at 0 until the figure mounts, as a server renders
+ * it, and under reduced motion stands whole at once from there.
  *
  * Returns:
  *   How far each seed's row has traced out and each lane's seeds have risen,
@@ -87,8 +93,9 @@ function useEntrance(
   rows: ComputedRef<number>[]
 } {
   const motion = useMotion()
+  const mounted = useMounted()
   const disabled = computed(() => !motion.value)
-  const shown = () => (seen.value || disabled.value ? 1 : 0)
+  const shown = () => (mounted.value && (seen.value || disabled.value) ? 1 : 0)
   const played = (count: number, glides: number) =>
     Array.from({ length: count }, (_, n) =>
       useTransition(shown, { delay: n * BEAT, disabled, duration: 2 * glides * BEAT, easing: TRAVEL })
@@ -114,8 +121,9 @@ export function useComparison(
 ) {
   const groups = groupsOf(results)
   const width = useDrawnWidth(box, 240)
+  const label = computed(() => labelWidth(groups, width.value))
   const seen = useElementVisibility(box, { once: true })
-  const fold = useFold(width)
+  const fold = useFold(width, label)
   const entrance = useEntrance(seen, Math.max(0, ...groups.map((group) => group.runs.length)), groups.length)
 
   return {

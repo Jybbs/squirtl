@@ -51,8 +51,9 @@ export interface Lanes {
 
 /**
  * One group's lane: its seeds' rows of cells, its last evaluation, its name
- * and figure, where its glyph stands beside them, its verdicts, and the tab its
- * last evaluation folds to.
+ * and figure, the step at which its runs last evaluated, where its glyph
+ * stands beside them, its verdicts, a plan tick at each planned step a run
+ * stopped short of, and the tab its last evaluation folds to.
  */
 export interface Lane {
   bells: readonly Bell[]
@@ -61,7 +62,9 @@ export interface Lane {
   group: Group
   heads: readonly PlotLabel[]
   odds: readonly OddsLine[]
+  plans: readonly PlanMark[]
   rows: readonly SeedRow[]
+  steps: StepLine
   tab: OddsLine
 }
 
@@ -92,14 +95,38 @@ export interface OddsLine {
 }
 
 /**
- * One seed's row of cells along the steps, the beat it traces out on, and the
- * clip it traces out through.
+ * The vertical tick marking one planned step a short lane's runs fell short
+ * of, running past the top and foot of the lane at `x`.
+ */
+export interface PlanMark {
+  bottom: number
+  top: number
+  x: number
+}
+
+/**
+ * The step at which a lane's runs last evaluated, set by its name: `value`
+ * after `LAST `, followed by ` OF <of>` where any run fell short of its
+ * planned steps.
+ */
+interface StepLine {
+  of: string | null
+  value: string
+  x: number
+  y: number
+}
+
+/**
+ * One seed's row of cells along the steps, the beat it traces out on, the clip
+ * it traces out through, and the span of its planned steps it never ran,
+ * `null` where it reached them.
  */
 export interface SeedRow {
   cells: readonly Cell[]
   clip: { width: number; x: number; y: number }
   hatch: { width: number; x: number } | null
   order: number
+  unrun: { width: number; x: number } | null
   y: number
 }
 
@@ -128,13 +155,16 @@ interface Finals {
 /**
  * The pixels the figure is laid out in: a seed's row and the gap between rows,
  * the least height of a lane and the gap between lanes, the gap between the
- * two sides, the column of names at the left, the height of a name over a lane
- * that stacks, the column of verdicts and its gap, the tab a folded side
- * keeps, the room under the lanes for the axes, the drop of a verdict set over
- * its lane, the width under which the figure stacks, the share of the width the
- * last evaluation takes at rest, and the width over which a side folds.
+ * two sides, the column of names at the left, the height of a name and its
+ * steps line over a lane that stacks, the column of verdicts and its gap, the
+ * tab a folded side keeps, the room under the lanes for the axes, the drop of
+ * a verdict set over its lane, the width under which the figure stacks, the
+ * width from which each lane's steps set on its name's row, the share of the
+ * width the last evaluation takes at rest, and the width over which a side
+ * folds.
  */
 export const LANES = {
+  beside: 1000,
   drop: 42,
   facts: 212,
   factsAt: 12,
@@ -149,6 +179,7 @@ export const LANES = {
   rest: 0.46,
   row: 7,
   rowGap: 2.5,
+  stepHead: 14,
   tab: 92,
   wide: 560
 } as const
@@ -177,12 +208,12 @@ export function shadeOf(share: number): Cell['shade'] {
 }
 
 /**
- * Reads the width the last evaluation takes in a figure `width` wide while a
- * reader widens `side`, the rest of the figure past the names folded to its
- * tab, or the share it takes at rest.
+ * Reads the width the last evaluation takes in a figure `width` wide with a
+ * name column `label` wide while a reader widens `side`, the rest of the
+ * figure past the names folded to its tab, or the share it takes at rest.
  */
-export function finalsWidth(width: number, side: Side | null): number {
-  const room = width - LANES.label
+export function finalsWidth(width: number, side: Side | null, label: number = LANES.label): number {
+  const room = width - label
   if (side === 'finals') return room - LANES.tab - LANES.gap
   return side === 'curves' ? LANES.tab : Math.round(room * LANES.rest)
 }

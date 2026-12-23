@@ -87,6 +87,22 @@ const FINALS: readonly KeyEntry[] = [
 ]
 
 /**
+ * The entry decoding a run whose last evaluation stopped short of the steps its
+ * settings planned: the dotted outline across its unrun steps up to the plan
+ * tick.
+ */
+const STEPS: readonly KeyEntry[] = [
+  {
+    mark: marked(
+      '<rect class="results-unrun" x="2" y="5.5" width="13" height="7"/>' +
+        '<path class="results-plan" d="M16,4V14"/>'
+    ),
+    name: 'Planned, never run',
+    role: 'agent'
+  }
+]
+
+/**
  * The entries decoding a verdict, the odds of the higher return across their
  * interval and the tick at even odds.
  */
@@ -106,15 +122,17 @@ const VERDICT: readonly KeyEntry[] = [
  * Lists the legend of the figure drawing `groups`, one row a thing its marks
  * decode, each entry the figure's own mark: each agent's hue, the hatching
  * along the curriculum, a cell's shade, the last evaluation, random presses'
- * share `random` across every seed, and the verdict's odds, the curriculum's
- * hatching drawn through the pattern `hatch`.
+ * share `random` across every seed, the verdict's odds, and where any run
+ * stopped short of its planned steps, the dotted unrun span and plan tick,
+ * the curriculum's hatching drawn through the pattern `hatch`.
  */
 export function legendOf(
-  groups: readonly Pick<Group, 'agent'>[],
+  groups: readonly (Pick<Group, 'agent'> & Partial<Pick<Group, 'runs'>>)[],
   random: Estimate,
   hatch: string
 ): LegendRow[] {
   const agents = [...new Set(groups.map((group) => group.agent))]
+  const short = groups.some((group) => group.runs?.some((run) => run.step < run.planned))
   const band =
     '<rect class="fill-random opacity-15" x="1" y="1" width="16" height="16"/>' +
     '<path class="stroke-random" d="M9,1V17" stroke-width="2"/>'
@@ -144,6 +162,7 @@ export function legendOf(
       entries: [{ mark: marked(band), name: 'Across every seed', role: 'random', value: percent(random) }],
       head: 'Random presses'
     },
-    { entries: VERDICT, head: 'Verdict' }
+    { entries: VERDICT, head: 'Verdict' },
+    ...(short ? [{ entries: STEPS, head: 'Steps' }] : [])
   ]
 }

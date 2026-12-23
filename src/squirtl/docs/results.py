@@ -188,11 +188,21 @@ class Trained(RunListing):
     The flag whose first setting ended the run's episodes.
     """
 
+    planned: int
+    """
+    The environment steps the run's settings planned to take.
+    """
+
     scores: tuple[Score, ...]
     """
     The agent's scores in step order, from the evaluations whose protocol, or
     lack of one, the run holds a baseline for. An evaluation naming a protocol
     replaces one recorded before protocols at the same step.
+    """
+
+    step: int
+    """
+    The environment step of the run's last evaluation.
     """
 
     stops: tuple[Stop, ...] = ()
@@ -209,6 +219,14 @@ class Trained(RunListing):
         """
         return self.scores[-1]
 
+    @property
+    def short(self) -> bool:
+        """
+        Tells whether the run's last evaluation fell short of the steps its
+        settings planned.
+        """
+        return self.step < self.planned
+
     @classmethod
     def read(cls, directory: Path) -> Self | None:
         """
@@ -220,12 +238,13 @@ class Trained(RunListing):
             ValidationError: Where the record holds no run.
             ValueError: Where the run read a cartridge other than the
                         default path or followed a demonstration at an
-                        absolute path, either of which would carry a
-                        local path into the checkout, holds no evaluation
-                        of the agent or of the random baseline, or holds
-                        an evaluation whose episodes at the most likely
-                        action do not match its agent, present for the deep
-                        Q-network or PQN or missing for PPO.
+                        absolute path, either of which would carry a local
+                        path into the checkout, holds no evaluation of the
+                        agent or of the random baseline, holds an evaluation
+                        without a step, or holds an evaluation whose
+                        episodes at the most likely action do not match
+                        its agent, present for the deep Q-network or PQN or
+                        missing for PPO.
         """
         if (run := Run.read(directory)).searches:
             return None
@@ -245,6 +264,9 @@ class Trained(RunListing):
 
         if not (baselines := run.baselines):
             raise ValueError(f"{run.directory} holds no baseline")
+
+        if any(row.step is None for row in run.evaluated):
+            raise ValueError(f"{run.directory} holds an evaluation without a step")
 
         paired = [row for row in run.evaluated_by() if row.protocol in baselines]
         tagged = {row.step for row in paired if row.protocol}
@@ -272,7 +294,9 @@ class Trained(RunListing):
             run,
             baseline = Score.of(baselines[evaluations[-1].protocol]),
             goal     = run.settings.environment.goal,
+            planned  = run.settings.steps,
             scores   = scores,
+            step     = scores[-1].step,
             stops    = Stop.of(evaluations[-1].outcomes)
         )
 
@@ -400,6 +424,73 @@ class Results(Record):
     """
 
     @property
+    def shortfall(self) -> str:
+        """
+        Spells the sentence the Against Random Presses page sets on the
+        committed runs' steps, naming each lane whose runs last evaluated
+        short of the steps their settings planned and at how many steps, and
+        stating that its verdict against random presses therefore does not
+        compare with the other lanes' at an equal number of steps.
+        """
+        if not self.runs:
+            return "No training run is committed yet."
+
+        clauses = []
+
+        for comparison in self.comparisons:
+            members = [
+                run for run in self.runs
+                if (run.agent, run.curriculum) == (
+                    comparison.agent, comparison.curriculum
+                )
+            ]
+
+            if not (short := [run for run in members if run.short]):
+                continue
+
+            evaluated = step_span([run.step for run in short])
+            planned   = planned_steps([run.planned for run in short])
+            lane      = f"the {comparison.agent.name} lane {comparison.start}"
+
+            if len(short) == len(members):
+                clauses.append(
+                    f"{lane} last evaluates {evaluated} rather than the {planned} "
+                    "planned"
+                )
+            else:
+                clauses.append(
+                    f"{len(short)} of {len(members)} runs in {lane} stop short, "
+                    f"last evaluating {evaluated} rather than the {planned} planned"
+                )
+
+        if not clauses:
+            return (
+                "Every lane's runs reached the steps they planned before their "
+                "last evaluation."
+            )
+
+        if len(clauses) == 1:
+            clause = clauses[0]
+
+            return (
+                f"{clause[0].upper()}{clause[1:]}, so its verdict against random "
+                "presses does not compare with the other lanes' at an equal number "
+                "of steps."
+            )
+
+        joined = (
+            f"{', '.join(clauses[:-1])}, and {clauses[-1]}"
+            if len(clauses) > 2
+            else f"{clauses[0]} and {clauses[1]}"
+        )
+
+        return (
+            f"{joined[0].upper()}{joined[1:]}. Their verdicts against random "
+            "presses therefore do not compare with the other lanes' at an equal "
+            "number of steps."
+        )
+
+    @property
     def summary(self) -> str:
         """
         Spells the sentence the README opens its results on, each agent's
@@ -483,6 +574,30 @@ def addresses() -> dict[str, str]:
     """
     return dict(
         entry.split(", ") for entry in metadata("squirtl").get_all("Project-URL")
+    )
+
+
+def planned_steps(steps: Sequence[int]) -> str:
+    """
+    Formats the planned step counts of a lane's short runs, once where every
+    run planned the same count and as a range otherwise.
+    """
+    low, high = min(steps), max(steps)
+
+    return f"{low:,}" if low == high else f"{low:,} to {high:,}"
+
+
+def step_span(steps: Sequence[int]) -> str:
+    """
+    Formats the steps at which a lane's runs last evaluated, as one count
+    where they agree and as a range otherwise.
+    """
+    low, high = min(steps), max(steps)
+
+    return (
+        f"at {low:,} steps"
+        if low == high
+        else f"between {low:,} and {high:,} steps"
     )
 
 

@@ -1,11 +1,12 @@
 """
 Defines `Region`, a page under `docs/pages/` carrying a table written from
-a declaration in the package, which `squirtl write docs` writes between
-a pair of HTML comments named for the table: the settings one subject of
-a run reads, from the help `squirtl train` prints for each, a part of the
-site's identity `Identity` declares, the addresses `Symbol` declares, the
-flags `Event` declares, or the states the committed runs' truncated episodes
-end in. `Page` holds the page of one command, whose markers hold the parts
+a declaration in the package, which `squirtl write docs` writes between a
+pair of HTML comments named for the table: the settings one subject of a run
+reads, from the help `squirtl train` prints for each, a part of the site's
+identity `Identity` declares, the addresses `Symbol` declares, the flags
+`Event` declares, the states the committed runs' truncated episodes end
+in, or the shortfall of any lane whose runs stopped short of their planned
+steps. `Page` holds the page of one command, whose markers hold the parts
 `Command` writes from its help, and `Summary` the README, whose markers hold
 its sentence on the results.
 """
@@ -27,14 +28,14 @@ from squirtl.reward.schemas   import Event
 
 class Region(Record):
     """
-    A page under `docs/pages/` holding one or more pairs of comments, each
-    `<!-- <name> -->` opening the table `table` lays out for its name and
+    A page under `docs/pages/` holding one or more pairs of comments,
+    each `<!-- <name> -->` opening what `table` lays out for its name and
     `<!-- /<name> -->` closing it, where the name is `settings:<subject>`,
-    `identity:<field>`, `symbols`, `events`, or `endings`.
+    `identity:<field>`, `symbols`, `events`, `endings`, or `shortfall`.
     """
 
     marker: ClassVar[Pattern[str]] = compile(
-        r"<!-- (/?)((?:identity|settings):[a-z]+|symbols|events|endings) -->"
+        r"<!-- (/?)((?:identity|settings):[a-z]+|symbols|events|endings|shortfall) -->"
     )
 
     path: Path
@@ -438,6 +439,8 @@ def table(name: str, train: Command) -> str:
       order the opening sets them
     - For `endings`, each state the truncated episodes of a committed run's
       last evaluation ended in, `Results.read` counting them
+    - For `shortfall`, the sentence `Results.shortfall` spells on any lane
+      whose runs last evaluated short of their planned steps
     """
     match name.split(":"):
         case ["settings", subject] : return train.table(f"--{subject}.")
@@ -457,6 +460,7 @@ def table(name: str, train: Command) -> str:
                 ),
                 rows = ending_rows(Results.read().runs)
             )
+        case ["shortfall"]: return Results.read().shortfall
         case _:
             return tabulate(
                 header = ("Event", "Index"),
