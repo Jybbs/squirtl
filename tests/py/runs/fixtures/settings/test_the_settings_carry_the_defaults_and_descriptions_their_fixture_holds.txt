@@ -338,6 +338,12 @@
           "exclusiveMinimum": 0,
           "title": "Max Episode Steps",
           "type": "integer"
+        },
+        "party": {
+          "default": false,
+          "description": "Whether each observation includes beside the frames each of the six\nparty slots' HP as a share of its maximum and its level as a share of\n100, every slot past `wPartyCount` reading as zero, as Pleines et al.\nobserve.",
+          "title": "Party",
+          "type": "boolean"
         }
       },
       "title": "EnvironmentSettings",

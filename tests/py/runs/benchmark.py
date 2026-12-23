@@ -7,6 +7,8 @@ and settings.
 from common.evaluation  import EvaluatorStandIn, played
 from concurrent.futures import ThreadPoolExecutor
 from datetime           import UTC, datetime
+from hashlib            import sha256
+from json               import dumps
 from pathlib            import Path
 from pytest             import MonkeyPatch, mark
 from threading          import Barrier
@@ -149,6 +151,39 @@ def test_overlapping_evaluations_publish_one_pair(
     assert first == second
     assert list(run.evaluated) == [first.agent]
     assert run.baselined == first.baseline
+
+
+@mark.usefixtures("clone")
+def test_only_a_run_observing_the_party_takes_a_protocol_of_its_own():
+    """
+    Asserts that a default run's protocol digests its settings without
+    `party`, so the evaluations and the baseline of a record naming none
+    still match, whereas a run observing the party takes another digest.
+    """
+    run      = Run.start("0", RunSettings(), datetime(2026, 10, 4, tzinfo=UTC))
+    settings = run.settings.model_dump(
+        include = {
+            "environment" : True,
+            "evaluation"  : True,
+            "reward"      : True,
+            "agent"       : {"algorithm", "device"},
+            "emulator"    : {"hold"}
+        },
+        mode = "json"
+    )
+    del settings["environment"]["party"]
+    settings["seed"] = run.settings.seeds[Stream.EVALUATION]
+    digest           = sha256(dumps(settings, sort_keys=True).encode()).hexdigest()
+    observing        = run.model_copy(
+        update = {
+            "settings": run.settings.model_copy(
+                update = {"environment": EnvironmentSettings(party=True)}
+            )
+        }
+    )
+
+    assert run.protocol.settings == digest
+    assert observing.protocol.settings != digest
 
 
 @mark.usefixtures("clone")

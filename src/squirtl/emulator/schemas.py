@@ -8,7 +8,8 @@ Defines the records the emulator reads:
   `failures`, the wording of each field a validation refuses
 - `Button`, `Edition`, and `Symbol`, the buttons a step presses, the
   release a run plays, and the addresses it reads in the game's memory
-- `Cartridge`, the ROM a run boots, and `EmulatorSettings`
+- `Cartridge`, the ROM a run boots, `EmulatorSettings`, and `Pokemon`, one
+  Pokémon in the player's party
 """
 
 from collections.abc import Iterator
@@ -18,7 +19,7 @@ from hashlib         import sha1
 from os              import process_cpu_count
 from pathlib         import Path
 from pydantic        import AfterValidator, BaseModel, Field, PositiveInt, ValidationError, model_validator
-from typing          import Annotated, Self
+from typing          import Annotated, NamedTuple, Self
 
 type Range[T]     = Annotated[tuple[T, T], AfterValidator(ascending)]
 type UnitInterval = Annotated[float, Field(ge=0, le=1)]
@@ -45,6 +46,31 @@ class Edition(StrEnum):
     """
 
     BLUE = "d7037c83e1ae5b39bde3c30787637ba1d4c48ce2"
+
+
+class Pokemon(NamedTuple):
+    """
+    One Pokémon in the player's party, read from its `party_struct`
+    in `wPartyMons` and, for the one sent out in a battle, its HP from
+    `wBattleMon`.
+    """
+
+    hp: int
+    """
+    The current HP, a big-endian 16-bit integer at offset `$01` of
+    `party_struct` or of `wBattleMon`.
+    """
+
+    level: int
+    """
+    The level, the byte at offset `$21` of `party_struct`.
+    """
+
+    max_hp: int
+    """
+    The maximum HP, a big-endian 16-bit integer at offset `$22` of
+    `party_struct`.
+    """
 
 
 class Record(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -74,8 +100,8 @@ class Symbol(IntEnum):
       each of the two maps plays
     - `W_PARTY_COUNT`, the Pokémon in the player's party
     - `W_PARTY_MONS`, the first byte of the party's structs, one of
-      `PARTYMON_STRUCT_LENGTH` bytes for each Pokémon, its species first and
-      its HP after
+      `PARTYMON_STRUCT_LENGTH` bytes for each Pokémon, its species first,
+      its HP after, and its level and maximum HP at `$21` and `$22`
     - `W_PLAYER_MON_NUMBER`, the index in the party of the player's
       Pokémon in battle
     - `W_TILE_MAP`, the first of the 20 by 18 tiles the game last drew

@@ -55,6 +55,7 @@ class Entry(StrEnum):
     FLAGS  = auto()
     FRAMES = auto()
     GRID   = auto()
+    PARTY  = auto()
 
 
 class EnvironmentSettings(Record):
@@ -130,6 +131,14 @@ class EnvironmentSettings(Record):
     """
     The steps after which `TimeLimit` truncates an episode, by default the
     budget Pleines et al. start each episode with.
+    """
+
+    party: bool = False
+    """
+    Whether each observation includes beside the frames each of the six
+    party slots' HP as a share of its maximum and its level as a share of
+    100, every slot past `wPartyCount` reading as zero, as Pleines et al.
+    observe.
     """
 
     @property
