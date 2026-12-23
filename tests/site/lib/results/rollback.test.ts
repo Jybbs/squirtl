@@ -197,7 +197,10 @@ describe('rollbackOf presses past the end', () => {
     { name: 'a doubling rollback', change: { runs: [[past, ...still.slice(1)], still] as const } },
     { name: 'a fixed rollback', change: { runs: [still, [past, ...still.slice(1)]] as const } },
     { name: 'a doubling press count', change: pokedex(late, unset) },
-    { name: 'a fixed press count', change: pokedex(unset, late) }
+    {
+      name: 'a later flag’s press count',
+      change: { flags: [...COMPARISON.flags.slice(0, -1), ...pokedex(unset, late).flags] }
+    }
   ])('refuses $name past the end', ({ change }) => {
     expect(() => rollbackOf({ ...COMPARISON, ...change })).toThrow(
       /^Each rollback and press count needs to fall within the 1200000 presses$/u
