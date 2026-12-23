@@ -127,7 +127,9 @@ describe('ResultsMilestones’s figures', () => {
       '0%',
       '0%'
     ])
-    expect(dials[2]!.attributes('aria-label')).toBe('PPO, curriculum: 98%, 59 of 60 episodes, 2 of 2 runs')
+    expect(dials[2]!.attributes('aria-label')).toBe(
+      'PPO, curriculum: 98%, 59 of 60 episodes, 2 of 2 runs, reached 4 of 7 flags'
+    )
     expect(dials[2]!.find('.results-milestones-dial-detail').text()).toBe('2 of 2 runs · 4/7')
     expect(wrapper.find('.results-milestones-spark').attributes('aria-label')).toBe(
       'PPO, curriculum reached 4 of 7 flags at its last evaluation'

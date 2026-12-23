@@ -193,6 +193,10 @@
   box-shadow   : inset 0 0 0 var(--border-width-hairline) var(--color-link);
 }
 
+.results-milestones-dial[data-state='on'] .results-milestones-track {
+  stroke : light-dark(var(--color-denim-2), var(--color-rule));
+}
+
 .results-milestones-ring-wrap {
   block-size  : var(--spacing-results-dial);
   display     : grid;

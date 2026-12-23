@@ -41,6 +41,7 @@ function drawRing(share: number, reached: number, total: number) {
   return (
     <svg aria-hidden="true" class="results-milestones-ring-svg" viewBox={`0 0 ${size} ${size}`}>
       <circle
+        class="results-milestones-track"
         cx={center}
         cy={center}
         fill="none"
@@ -193,7 +194,10 @@ export function drawDial(entry: milestones.Reached, stops: number, n: number, pr
   return (
     <button
       {...props}
-      aria-label={`${group.name}: ${milestones.percentOf(share)}, ${summary}`}
+      aria-label={
+        `${group.name}: ${milestones.percentOf(share)}, ${summary}, ` +
+        `reached ${entry.frontier + 1} of ${stops} flags`
+      }
       class={['results-milestones-dial focus-ring', HUES[group.hue].text]}
       title={`${group.name}: ${milestones.episodesOf(entry, n)}`}
       type="button"

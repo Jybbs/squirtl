@@ -137,6 +137,49 @@ describe('milestones formatting', () => {
   )
 })
 
+/**
+ * Reads the one group of one run playing `episodes` episodes, each setting the
+ * first flag.
+ */
+function loneGroups(episodes: number) {
+  const flags = { EVENT_OAK_APPEARED_IN_PALLET: episodes }
+  return milestones.milestonesOf({ ...RESULTS, runs: [{ ...RESULTS.runs[0]!, episodes, flags }] })!.groups
+}
+
+describe('milestones wording for one of each', () => {
+  it('counts one run and one episode in the singular', () => {
+    const [entry] = loneGroups(1)
+
+    expect([milestones.episodesOf(entry!, 0), milestones.episodesOf(entry!, 6)]).toStrictEqual([
+      '1 of 1 episode',
+      '0 of 1 episode'
+    ])
+    expect([milestones.runsOf(entry!, 0), milestones.runsOf(entry!, 6)]).toStrictEqual([
+      '1 of 1 run',
+      '0 of 1 run'
+    ])
+  })
+
+  it('names one group as the only group, whether or not it set the flag', () => {
+    const groups = loneGroups(1)
+    const name = groups[0]!.group.name
+
+    expect([
+      milestones.takeawayOf(groups, 0),
+      milestones.takeawayOf(groups, 6),
+      milestones.takeawayOf(loneGroups(0), 6)
+    ]).toStrictEqual([
+      `The only group set this flag at the last evaluation: ${name} (1/1).`,
+      'No run set it at its last evaluation, with the only group at 0 of 1 episode.',
+      'No run set it at its last evaluation, with the only group at 0%.'
+    ])
+  })
+
+  it('groups the thousands of both episode counts alike', () => {
+    expect(milestones.episodesOf(loneGroups(1500)[0]!, 0)).toBe('1,500 of 1,500 episodes')
+  })
+})
+
 describe('milestonesOf marks and empty groups', () => {
   it('marks the Pokédex with the goal apart from the milestones before it', () => {
     const { stops } = milestones.milestonesOf(RESULTS)!

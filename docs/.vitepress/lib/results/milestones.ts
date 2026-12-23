@@ -1,5 +1,6 @@
 import { termMark } from '../game/actors.ts'
 import EVENTS from '../rendered/events.json' with { type: 'json' }
+import { count, counted } from '../widgets/numbers.ts'
 import * as results from './results.ts'
 
 /**
@@ -105,34 +106,37 @@ export const percentOf = (share: number): string => `${Math.round(share * 100)}%
  * Writes how many of `entry`'s last-evaluation episodes set the flag at `step`.
  */
 export const episodesOf = (entry: Reached, step: number): string =>
-  `${entry.counts[step]!} of ${entry.episodes} episodes`
+  `${count(entry.counts[step]!)} of ${counted(entry.episodes, 'episode')}`
 
 /**
  * Writes how many of `entry`'s runs set the flag at `step` in at least one
  * episode.
  */
 export const runsOf = (entry: Reached, step: number): string =>
-  `${entry.seeds.filter((run) => run.counts[step]! > 0).length} of ${entry.seeds.length} runs`
+  `${entry.seeds.filter((run) => run.counts[step]! > 0).length} of ${counted(entry.seeds.length, 'run')}`
 
 /**
  * Writes a plain one- or two-sentence summary of how the groups in `groups`
  * fared on the flag at `step`.
  */
 export function takeawayOf(groups: readonly Reached[], step: number): string {
+  const every = groups.length === 1 ? 'the only group' : `all ${groups.length} groups`
   const hits = groups.filter((entry) => entry.counts[step]! > 0)
   if (hits.length === 0) {
     const episodes = groups[0]!.episodes
     const same = episodes > 0 && groups.every((entry) => entry.episodes === episodes)
     return same
-      ? `No run set it at its last evaluation, with all ${groups.length} groups at 0 of ${episodes} episodes.`
-      : `No run set it at its last evaluation, with all ${groups.length} groups at 0%.`
+      ? `No run set it at its last evaluation, with ${every} at 0 of ${counted(episodes, 'episode')}.`
+      : `No run set it at its last evaluation, with ${every} at 0%.`
   }
 
   const parts = hits.map((entry) => `${entry.group.name} (${entry.counts[step]!}/${entry.episodes})`)
   const joined =
     parts.length <= 2 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`
   const rest = groups.length - hits.length
-  if (rest === 0) return `All ${groups.length} groups set this flag at the last evaluation: ${joined}.`
+  if (rest === 0) {
+    return `${every[0]!.toUpperCase()}${every.slice(1)} set this flag at the last evaluation: ${joined}.`
+  }
   const tail = `The remaining ${rest === 1 ? 'group' : rest} set it in no episode.`
   return `${hits.length} of ${groups.length} groups set this flag at the last evaluation: ${joined}. ${tail}`
 }
@@ -175,8 +179,8 @@ export function milestonesOf(source: results.Results = results.COMMITTED): Miles
       }))
     const episodes = seeds.reduce((sum, run) => sum + run.episodes, 0)
     const counts = STOPS.map((_, n) => seeds.reduce((sum, run) => sum + run.counts[n]!, 0))
-    const shares = counts.map((count) => (episodes === 0 ? 0 : count / episodes))
-    const frontier = counts.findLastIndex((count) => count > 0)
+    const shares = counts.map((total) => (episodes === 0 ? 0 : total / episodes))
+    const frontier = counts.findLastIndex((total) => total > 0)
     return { counts, episodes, frontier, group, seeds, shares }
   })
 
