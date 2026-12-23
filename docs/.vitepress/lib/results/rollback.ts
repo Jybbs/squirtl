@@ -160,9 +160,10 @@ export function pressesAt(at: number, least: number, end: number, steps: number 
 
 /**
  * The share of the log scale from `least` to `end` presses that `presses`
- * stands at, clamped within `[0, 1]`.
+ * stands at, clamped within `[0, 1]`, or 1 where `end` does not exceed `least`.
  */
 export function shareOf(presses: number, least: number, end: number): number {
+  if (end <= least) return 1
   const raw = Math.log(presses / least) / Math.log(end / least)
   return Math.max(0, Math.min(1, raw))
 }
@@ -249,7 +250,8 @@ function ticksOf(least: number, end: number): number[] {
 /**
  * Builds the complete layout and statistics the rollback race widget draws
  * from `comparison`, or returns `null` when no comparison is present. Throws
- * where a range's runs or a flag's press counts do not number one for each seed.
+ * where a range's runs or a flag's press counts do not number one for each seed,
+ * or where a rollback or a press count falls past `end`.
  */
 export function rollbackOf(comparison: RollbackComparison | null): RollbackLayout | null {
   if (comparison === null || comparison.flags.length === 0 || comparison.seeds.length === 0) return null
@@ -258,6 +260,12 @@ export function rollbackOf(comparison: RollbackComparison | null): RollbackLayou
   const lists = [...comparison.runs, ...comparison.flags.flatMap((flag) => flag.presses)]
   if (lists.some((list) => list.length !== seeds)) {
     throw new Error(`Each rollback range needs one run and one press count for each of the ${seeds} seeds`)
+  }
+
+  const made = comparison.runs.flat().flatMap((run) => run.rollbacks.map((each) => each.at))
+  const set = comparison.flags.flatMap((flag) => flag.presses.flat())
+  if ([...made, ...set].some((at) => at !== null && at > comparison.end)) {
+    throw new Error(`Each rollback and press count needs to fall within the ${comparison.end} presses`)
   }
 
   const [low, high] = comparison.range
@@ -270,7 +278,8 @@ export function rollbackOf(comparison: RollbackComparison | null): RollbackLayou
     .flatMap((flag) => [...flag.presses[0], ...flag.presses[1]])
     .filter((at): at is number => at !== null && at > 0)
     .reduce((best, at) => Math.min(best, at), 10_000)
-  const least = Math.min(10_000, Math.max(100, Math.floor(earliest / 1000) * 1000 || 100))
+  const round = Math.max(100, Math.floor(earliest / 1000) * 1000 || 100)
+  const least = Math.min(10_000, round, Math.max(1, comparison.end / 2))
 
   return {
     deepest: deepest,

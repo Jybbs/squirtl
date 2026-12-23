@@ -108,10 +108,18 @@ describe('rollbackOf edge cases', () => {
  * The comparison narrowed to the Pokédex, set at `doubling` and `fixedRange`
  * presses.
  */
-const pokedex = (doubling: readonly number[], fixedRange: readonly number[]): RollbackComparison => ({
+const pokedex = (
+  doubling: readonly (number | null)[],
+  fixedRange: readonly (number | null)[]
+): RollbackComparison => ({
   ...COMPARISON,
   flags: [{ event: 'EVENT_GOT_POKEDEX', presses: [doubling, fixedRange] }]
 })
+
+/**
+ * One run for each seed that never rolled back.
+ */
+const still = COMPARISON.seeds.map(() => ({ deepest: 0, rollbacks: [] }))
 
 describe('rollbackOf one-sided comparison', () => {
   it.each([
@@ -151,7 +159,16 @@ describe('rollbackOf unequal lists', () => {
       name: 'a fixed press count short',
       change: { flags: [{ event: 'EVENT_GOT_POKEDEX', presses: [five, four] as const }] }
     },
-    { name: 'runs and press counts past the seeds listed', change: { seeds: [1, 2, 3, 4] } }
+    { name: 'runs and press counts past the seeds listed', change: { seeds: [1, 2, 3, 4] } },
+    {
+      name: 'a later flag’s press count short',
+      change: {
+        flags: [
+          { event: 'EVENT_GOT_STARTER', presses: [five, five] as const },
+          { event: 'EVENT_GOT_POKEDEX', presses: [five, four] as const }
+        ]
+      }
+    }
   ])('refuses $name', ({ change }) => {
     expect(() => rollbackOf({ ...COMPARISON, ...change })).toThrow(
       /^Each rollback range needs one run and one press count for each of the [45] seeds$/u
@@ -165,7 +182,39 @@ describe('rollbackOf ticks', () => {
     { end: 320_000, ticks: [10_000, 100_000] },
     { end: 90_000, ticks: [10_000] }
   ])('ticks the axis short of an end of $end presses', ({ end, ticks }) => {
-    expect(rollbackOf({ ...COMPARISON, end })!.ticks).toStrictEqual(ticks)
+    const unset = COMPARISON.seeds.map(() => null)
+
+    expect(rollbackOf({ ...pokedex(unset, unset), end, runs: [still, still] })!.ticks).toStrictEqual(ticks)
+  })
+})
+
+describe('rollbackOf presses past the end', () => {
+  const past = { deepest: 1, rollbacks: [{ at: COMPARISON.end + 1, depth: 1 }] }
+  const late = COMPARISON.seeds.map(() => COMPARISON.end + 1)
+  const unset = COMPARISON.seeds.map(() => null)
+
+  it.each([
+    { name: 'a doubling rollback', change: { runs: [[past, ...still.slice(1)], still] as const } },
+    { name: 'a fixed rollback', change: { runs: [still, [past, ...still.slice(1)]] as const } },
+    { name: 'a doubling press count', change: pokedex(late, unset) },
+    { name: 'a fixed press count', change: pokedex(unset, late) }
+  ])('refuses $name past the end', ({ change }) => {
+    expect(() => rollbackOf({ ...COMPARISON, ...change })).toThrow(
+      /^Each rollback and press count needs to fall within the 1200000 presses$/u
+    )
+  })
+})
+
+describe('rollbackOf very short races', () => {
+  it.each([
+    { end: 1, least: 1 },
+    { end: 100, least: 50 },
+    { end: 10_000, least: 5000 }
+  ])('scales an end of $end presses from $least, placing a flag set there', ({ end, least }) => {
+    const at = COMPARISON.seeds.map(() => end)
+    const laid = rollbackOf({ ...pokedex(at, at), end, runs: [still, still] })!
+
+    expect([laid.least, shareOf(end, laid.least, end)]).toStrictEqual([least, 1])
   })
 })
 
