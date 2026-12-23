@@ -163,21 +163,21 @@ def test_only_a_run_observing_the_party_takes_a_protocol_of_its_own():
     run      = Run.start("0", RunSettings(), datetime(2026, 10, 4, tzinfo=UTC))
     settings = run.settings.model_dump(
         include = {
-            "agent"       : {"algorithm", "device"},
-            "emulator"    : {"hold"},
             "environment" : True,
             "evaluation"  : True,
-            "reward"      : True
+            "reward"      : True,
+            "agent"       : {"algorithm", "device"},
+            "emulator"    : {"hold"}
         },
         mode = "json"
     )
     del settings["environment"]["party"]
     settings["seed"] = run.settings.seeds[Stream.EVALUATION]
-    digest    = sha256(dumps(settings, sort_keys=True).encode()).hexdigest()
-    observing = run.model_copy(
+    digest           = sha256(dumps(settings, sort_keys=True).encode()).hexdigest()
+    observing        = run.model_copy(
         update = {
             "settings": run.settings.model_copy(
-                update={"environment": EnvironmentSettings(party=True)}
+                update = {"environment": EnvironmentSettings(party=True)}
             )
         }
     )
