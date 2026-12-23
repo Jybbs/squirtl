@@ -10,17 +10,20 @@ Trains an agent to play Pokémon Blue from the screen, through PyBoy and PyTorch
 │              the episodes the run's settings record, beside the random       │
 │              baseline under the same seeds, and writes each evaluation into  │
 │              its run's directory, reading in place of playing any the run    │
-│              already holds. The deep Q-network and PQN play at the epsilon   │
-│              those settings record, and PPO samples each action from its     │
-│              policy and plays the same episodes again taking its most likely │
-│              action at every step.                                           │
+│              already holds for the same step, weights, and protocol, the     │
+│              protocol covering the console, the seed, and the settings an    │
+│              evaluation reads. A result recorded before protocols is played  │
+│              again and written beside the old one. The deep Q-network and    │
+│              PQN play at the epsilon those settings record, and PPO samples  │
+│              each action from its policy and plays the same episodes again   │
+│              taking its most likely action at every step.                    │
 │ fetch        Downloads the runs a release attaches and unpacks each into     │
 │              data/runs/, from the release --release names or else the latest │
 │              one.                                                            │
-│ pack         Writes each run docs/runs/ lists, and each demonstration those  │
-│              runs follow, into dist/runs/ as the Zstandard tar a release     │
-│              attaches, beside the manifest.json listing each tar and its     │
-│              SHA-256 digest.                                                 │
+│ pack         Writes each run docs/runs/ lists under the default curriculum   │
+│              settings, and each demonstration those runs follow, into        │
+│              dist/runs/ as the Zstandard tar a release attaches, beside the  │
+│              manifest.json listing each tar and its SHA-256 digest.          │
 │ search       Searches for a path from Blue's bedroom to --environment.goal   │
 │              over saved states, across --search.workers processes, ending    │
 │              once a particle sets the goal or the presses reach the run's    │

@@ -241,7 +241,9 @@ class Trained(RunListing):
 
     scores: tuple[Score, ...]
     """
-    The agent's score at each evaluation, in the order the run played them.
+    The agent's scores in step order, from the evaluations whose protocol, or
+    lack of one, the run holds a baseline for. An evaluation naming a protocol
+    replaces one recorded before protocols at the same step.
     """
 
     stops: tuple[Stop, ...] = ()
@@ -609,7 +611,11 @@ def spelled(comparisons: Sequence[Comparison]) -> str:
 def validated(directory: Path) -> tuple[Run, tuple[Evaluation, ...], Evaluation] | None:
     """
     Reads the run `directory` holds beside its evaluations and its random
-    baseline, or `None` where it searched rather than trained an agent.
+    baseline, or `None` where it searched rather than trained an agent. The
+    evaluations come in step order from those whose protocol, or lack of
+    one, the run holds a baseline for, one naming a protocol replacing one
+    recorded before protocols at the same step, and the baseline is the one
+    of the last evaluation's protocol.
 
     Raises:
         FileNotFoundError: Where `directory` holds no record.
@@ -639,11 +645,23 @@ def validated(directory: Path) -> tuple[Run, tuple[Evaluation, ...], Evaluation]
             f"{run.directory} followed the demonstration {demonstration}"
         )
 
-    if not (evaluations := tuple(run.evaluated)):
+    if not (baselines := run.baselines):
+        raise ValueError(f"{run.directory} holds no baseline")
+
+    paired = [row for row in run.evaluated_by() if row.protocol in baselines]
+    tagged = {row.step for row in paired if row.protocol}
+
+    evaluations = tuple(
+        sorted(
+            (row for row in paired if row.protocol or row.step not in tagged),
+            key = attrgetter("step")
+        )
+    )
+    if not evaluations:
         raise ValueError(f"{run.directory} holds no evaluation")
 
     if any(
-        (evaluation.greedy is None) is run.settings.agent.algorithm.sampled
+        (evaluation.argmax is None) is run.settings.agent.algorithm.sampled
         for evaluation in evaluations
     ):
         raise ValueError(
@@ -652,7 +670,4 @@ def validated(directory: Path) -> tuple[Run, tuple[Evaluation, ...], Evaluation]
             "likely action do not match its agent"
         )
 
-    if (baseline := run.baselined) is None:
-        raise ValueError(f"{run.directory} holds no baseline")
-
-    return run, evaluations, baseline
+    return run, evaluations, baselines[evaluations[-1].protocol]

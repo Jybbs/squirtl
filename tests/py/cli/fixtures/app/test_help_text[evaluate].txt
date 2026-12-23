@@ -3,9 +3,12 @@ Usage: squirtl evaluate [OPTIONS] [ARGS]
 Evaluates the agent of each run at its last checkpoint, over the episodes the   
 run's settings record, beside the random baseline under the same seeds, and     
 writes each evaluation into its run's directory, reading in place of playing any
-the run already holds. The deep Q-network and PQN play at the epsilon those     
-settings record, and PPO samples each action from its policy and plays the same 
-episodes again taking its most likely action at every step.                     
+the run already holds for the same step, weights, and protocol, the protocol    
+covering the console, the seed, and the settings an evaluation reads. A result  
+recorded before protocols is played again and written beside the old one. The   
+deep Q-network and PQN play at the epsilon those settings record, and PPO       
+samples each action from its policy and plays the same episodes again taking its
+most likely action at every step.                                               
 
 The runs are the ones the directories hold, or the runs --release attaches, each
 fetched into data/runs/ where it is missing there. --agent, --start, and --seed 

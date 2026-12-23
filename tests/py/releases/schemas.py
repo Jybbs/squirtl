@@ -37,7 +37,7 @@ from zipfile           import ZipFile
 from squirtl.agent.checkpoint import Weights
 from squirtl.agent.schemas    import Algorithm
 from squirtl.docs.results     import ReleaseSettings
-from squirtl.releases.schemas import GithubRelease, ReleaseManifest, RunSelection, Selector
+from squirtl.releases.schemas import GithubRelease, PackedRun, ReleaseManifest, RunSelection, Selector
 from squirtl.runs.schemas     import Run, Start
 
 
@@ -71,6 +71,47 @@ def test_a_directory_selection_reads_each_directory_alone(committed: list[Run]):
         committed[0].name
     ]
     assert selection.one().name == committed[2].name
+
+
+def test_a_failure_on_a_later_archive_publishes_nothing(
+    committed   : list[Run],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that an interruption after the first archive leaves no release.
+    """
+    pack = PackedRun.pack
+
+    def interrupted(folder: Path, run: Run) -> PackedRun:
+        """
+        Interrupts the second trained run after the first one has packed.
+        """
+        if run.name == committed[1].name:
+            raise KeyboardInterrupt
+        return pack(folder, run)
+
+    monkeypatch.setattr(PackedRun, "pack", interrupted)
+    with raises(KeyboardInterrupt):
+        ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
+
+    assert not ReleaseManifest.folder.exists()
+    assert list(ReleaseManifest.folder.parent.iterdir()) == []
+
+
+def test_a_fetch_refuses_a_local_run_with_other_weights(
+    published : GitHub,
+    tmp_path  : Path
+):
+    """
+    Asserts that a fetch leaves a different local checkpoint untouched.
+    """
+    release = GithubRelease.read()
+    listing = release.manifest.recommended
+    run     = release.fetch(listing, tmp_path)
+    Weights(online={}, step=7).save(run.checkpoint)
+    with raises(ValueError, match="differs from"):
+        release.fetch(listing, tmp_path)
+    assert Weights.from_path(run.checkpoint).step == 7
 
 
 def test_a_fetch_unpacks_the_run_as_it_was_packed(
@@ -608,6 +649,20 @@ def test_a_tar_whose_asset_carries_no_digest_is_checked_against_the_manifest(
     assert bare.fetch(listing, tmp_path / "runs").name == listing.name
 
 
+def test_an_empty_search_cannot_supply_a_release_demonstration(
+    committed : list[Run],
+    recorded  : Recorder
+):
+    """
+    Asserts that a search without an episode cannot supply a demonstration.
+    """
+    recorded(5, searches=True).episodes.write_bytes(b"")
+    with raises(ValueError, match="holds no demonstration"):
+        ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
+
+    assert not ReleaseManifest.folder.exists()
+
+
 @mark.usefixtures("published")
 def test_a_retrieval_no_published_release_attaches_is_refused_naming_the_run(
     tmp_path: Path
@@ -631,6 +686,61 @@ def test_an_error_listing_the_releases_is_raised_as_it_came(github: GitHub):
 
     with raises(HTTPError, match="404"):
         list(GithubRelease.listed())
+
+
+@mark.parametrize("fault", ["truncated", "empty", "length", "duplicate"])
+def test_a_release_refuses_an_incomplete_or_duplicate_search_episode(
+    committed : list[Run],
+    fault     : str,
+    recorded  : Recorder
+):
+    """
+    Asserts that a search supplies exactly one complete winning recording.
+    """
+    search = recorded(5, searches=True)
+    winner = search.episode()
+    if fault == "duplicate":
+        search.append(search.episodes, winner)
+    else:
+        search.episodes.write_bytes(b"")
+        if fault == "empty":
+            empty  = winner.recording.model_copy(update={"presses": b""})
+            winner = winner.model_copy(update={"recording": empty})
+        elif fault == "length":
+            winner = winner.model_copy(update={"length": 20})
+        else:
+            winner = winner.model_copy(update={"terminated": False})
+
+        search.append(search.episodes, winner)
+
+    with raises(ValueError, match="search winner"):
+        ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
+    assert not ReleaseManifest.folder.exists()
+
+
+def test_an_existing_release_must_hold_its_own_archives(packed: ReleaseManifest):
+    """
+    Asserts that a link to an archive outside the release stays untouched,
+    even when the linked file holds the expected bytes.
+    """
+    first = packed.files[0]
+    moved = first.rename(first.parent.parent / first.name).absolute()
+    first.symlink_to(moved)
+    with raises(ValueError, match="verified release"):
+        ReleaseManifest.pack(ReleaseSettings(recommended_run=packed.recommended_run))
+
+    assert first.readlink() == moved
+
+
+def test_an_incomplete_existing_release_is_left_untouched(packed: ReleaseManifest):
+    """
+    Asserts that packing refuses a partial release and keeps its bytes.
+    """
+    first = packed.files[0]
+    first.write_bytes(b"unfinished")
+    with raises(ValueError, match="verified release"):
+        ReleaseManifest.pack(ReleaseSettings(recommended_run=packed.recommended_run))
+    assert first.read_bytes() == b"unfinished"
 
 
 def test_another_error_from_github_is_raised_as_it_came(monkeypatch: MonkeyPatch):
@@ -675,6 +785,30 @@ def test_the_manifest_lists_the_demonstration_apart_with_each_digest(
     assert ReleaseManifest.model_validate_json(
         (ReleaseManifest.folder / ReleaseManifest.file).read_bytes()
     ) == packed
+
+
+@mark.parametrize("file", ["episodes.jsonl", "checkpoint.npz", "run.json"])
+def test_a_fetch_refuses_incomplete_existing_runs_without_replacing_them(
+    file      : str,
+    published : GitHub,
+    tmp_path  : Path
+):
+    """
+    Asserts that a fetch neither fills a missing file nor replaces a link to
+    a copy of that file.
+    """
+    release = GithubRelease.read()
+    listing = release.manifest.recommended
+    path    = release.fetch(listing, tmp_path).directory / file
+    moved   = path.rename(tmp_path / file)
+    with raises(FileNotFoundError):
+        release.fetch(listing, tmp_path)
+    assert not path.exists()
+
+    path.symlink_to(moved)
+    with raises(ValueError, match="links to"):
+        release.fetch(listing, tmp_path)
+    assert path.readlink() == moved
 
 
 def test_the_releases_listed_run_on_to_the_next_page_after_a_full_one(github: GitHub):
