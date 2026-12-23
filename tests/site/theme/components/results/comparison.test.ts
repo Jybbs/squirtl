@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createSSRApp, nextTick } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
@@ -74,6 +74,25 @@ describe('ResultsComparison', () => {
       ])
     }
   )
+})
+
+describe('ResultsComparison’s entrance', () => {
+  it('holds every row at 0 until the figure comes into view, then traces each out whole', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'requestAnimationFrame', 'setTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const sight = browser.stubSight()
+    const wrapper = await mounted(688, 'no-preference')
+    const widths = () => wrapper.findAll('svg clipPath rect').map((rect) => Number(rect.attributes('width')))
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(new Set(widths())).toStrictEqual(new Set([0]))
+
+    sight.show(true)
+    await vi.advanceTimersByTimeAsync(4000)
+
+    expect(Math.min(...widths())).toBeGreaterThan(250)
+  })
 })
 
 describe('ResultsComparison rows', () => {

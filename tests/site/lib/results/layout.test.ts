@@ -169,6 +169,31 @@ describe('lanesOf’s short runs', () => {
   })
 })
 
+/**
+ * The fixture groups with the first lane's one run evaluating a step past its
+ * plan.
+ */
+const PAST_PLAN = (() => {
+  const [dqn, ...rest] = GROUPS
+  const run = dqn!.runs[0]!
+  return [{ ...dqn!, runs: [{ ...run, planned: run.step - 1 }] }, ...rest]
+})()
+
+describe('lanesOf’s unrun outlines', () => {
+  it('outlines each short run from 1.5px past its last evaluation to its plan tick', () => {
+    expect(lanesOf(WITH_SHORT, 390, 0).lanes[0]!.rows.map((row) => row.unrun)).toStrictEqual([
+      { width: 271.1, x: 118.9 },
+      { width: 269.9, x: 120.1 }
+    ])
+  })
+
+  it('outlines no run that evaluated past its plan', () => {
+    const lane = lanesOf(PAST_PLAN, 390, 0).lanes[0]!
+
+    expect([lane.rows.map((row) => row.unrun), lane.plans]).toStrictEqual([[null], []])
+  })
+})
+
 describe('lanesOf’s step placement', () => {
   it('sets each lane’s steps beside its name from 1000px and widens the label gutter to fit', () => {
     const label = labelWidth(WITH_SHORT, 1280)
