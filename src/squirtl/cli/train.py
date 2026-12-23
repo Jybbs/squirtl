@@ -79,7 +79,7 @@ def train(
         if directories := settings.curriculum.demonstration:
             settings = settings.following(
                 tuple(
-                    directory if Run.read(directory).episodes.is_file()
+                    directory if Run.followed(directory).episodes.is_file()
                     else GithubRelease.retrieve(directory.name).directory
                     for directory in directories
                 )

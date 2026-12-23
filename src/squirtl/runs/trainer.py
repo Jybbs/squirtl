@@ -233,14 +233,11 @@ class Trainer(Driver):
             FileNotFoundError: Where `directory` holds no run.
             ValueError: Where its record or a line of its episode log is
                         damaged, naming the file, its run ends its episodes
-                        at another goal than this run's, or it holds no
-                        episode reaching its goal from Blue's bedroom.
+                        at another goal than this run's, it holds no episode
+                        reaching its goal from Blue's bedroom, or that
+                        episode holds a press naming no button.
         """
-        try:
-            demonstrated = Run.read(directory)
-        except (UnicodeDecodeError, ValidationError) as error:
-            raise ValueError(f"{directory / Run.file} holds a damaged run") from error
-
+        demonstrated = Run.followed(directory)
         theirs, ours = (
             settings.environment.goal
             for settings in (demonstrated.settings, self.settings)

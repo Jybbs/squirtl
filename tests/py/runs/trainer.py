@@ -65,7 +65,7 @@ from types         import SimpleNamespace
 
 from squirtl.agent.checkpoint      import ReplayCheckpoint
 from squirtl.agent.schemas         import AgentSettings, Algorithm, Measures, PolicyUpdate, Update
-from squirtl.emulator.schemas      import Cartridge
+from squirtl.emulator.schemas      import Button, Cartridge
 from squirtl.environment.overworld import Overworld
 from squirtl.environment.schemas   import EnvironmentSettings, Pace, Recording
 from squirtl.evaluation.schemas    import Evaluation, EvaluationSettings
@@ -1789,6 +1789,12 @@ def test_the_run_puts_each_signals_handler_back_once_it_ends(
             True,
             "demonstration 1's 12 presses never set EVENT_GOT_STARTER",
             id = "short-of-it"
+        ),
+        param(
+            bytes([*bytes(12), len(Button) + 1]),
+            True,
+            "episodes.jsonl holds a press naming no button",
+            id = "no-button"
         )
     ]
 )

@@ -396,6 +396,53 @@ def test_a_demonstration_directory_holding_no_run_exits_1_before_making_any_dire
     assert not Path("data/runs").exists()
 
 
+@mark.parametrize(
+    "damage",
+    [
+        param(b"{damaged}", id="text"),
+        param(b"\xff", id="binary")
+    ]
+)
+@mark.parametrize(
+    "sound",
+    [
+        param(0, id="alone"),
+        param(1, id="second")
+    ]
+)
+def test_a_damaged_demonstration_record_exits_1_naming_it(
+    committed : Run,
+    damage    : bytes,
+    invoke    : Invoker,
+    rolling   : Callable[[str], list[str]],
+    sound     : int
+):
+    """
+    Asserts that a run of PPO along a demonstration whose record is damaged,
+    alone or after a sound one, exits 1 naming that file, and makes no
+    directory under `data/runs/`.
+    """
+    damaged = Path("data/damaged")
+    damaged.mkdir()
+    (damaged / Run.file).write_bytes(damage)
+    invocation = invoke(
+        [
+            "train",
+            *rolling("ppo"),
+            *(
+                flag for directory in [*[committed.directory][:sound], damaged]
+                for flag in ("--curriculum.demonstration", str(directory))
+            )
+        ]
+    )
+
+    assert (
+        invocation.code,
+        f"{damaged / Run.file} holds a damaged run" in invocation.log
+    ) == (1, True)
+    assert [path.name for path in Path("data/runs").iterdir()] == [committed.name]
+
+
 @mark.usefixtures("accepted", "rom")
 def test_a_committed_demonstration_no_release_attaches_exits_1_naming_it(
     committed : Run,
