@@ -119,11 +119,19 @@ class EnvironmentSettings(Record):
     `scripts/ViridianCity.asm` holds.
     """
 
-    grid_size: PositiveInt = 48
+    grid_cells: PositiveInt = 2
+    """
+    The cells along each side of one square of the grid of reached
+    positions, by default 2, repeating each square of `grid_size` into a 2
+    by 2 block so 24 squares a side fill the 48 by 48 entry Pleines et al.
+    observe.
+    """
+
+    grid_size: PositiveInt = 24
     """
     The side in squares of the grid of reached positions centered on the
-    player, by default one square per cell of the 48 by 48 crop Pleines et
-    al. observe.
+    player, by default the 24 by 24 crop Pleines et al. observe, repeated
+    into 2 by 2 cells through `grid_cells` to fill a 48 by 48 entry.
     """
 
     max_episode_steps: PositiveInt = 10_240

@@ -102,6 +102,7 @@ describe('StorySees frame labels', () => {
     const { wrapper } = await mounted()
     const bytes = sees.bytesOf()
     const { frame, grid, stack } = sees.OBSERVING
+    const side = grid.size * grid.cells
 
     expect(wrapper.findAll('span.self-end').map((each) => each.text())).toStrictEqual([
       't − 3',
@@ -122,7 +123,7 @@ describe('StorySees frame labels', () => {
     ])
     expect([figureOf(wrapper, 'sees-frames-say'), figureOf(wrapper, 'sees-grid-say')]).toStrictEqual([
       `${stack} × ${frame.height} × ${frame.width}, newest last · ${count(bytes.frames)} bytes`,
-      `${grid} × ${grid}, Blue at the center · ${count(bytes.grid)} bytes`
+      `${side} × ${side}, Blue at the center · ${count(bytes.grid)} bytes`
     ])
     expect(wrapper.text()).toBePublishedProse()
   })

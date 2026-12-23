@@ -74,7 +74,8 @@
     "frame_stack": 4,
     "frames_per_step": 17,
     "goal": "EVENT_GOT_STARTER",
-    "grid_size": 48,
+    "grid_cells": 2,
+    "grid_size": 24,
     "max_episode_steps": 10240
   },
   "evaluation": {

@@ -254,10 +254,16 @@ Each of these exits 1 before any directory is made:
 │                               event-battled-rival-in-oaks-lab,               │
 │                               event-got-oaks-parcel, event-got-pokedex]      │
 │                               [default: event-got-starter]                   │
+│ --environment.grid-cells INT  The cells along each side of one square of the │
+│                               grid of reached positions, by default 2,       │
+│                               repeating each square of grid_size into a 2 by │
+│                               2 block so 24 squares a side fill the 48 by 48 │
+│                               entry Pleines et al. observe. [default: 2]     │
 │ --environment.grid-size INT   The side in squares of the grid of reached     │
 │                               positions centered on the player, by default   │
-│                               one square per cell of the 48 by 48 crop       │
-│                               Pleines et al. observe. [default: 48]          │
+│                               the 24 by 24 crop Pleines et al. observe,      │
+│                               repeated into 2 by 2 cells through grid_cells  │
+│                               to fill a 48 by 48 entry. [default: 24]        │
 │ --environment                 The steps after which TimeLimit truncates an   │
 │   .max-episode-steps INT      episode, by default the budget Pleines et al.  │
 │                               start each episode with. [default: 10240]      │

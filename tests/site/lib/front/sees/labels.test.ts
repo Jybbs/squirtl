@@ -8,7 +8,12 @@ import { MINUS } from '../../../../../docs/.vitepress/lib/widgets/numbers.ts'
 
 describe('captionsOf', () => {
   it('writes the shape of each entry beside the bytes it holds', () => {
-    const observing = { ...sees.OBSERVING, frame: { height: 2, width: 3 }, grid: 5, stack: 4 }
+    const observing = {
+      ...sees.OBSERVING,
+      frame: { height: 2, width: 3 },
+      grid: { cells: 1, size: 5 },
+      stack: 4
+    }
 
     expect(labels.captionsOf(observing)).toStrictEqual({
       flags: '7, in the order the opening sets them · 7 bytes',

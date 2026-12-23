@@ -24,7 +24,7 @@ from mmap            import ACCESS_READ, mmap
 from operator        import attrgetter
 from os              import O_RDONLY, SEEK_END, close, open as os_open, pread
 from pathlib         import Path
-from pydantic        import AwareDatetime, PrivateAttr, StringConstraints, ValidationError
+from pydantic        import AwareDatetime, PrivateAttr, StringConstraints, ValidationError, field_validator
 from subprocess      import check_output
 from typing          import Annotated, ClassVar, Self
 
@@ -150,6 +150,19 @@ class Run(Record):
     The name of the search whose demonstration this run holds in a shortened
     form, or `None` for a run that shortens none.
     """
+
+    @field_validator("settings", mode="before")
+    @classmethod
+    def one_cell_unrecorded(cls, settings: object) -> object:
+        """
+        Reads a recorded grid naming no `grid_cells` as one cell a square,
+        so a checkpoint such a run saved meets the grid it trained on rather
+        than the current default.
+        """
+        match settings:
+            case {"environment": {"grid_size": _} as environment}:
+                return settings | {"environment": {"grid_cells": 1} | environment}
+            case _: return settings
 
     @property
     def baseline(self) -> Path:
@@ -296,6 +309,11 @@ class Run(Record):
             },
             mode = "json"
         )
+
+        # One cell a square hashes without `grid_cells`, as a record naming none does.
+        if settings["environment"]["grid_cells"] == 1:
+            del settings["environment"]["grid_cells"]
+
         settings["seed"] = self.settings.seeds[Stream.EVALUATION]
         return EvaluationProtocol(
             console  = self.digest,

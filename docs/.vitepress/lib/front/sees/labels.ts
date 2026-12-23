@@ -48,11 +48,12 @@ export function captionsOf(
   observing: sees.Observing = sees.OBSERVING
 ): Record<keyof ReturnType<typeof sees.bytesOf>, string> {
   const { frame, grid, stack } = observing
+  const side = grid.size * grid.cells
   const bytes = sees.bytesOf(observing)
   return {
     flags: `${bytes.flags}, in the order the opening sets them · ${numbers.count(bytes.flags)} bytes`,
     frames: `${stack} × ${frame.height} × ${frame.width}, newest last · ${numbers.count(bytes.frames)} bytes`,
-    grid: `${grid} × ${grid}, Blue at the center · ${numbers.count(bytes.grid)} bytes`
+    grid: `${side} × ${side}, Blue at the center · ${numbers.count(bytes.grid)} bytes`
   }
 }
 

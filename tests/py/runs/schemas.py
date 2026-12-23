@@ -5,6 +5,8 @@ Pins the records one run writes, covering:
   from the run down to each subject's settings
 - The revision read from a clone, what marks it dirty, and the output it
   refuses
+- A record naming no `grid_cells`, read as one cell a square under an
+  evaluation protocol whose digest leaves the key out
 - An append cutting an unfinished last line with a warning, and a sync
   handing `flush` the file it writes through
 - The directory a run creates under `data/runs/`, the record it writes
@@ -37,7 +39,7 @@ from common.evaluation import played
 from datetime          import UTC, datetime
 from functools         import reduce
 from hashlib           import sha256
-from json              import loads
+from json              import dumps, loads
 from operator          import getitem
 from os                import fstat
 from pathlib           import Path
@@ -53,7 +55,7 @@ from squirtl.environment.schemas import EnvironmentSettings, Recording, Takeover
 from squirtl.evaluation.schemas  import Evaluation
 from squirtl.reward.schemas      import Event
 from squirtl.runs.schemas        import Episode, Revision, Run, RunListing, Start
-from squirtl.runs.settings       import CurriculumSettings, RunSettings
+from squirtl.runs.settings       import CurriculumSettings, RunSettings, Stream
 
 
 def test_a_checkpoint_at_the_runs_last_step_may_land_within_an_episode(
@@ -314,6 +316,48 @@ def test_a_revision_refuses_output_that_holds_no_hash(commit: str):
     """
     with raises(ValidationError):
         Revision(commit=commit, dirty=False, lockfile="0")
+
+
+def test_a_run_record_naming_no_grid_cells_keeps_its_evaluation_protocol(run: Run):
+    """
+    Asserts that a record naming no `grid_cells` reads under the protocol
+    whose digest leaves the key out, so its evaluations and its baseline
+    still match, whereas 2 cells a square take a protocol of their own.
+    """
+    record      = run.model_dump(mode="json")
+    environment = record["settings"]["environment"]
+    del environment["grid_cells"]
+
+    settings = {
+        "agent"       : {
+            key: record["settings"]["agent"][key] for key in ("algorithm", "device")
+        },
+        "environment" : environment,
+        "evaluation"  : record["settings"]["evaluation"],
+        "reward"      : record["settings"]["reward"],
+        "seed"        : run.settings.seeds[Stream.EVALUATION],
+        "emulator"    : {"hold": record["settings"]["emulator"]["hold"]}
+    }
+    digest = sha256(dumps(settings, sort_keys=True).encode()).hexdigest()
+
+    assert Run.model_validate(record).protocol.settings == digest
+    assert run.protocol.settings != digest
+
+
+def test_a_run_record_naming_no_grid_cells_reads_one_cell_a_square(run: Run):
+    """
+    Asserts that a run record whose environment settings name no
+    `grid_cells` reads them as 1, so a run of 48 squares keeps its 48 by
+    48 grid.
+    """
+    record      = run.model_dump()
+    environment = record["settings"]["environment"]
+    environment["grid_size"] = 48
+    del environment["grid_cells"]
+
+    read = Run.model_validate(record).settings.environment
+
+    assert (read.grid_cells, read.grid_size) == (1, 48)
 
 
 def test_a_run_record_reads_back_as_the_run_that_wrote_it(clone: Path):

@@ -33,6 +33,18 @@ from squirtl.reward.schemas   import Event, Position, RewardSettings, Score, Ter
 MILESTONES = [*takewhile(lambda event: event is not Event.EVENT_GOT_STARTER, Event)]
 
 
+def block(cells: int, column: int, row: int) -> list[list[int]]:
+    """
+    Lists the `[row, column]` indices of every cell in the `cells` by
+    `cells` block of square `(row, column)`.
+    """
+    return [
+        [row * cells + dy, column * cells + dx]
+        for dy in range(cells)
+        for dx in range(cells)
+    ]
+
+
 def earning(terminated: bool = False, **earned: float) -> Score:
     """
     Builds the score of a step that earned each term named in `earned` and
@@ -311,16 +323,29 @@ def test_a_milestone_whose_flag_clears_and_sets_again_earns_nothing_more(
     assert progress.score() == earning()
 
 
-@mark.parametrize("size", [param(48, id="an-even-side"), param(5, id="an-odd-side")])
+@mark.parametrize(
+    ("size", "cells"),
+    [
+        param(48, 1, id="48-squares-at-1-cell"),
+        param(5, 1, id="odd-squares-at-1-cell"),
+        param(24, 2, id="24-squares-at-2-cells"),
+        param(5, 3, id="odd-squares-at-3-cells")
+    ]
+)
 def test_the_grid_of_a_new_episode_marks_the_players_square_alone(
+    cells    : int,
     progress : Progress,
     size     : int
 ):
     """
     Asserts that the grid of an episode that has taken no step marks the
-    square the player starts on alone, at row and column `size // 2`.
+    whole `cells` by `cells` block of the square the player starts on alone,
+    at square `(size // 2, size // 2)`.
     """
-    assert argwhere(progress.grid(size)).tolist() == [[size // 2, size // 2]]
+    grid = progress.grid(size, cells)
+
+    assert grid.shape == (size * cells, size * cells)
+    assert argwhere(grid).tolist() == block(cells, size // 2, size // 2)
 
 
 @mark.parametrize(
@@ -350,10 +375,11 @@ def test_the_grid_marks_each_reached_square_inside_it_at_its_offset(
     settings : RewardSettings
 ):
     """
-    Asserts that a 48 by 48 grid around a player at `x` 30 and `y` 30 marks
-    a reached square at its offset from the player's cell at row and column
-    24, out to 24 squares above and left and 23 below and right, and leaves
-    out a square one past those edges or on another map.
+    Asserts that a 48 by 48 grid at 1 cell per square around a player at
+    `x` 30 and `y` 30 marks a reached square at its offset from the player's
+    cell at row and column 24, out to 24 squares above and left and 23 below
+    and right, and leaves out a square one past those edges or on another
+    map.
     """
     move(Position(map=0, x=30, y=30))
     progress = Progress(game_boy, goal, settings)
@@ -362,7 +388,74 @@ def test_the_grid_marks_each_reached_square_inside_it_at_its_offset(
         move(position)
         progress.score()
 
-    assert argwhere(progress.grid(48)).tolist() == cells
+    assert argwhere(progress.grid(48, 1)).tolist() == cells
+
+
+@mark.parametrize(
+    ("reached", "squares"),
+    [
+        param(Position(map=0, x=31, y=30), [(12, 12), (12, 13)], id="a-square-right"),
+        param(Position(map=0, x=29, y=30), [(12, 11), (12, 12)], id="a-square-left"),
+        param(Position(map=0, x=30, y=29), [(11, 12), (12, 12)], id="a-square-above"),
+        param(Position(map=0, x=30, y=31), [(12, 12), (13, 12)], id="a-square-below"),
+        param(Position(map=0, x=30, y=18), [(0, 12), (12, 12)],  id="the-top-row"),
+        param(Position(map=0, x=30, y=41), [(12, 12), (23, 12)], id="the-bottom-row"),
+        param(Position(map=0, x=18, y=30), [(12, 0), (12, 12)],  id="the-first-column"),
+        param(Position(map=0, x=41, y=30), [(12, 12), (12, 23)], id="the-last-column"),
+        param(
+            Position(map=0, x=30, y=17),
+            [(12, 12)],
+            id = "a-row-above-the-grid"
+        ),
+        param(
+            Position(map=0, x=30, y=42),
+            [(12, 12)],
+            id = "a-row-below-the-grid"
+        ),
+        param(
+            Position(map=0, x=17, y=30),
+            [(12, 12)],
+            id = "a-column-before-the-grid"
+        ),
+        param(
+            Position(map=0, x=42, y=30),
+            [(12, 12)],
+            id = "a-column-past-the-grid"
+        ),
+        param(
+            Position(map=1, x=31, y=30),
+            [(12, 12)],
+            id = "a-square-on-another-map"
+        )
+    ]
+)
+def test_the_two_cell_grid_repeats_each_reached_square_into_a_two_by_two_block(
+    game_boy : GameBoy,
+    goal     : Event,
+    move     : Callable[[Position], None],
+    reached  : Position,
+    settings : RewardSettings,
+    squares  : list[tuple[int, int]]
+):
+    """
+    Asserts that a 24 by 24 grid at 2 cells per square around a player at
+    `x` 30 and `y` 30 fills the 48 by 48 array with each reached square's 2
+    by 2 block, out to 12 squares above and left and 11 below and right, and
+    leaves out a square one past those edges or on another map.
+    """
+    move(Position(map=0, x=30, y=30))
+    progress = Progress(game_boy, goal, settings)
+
+    for position in (reached, Position(map=0, x=30, y=30)):
+        move(position)
+        progress.score()
+
+    grid     = progress.grid(24, 2)
+    expected = sorted(
+        cell for row, column in squares for cell in block(2, column, row)
+    )
+
+    assert (grid.shape, argwhere(grid).tolist()) == ((48, 48), expected)
 
 
 @mark.parametrize(

@@ -17,7 +17,7 @@ The agent chooses among seven actions each step, no press, A, B, and the four di
 The agent never reads where Blue stands. Each observation holds three entries:
 
 - The last four frames of the screen in gray, each shrunk to 72 by 80 pixels by averaging the block of pixels each cell covers, the half-resolution screen Pleines et al.[^pleines2025] observe
-- A grid of 48 by 48 squares centered on Blue, marking each square of the current map the episode has reached, the crop Pleines et al. observe
+- A grid of 24 by 24 squares centered on Blue, marking each square of the current map the episode has reached and repeating each square into 2 by 2 cells (`--environment.grid-size` and `--environment.grid-cells`), the 24 by 24 crop Pleines et al. observe, which fills a 48 by 48 entry
 - A flag for each event `Event` declares, from Oak appearing in Pallet Town to the Pokédex, set once the game sets it
 
 ## The End of an Episode
@@ -43,7 +43,8 @@ The table below is written from the help `squirtl train` prints for each `--envi
 | `--environment.frame-stack` | `4` | *The frames each observation stacks, the newest last, whose default follows Mnih et al.* |
 | `--environment.frames-per-step` | `17` | *The frames a step advances from its press, by default the fewest under which a direction pressed on open ground moves the player one square whichever frame the press lands on.* |
 | `--environment.goal` | `event-got-starter` | *The flag whose first setting ends an episode, each flag `Event` declares before it paying the milestone, whose default is the starter and whose farthest is the Pokédex, since the old man lying across Viridian City's road north turns Blue back until `EVENT_GOT_POKEDEX` is set, as pret/pokered's `scripts/ViridianCity.asm` holds.* |
-| `--environment.grid-size` | `48` | *The side in squares of the grid of reached positions centered on the player, by default one square per cell of the 48 by 48 crop Pleines et al. observe.* |
+| `--environment.grid-cells` | `2` | *The cells along each side of one square of the grid of reached positions, by default 2, repeating each square of `grid_size` into a 2 by 2 block so 24 squares a side fill the 48 by 48 entry Pleines et al. observe.* |
+| `--environment.grid-size` | `24` | *The side in squares of the grid of reached positions centered on the player, by default the 24 by 24 crop Pleines et al. observe, repeated into 2 by 2 cells through `grid_cells` to fill a 48 by 48 entry.* |
 | `--environment.max-episode-steps` | `10240` | *The steps after which `TimeLimit` truncates an episode, by default the budget Pleines et al. start each episode with.* |
 
 <!-- /settings:environment -->
