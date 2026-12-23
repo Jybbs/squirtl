@@ -4,4 +4,4 @@ Each line follows the interquartile mean across one agent's runs of the share of
 
 ## Milestone Flags
 
-Each group's last evaluation records how many episodes set each of the seven milestone flags from Oak's appearance in Pallet Town to the Pokédex, splitting the track at the furthest flag any run has reached.
+Each group's last evaluation records how many episodes set each of the seven milestone flags from Oak's appearance in Pallet Town to the Pokédex, splitting the track at the furthest flag any of those episodes set. Every run here ends an episode once it sets `EVENT_GOT_STARTER`, so no episode sets a flag past it.

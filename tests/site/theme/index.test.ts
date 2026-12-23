@@ -9,6 +9,7 @@ const { default: theme } = await import('../../../docs/.vitepress/theme/index.ts
 const { default: DefaultTheme } = await import('vitepress/theme-without-fonts')
 const { STORY } = await import('../../../docs/.vitepress/lib/markdown/story.ts')
 const { WIDGETS } = await import('../../../docs/.vitepress/lib/markdown/widgets.ts')
+const { RESULTS } = await import('../../../docs/.vitepress/theme/components/results.ts')
 
 /**
  * Sets the theme up on a fresh app with a router standing on `data`, and reads
@@ -38,6 +39,12 @@ describe('the theme', () => {
     expect(
       WIDGETS.filter((placement) => !app.component(placement.name)).map((placement) => placement.name)
     ).toStrictEqual([])
+  })
+
+  it('places every Results widget on a page', () => {
+    const placed = new Set(WIDGETS.map((placement) => placement.name))
+
+    expect(RESULTS.map((widget) => widget.name!).filter((name) => !placed.has(name))).toStrictEqual([])
   })
 
   it('titles a missing address as its own page and describes it by the site’s byline', () => {

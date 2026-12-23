@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { termMark } from '../../../../docs/.vitepress/lib/game/actors.ts'
 import * as milestones from '../../../../docs/.vitepress/lib/results/milestones.ts'
 import type * as results from '../../../../docs/.vitepress/lib/results/results.ts'
 import FIXTURE from './fixtures/results.json' with { type: 'json' }
@@ -117,17 +118,47 @@ describe('milestones formatting', () => {
       const allHit = milestones.takeawayOf(three, 3)
 
       expect(partial).toBe(
-        '2 of 5 groups reach this flag: PPO (60/60) and PPO, curriculum (59/60). ' +
-          'The remaining 3 stay at 0%.'
+        '2 of 5 groups set this flag at the last evaluation: PPO (60/60) and PPO, curriculum (59/60). ' +
+          'The remaining 3 set it in no episode.'
       )
-      expect(oneLeft).toBe('1 of 2 groups reaches this flag: PPO (60/60). The remaining group stays at 0%.')
-      expect(zeroMix).toBe('No run has set it yet, with all 5 groups at 0%.')
-      expect(zeroEq).toBe('No run has set it yet, with all 2 groups at 0 of 60 episodes.')
+      expect(oneLeft).toBe(
+        '1 of 2 groups set this flag at the last evaluation: PPO (60/60). ' +
+          'The remaining group set it in no episode.'
+      )
+      expect(zeroMix).toBe('No run set it at its last evaluation, with all 5 groups at 0%.')
+      expect(zeroEq).toBe('No run set it at its last evaluation, with all 2 groups at 0 of 60 episodes.')
       expect(allHit).toBe(
-        'All 3 groups reach this flag: PPO (60/60), PPO, curriculum (59/60), and Deep Q-network (30/30).'
+        'All 3 groups set this flag at the last evaluation: ' +
+          'PPO (60/60), PPO, curriculum (59/60), and Deep Q-network (30/30).'
       )
 
       for (const line of [partial, oneLeft, zeroMix, zeroEq, allHit]) expect(line).toBePublishedProse()
     }
   )
+})
+
+describe('milestonesOf marks and empty groups', () => {
+  it('marks the Pokédex with the goal apart from the milestones before it', () => {
+    const { stops } = milestones.milestonesOf(RESULTS)!
+
+    expect(stops.map((stop) => stop.mark)).toStrictEqual([
+      ...Array.from({ length: stops.length - 1 }, () => termMark('milestone')),
+      termMark('goal')
+    ])
+  })
+
+  it('leaves out a group holding no run', () => {
+    const runs = RESULTS.runs.filter((run) => run.agent !== 'dqn')
+
+    expect(
+      milestones.milestonesOf({ ...RESULTS, runs })!.groups.map((entry) => entry.group.id)
+    ).toStrictEqual(['ppo-bedroom', 'ppo-curriculum', 'pqn-bedroom', 'pqn-curriculum'])
+    expect(milestones.milestonesOf({ ...RESULTS, runs: [] })).toBeNull()
+  })
+
+  it('counts no run whose episodes never set the flag', () => {
+    const { groups } = milestones.milestonesOf(RESULTS)!
+
+    expect(milestones.runsOf(groups[2]!, 4)).toBe('0 of 2 runs')
+  })
 })

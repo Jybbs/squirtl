@@ -259,7 +259,10 @@ export function drawTray(focused: milestones.Reached, stops: readonly milestones
         <span class={DETAIL}>{`${milestones.episodesOf(focused, n)} on flag ${n + 1}`}</span>
       </div>
       <div
-        aria-label={`${focused.group.name} reached ${focused.frontier + 1} of ${stops.length} flags`}
+        aria-label={
+          `${focused.group.name} reached ${focused.frontier + 1} of ${stops.length} flags ` +
+          'at its last evaluation'
+        }
         class={['results-milestones-spark', hue]}
         role="img"
       >

@@ -113,3 +113,25 @@ describe('ResultsMilestones’s keyboard', () => {
     ]).toStrictEqual([3, 4, 0])
   })
 })
+
+describe('ResultsMilestones’s figures', () => {
+  it('writes each dial’s share, runs, and furthest flag, and marks each reached step', () => {
+    held.runs = true
+    const wrapper = mount(ResultsMilestones)
+    const dials = wrapper.findAll('.results-milestones-dial')
+
+    expect(dials.map((dial) => dial.find('.results-milestones-ring-val').text())).toStrictEqual([
+      '0%',
+      '100%',
+      '98%',
+      '0%',
+      '0%'
+    ])
+    expect(dials[2]!.attributes('aria-label')).toBe('PPO, curriculum: 98%, 59 of 60 episodes, 2 of 2 runs')
+    expect(dials[2]!.find('.results-milestones-dial-detail').text()).toBe('2 of 2 runs · 4/7')
+    expect(wrapper.find('.results-milestones-spark').attributes('aria-label')).toBe(
+      'PPO, curriculum reached 4 of 7 flags at its last evaluation'
+    )
+    expect(wrapper.findAll('.results-milestones-step-hit')).toHaveLength(4)
+  })
+})

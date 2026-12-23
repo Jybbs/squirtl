@@ -124,18 +124,17 @@ export function takeawayOf(groups: readonly Reached[], step: number): string {
     const episodes = groups[0]!.episodes
     const same = episodes > 0 && groups.every((entry) => entry.episodes === episodes)
     return same
-      ? `No run has set it yet, with all ${groups.length} groups at 0 of ${episodes} episodes.`
-      : `No run has set it yet, with all ${groups.length} groups at 0%.`
+      ? `No run set it at its last evaluation, with all ${groups.length} groups at 0 of ${episodes} episodes.`
+      : `No run set it at its last evaluation, with all ${groups.length} groups at 0%.`
   }
 
   const parts = hits.map((entry) => `${entry.group.name} (${entry.counts[step]!}/${entry.episodes})`)
   const joined =
     parts.length <= 2 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`
   const rest = groups.length - hits.length
-  if (rest === 0) return `All ${groups.length} groups reach this flag: ${joined}.`
-  const verb = hits.length === 1 ? 'reaches' : 'reach'
-  const tail = rest === 1 ? 'The remaining group stays at 0%.' : `The remaining ${rest} stay at 0%.`
-  return `${hits.length} of ${groups.length} groups ${verb} this flag: ${joined}. ${tail}`
+  if (rest === 0) return `All ${groups.length} groups set this flag at the last evaluation: ${joined}.`
+  const tail = `The remaining ${rest === 1 ? 'group' : rest} set it in no episode.`
+  return `${hits.length} of ${groups.length} groups set this flag at the last evaluation: ${joined}. ${tail}`
 }
 
 /**
