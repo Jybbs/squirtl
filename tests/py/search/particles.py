@@ -243,6 +243,38 @@ def test_a_lagging_group_plays_from_its_own_node_until_its_patience_runs_out(
     assert (positions[:2], positions[4:6]) == starts
 
 
+def test_a_group_waiting_out_its_patience_is_recorded_only_once_it_moves(
+    rolled    : Script,
+    searching : Callable[..., Search]
+):
+    """
+    Asserts that a group holding more flags than the winner is recorded as
+    the iteration moving it opens and not at the one it waits through, its
+    count going on where it sets a flag and still earns less reward.
+    """
+    flags  = [*Event][:2]
+    search = searching(
+        rolled([ending(events=flags, x=1)] * 8),
+        outer_steps = (1, 1),
+        patience    = 2
+    )
+
+    for _ in range(8):
+        search.tree.add(0, b"\x01")
+
+    search.groups[0].reset(particle(5, events=flags[:1]))
+    search.groups[1].reset(particle(8, 0.1))
+    search.winner = particle(7, 0.1)
+
+    drive(search)
+
+    assert search.demotions == []
+
+    drive(search)
+
+    assert search.demotions == [Demotion(flags=2, group=0, winner=0)]
+
+
 def test_a_group_winner_is_the_first_of_those_ranking_highest():
     """
     Asserts that a group's winner has the most reward, then the highest

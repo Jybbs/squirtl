@@ -159,8 +159,8 @@ class SearchSettings(Record):
     patience: PositiveInt = 1
     """
     The iterations in a row a group opens ranked below the search's winner
-    before it moves to it, whose default moves it at the first, as Mhammedi
-    and Cohan's Algorithm 2 does.
+    on reward before it moves to it, whose default moves it at the first, as
+    Mhammedi and Cohan's Algorithm 2 does.
     """
 
     rollback: Range[PositiveInt] = (1, 3)

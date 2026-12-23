@@ -275,8 +275,9 @@ class Search:
         predictor, becomes the winner, or the best particle holding the goal
         where one does.
 
-        That move waits until the group has ranked below the winner as
-        `patience` iterations in a row opened, as `Group.due` counts them.
+        That move waits until the group has ranked below the winner on
+        reward as `patience` iterations in a row opened, as `Group.due`
+        counts them.
 
         Returns:
             The mean loss over the predictor's updates, as `Novelty.wait`
