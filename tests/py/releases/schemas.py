@@ -451,20 +451,19 @@ def test_a_search_with_non_default_curriculum_settings_still_packs(
     among the demonstrations.
     """
     search = recorded(5, searches=True)
-    Path("docs/runs", search.name, Run.file).write_text(
-        search.model_copy(
-            update = {
-                "settings": search.settings.model_copy(
-                    update = {
-                        "curriculum": search.settings.curriculum.model_copy(
-                            update = {"forward": (0.01, 0.01)}
-                        )
-                    }
-                )
-            }
-        ).model_dump_json(indent=2),
-        encoding = "utf-8"
-    )
+    record = search.model_copy(
+        update = {
+            "settings": search.settings.model_copy(
+                update = {
+                    "curriculum": search.settings.curriculum.model_copy(
+                        update = {"forward": (0.01, 0.01)}
+                    )
+                }
+            )
+        }
+    ).model_dump_json(indent=2)
+    for path in (search.record, Path("docs/runs", search.name, Run.file)):
+        path.write_text(record, encoding="utf-8")
 
     manifest = ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
 
