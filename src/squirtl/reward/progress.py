@@ -42,6 +42,7 @@ class Progress:
         self.position  = tally.position
         self.positions = tally.reached
         self.settings  = settings
+        self.since     = tally.since_flag
         self.steps     = tally.steps
         self.terms     = goal.terms
 
@@ -87,7 +88,8 @@ class Progress:
             self.firsts,
             self.position,
             self.positions,
-            self.steps
+            self.steps,
+            self.since
         )
 
     @property
@@ -136,6 +138,11 @@ class Progress:
         earned        = Counter(
             self.terms[event] for event in reached & self.terms.keys()
         )
+
+        if earned:
+            self.since = {self.position}
+        else:
+            self.since.add(self.position)
 
         earned[Term.NOVELTY] += self.position not in self.positions
         self.events          |= reached

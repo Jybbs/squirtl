@@ -60,6 +60,8 @@ def search(
     - A search that ended at its steps, or whose checkpoint holds the win
       beside its episode
     - A checkpoint damaged or differing from the search the settings build
+    - A checkpoint written before searches counted squares since the newest
+      flag, whose message names the revision an unfinished search resumes at
     - A console differing from the one the search recorded
     - An iteration log ending short of that checkpoint
     - A cartridge the emulator refuses

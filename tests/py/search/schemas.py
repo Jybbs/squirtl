@@ -12,12 +12,14 @@ Pins the records of a search, covering:
 """
 
 from common.search import particle, snapshot
+from json          import loads
 from numpy.random  import default_rng
 from pydantic      import ValidationError
 from pytest        import MonkeyPatch, mark, param, raises
 
 from squirtl.environment.schemas import EnvironmentSettings
-from squirtl.search.schemas      import Frontier, SearchSettings
+from squirtl.reward.schemas      import Event
+from squirtl.search.schemas      import Frontier, Iteration, SearchSettings
 
 
 def test_a_frontier_reads_back_from_json_as_the_one_written():
@@ -41,17 +43,37 @@ def test_a_frontier_reads_back_from_json_as_the_one_written():
 @mark.parametrize(
     ("better", "worse"),
     [
-        param({"reward": 0.1}, {"reward": 0.0, "score": 9.0}, id="reward-over-score"),
-        param({"score": 0.2},  {"score": 0.1},                id="score-breaks-a-tie")
+        param(
+            {"reward": 0.1, "score": 0.0, "squares": 1},
+            {"reward": 0.0, "score": 9.0, "squares": 9},
+            id = "reward-over-squares-and-score"
+        ),
+        param(
+            {"reward": 0.1, "score": 0.0, "squares": 2},
+            {"reward": 0.1, "score": 9.0, "squares": 1},
+            id = "squares-over-score"
+        ),
+        param(
+            {"reward": 0.1, "squares": 2},
+            {"reward": 0.1, "squares": 1, "walked": 9},
+            id = "squares-before-the-flag-left-out"
+        ),
+        param(
+            {"reward": 0.1, "score": 0.2, "squares": 2},
+            {"reward": 0.1, "score": 0.1, "squares": 2},
+            id = "score-breaks-a-tie"
+        )
     ]
 )
-def test_a_particle_ranks_by_its_reward_and_then_its_uncertainty(
-    better : dict[str, float],
-    worse  : dict[str, float]
+def test_a_particle_ranks_by_its_reward_squares_and_uncertainty(
+    better : dict[str, float | int],
+    worse  : dict[str, float | int]
 ):
     """
-    Asserts that more reward outranks any uncertainty, and that the higher
-    uncertainty ranks first among equal rewards.
+    Asserts that more flag reward outranks any count of squares or
+    uncertainty, more squares since the newest flag outrank any uncertainty
+    at equal flag reward, and higher uncertainty breaks ties where both
+    are equal.
     """
     assert particle(**better).rank > particle(**worse).rank
 
@@ -70,6 +92,37 @@ def test_a_range_running_backward_is_refused(ranged: str):
     """
     with raises(ValidationError, match=rf"{ranged}\n.*passes the most"):
         SearchSettings(**{ranged: (3, 2)})
+
+
+def test_an_iteration_writes_its_flags_by_name_and_reads_a_line_holding_none_as_empty():
+    """
+    Asserts that an iteration writes the winner's flags by name in JSON and
+    reads them back equal, whereas a line holding no flags reads back empty.
+    """
+    line = Iteration(
+        demotions = [],
+        flags     = [Event.EVENT_OAK_APPEARED_IN_PALLET, Event.EVENT_GOT_STARTER],
+        length    = 12,
+        loss      = 0.1,
+        memory    = 64,
+        nodes     = 3,
+        positions = 4,
+        presses   = 20,
+        reward    = 0.45,
+        seconds   = 1.0
+    )
+    dumped = loads(line.model_dump_json())
+    flags  = dumped.pop("flags")
+
+    assert (
+        flags,
+        Iteration.model_validate({**dumped, "flags": flags}),
+        Iteration(**dumped).flags
+    ) == (
+        ["EVENT_OAK_APPEARED_IN_PALLET", "EVENT_GOT_STARTER"],
+        line,
+        []
+    )
 
 
 def test_the_default_capacity_holds_replay_memory_under_three_gigabytes():

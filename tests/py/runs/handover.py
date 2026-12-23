@@ -5,17 +5,20 @@ Pins the records a resumed run continues from, covering:
   of no presses among them, and the episodes a handover of each takes
 - A tally averaging each environment's updates until its episode ends
 - The handover a resumed search reads, and the training run, the search at
-  its steps or its goal, the missing checkpoint, and the short iterations it
-  refuses
+  its steps or its goal, the missing checkpoint, the checkpoint counting no
+  squares since a flag, the invalid one, and the short iterations it refuses
 """
 
 from collections.abc     import Callable
 from common.agents       import each_agent
 from common.search       import finish
+from json                import dumps, loads
 from pathlib             import Path
-from pytest              import raises
+from pydantic            import ValidationError
+from pytest              import mark, param, raises
 from torch               import tensor
 from torch.serialization import get_safe_globals
+from zipfile             import ZipFile
 
 from squirtl.agent.schemas       import AgentSettings, Algorithm, Update
 from squirtl.environment.schemas import Recording
@@ -24,6 +27,30 @@ from squirtl.runs.schemas        import Run
 from squirtl.runs.searcher       import Searcher
 from squirtl.runs.settings       import RunSettings
 from squirtl.runs.trainer        import Trainer
+
+
+def retally(changes: dict[str, int | None], run: Run):
+    """
+    Rewrites each tally in the checkpoint of `run`, setting each field
+    `changes` names to its value and dropping each it names as `None`.
+    """
+    with ZipFile(run.checkpoint) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+
+    members["frontier.json"] = dumps(
+        loads(
+            members["frontier.json"],
+            object_hook = lambda found: {
+                key: value
+                for key, value in (found | changes).items()
+                if (key, None) not in changes.items()
+            } if "since" in found else found
+        )
+    ).encode()
+
+    with ZipFile(run.checkpoint, "w") as archive:
+        for name, content in members.items():
+            archive.writestr(name, content)
 
 
 def test_a_search_handover_reads_the_lines_its_checkpoint_holds(halted: Run):
@@ -40,6 +67,79 @@ def test_a_search_handover_reads_the_lines_its_checkpoint_holds(halted: Run):
 
     assert (handover.name, handover.iterations) == (halted.name, lines)
     assert handover.checkpoint.frontier.iterations == len(lines)
+
+
+@mark.parametrize(
+    ("changes", "refusal"),
+    [
+        param({"since": 0}, ValidationError, id="since-of-another-type"),
+        param(
+            {"events": 0, "since": None},
+            ValueError,
+            id = "no-since-beside-another-invalid-field"
+        )
+    ]
+)
+def test_a_search_handover_calls_a_checkpoint_older_only_where_since_is_missing(
+    changes : dict[str, int | None],
+    halted  : Run,
+    refusal : type[ValueError]
+):
+    """
+    Asserts that a checkpoint invalid with every `since` present is refused
+    with its validation errors, whereas one missing `since` is called older
+    even where another field is invalid too.
+    """
+    retally(changes, halted)
+
+    with raises(ValueError) as refused:
+        SearchHandover.from_run(halted)
+
+    assert type(refused.value) is refusal
+
+
+def test_a_search_handover_refuses_a_checkpoint_counting_no_squares_since_a_flag(
+    halted: Run
+):
+    """
+    Asserts that a checkpoint whose tallies hold no `since` is refused in
+    one sentence naming the revision an unfinished search resumes at, rather
+    than as a list of validation errors.
+    """
+    retally({"since": None}, halted)
+
+    with raises(ValueError) as refused:
+        SearchHandover.from_run(halted)
+
+    assert (type(refused.value), str(refused.value)) == (
+        ValueError,
+        f"{halted.checkpoint} was written before searches counted squares since "
+        f"the newest flag, so an unfinished search resumes at revision "
+        f"{halted.revision.commit}"
+    )
+
+
+@each_agent
+def test_a_handover_of_pqn_or_ppo_takes_the_episodes_its_checkpoint_counts(
+    algorithm : Algorithm,
+    holding   : Callable[[str], Run]
+):
+    """
+    Asserts that a run of either agent hands over its checkpoint and the
+    count of lines that checkpoint names whatever their lengths, dropping
+    the line a run wrote past it.
+    """
+    lines = ['{"length": 99}\n', '{"length": 99}\n']
+    run   = holding("".join(lines)).model_copy(
+        update = {"settings": RunSettings(agent=AgentSettings(algorithm=algorithm))}
+    )
+    vector_checkpoint(1, 16).save(run.checkpoint)
+    handover = Trainer.handover(run)
+
+    assert (
+        type(handover.checkpoint),
+        handover.episodes
+    ) == (VectorCheckpoint, lines[:1])
 
 
 def test_a_search_handover_refuses_a_search_at_its_steps(halted: Run):
@@ -64,29 +164,6 @@ def test_a_search_handover_refuses_a_search_holding_its_goal(
 
     with raises(ValueError, match="already holds the search's end"):
         SearchHandover.from_run(run)
-
-
-@each_agent
-def test_a_handover_of_pqn_or_ppo_takes_the_episodes_its_checkpoint_counts(
-    algorithm : Algorithm,
-    holding   : Callable[[str], Run]
-):
-    """
-    Asserts that a run of either agent hands over its checkpoint and the
-    count of lines that checkpoint names whatever their lengths, dropping
-    the line a run wrote past it.
-    """
-    lines = ['{"length": 99}\n', '{"length": 99}\n']
-    run   = holding("".join(lines)).model_copy(
-        update = {"settings": RunSettings(agent=AgentSettings(algorithm=algorithm))}
-    )
-    vector_checkpoint(1, 16).save(run.checkpoint)
-    handover = Trainer.handover(run)
-
-    assert (
-        type(handover.checkpoint),
-        handover.episodes
-    ) == (VectorCheckpoint, lines[:1])
 
 
 def test_a_search_handover_refuses_a_search_holding_no_checkpoint(halted: Run):

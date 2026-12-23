@@ -6,10 +6,10 @@ Pins the search over particles, Mhammedi and Cohan's Algorithms 1 and
 - One outer step, where each survivor adds a child, each dead particle
   moves to the winner, and every particle rolls back once all are dead
 - A state kept only where a particle moves to another's node
-- One iteration, where a group below the winner on reward moves to it,
-  recorded where the winner holds fewer flags, each
-  group consolidates on its winner, and the best of those and the last
-  winner, scored afresh, becomes the winner
+- One iteration, where a group below the winner on flag reward or squares
+  since the newest flag moves to it, recorded where the winner holds fewer
+  flags, each group consolidates on its winner, and the best of those and
+  the last winner, scored afresh, becomes the winner
 - The search ending at its goal, and on no other flag, or at its steps,
   writing the path of the best particle holding the goal
 - Each rollout's presses, one action held at the chance of a random one
@@ -68,8 +68,9 @@ def test_a_dead_particle_moves_to_the_survivor_ranking_highest_and_its_state_is_
 ):
     """
     Asserts that a dead particle adds no child and moves to the survivor
-    with the most reward, then the highest score, whose state the tree keeps
-    since a particle moved to it, and that the dead rollout's presses count.
+    with the most flag reward, then the most squares since the newest flag,
+    then the highest score, whose state the tree keeps since a particle
+    moved to it, and that the dead rollout's presses count.
     """
     search = searching(
         rolled([ending(dead=True), ending(x=1), ending(x=2), ending(reward=0.1, x=3)]),
@@ -87,26 +88,29 @@ def test_a_dead_particle_moves_to_the_survivor_ranking_highest_and_its_state_is_
     assert ([*search.tree.states], search.presses) == ([0, 3], 4)
 
 
-def test_a_group_below_the_winner_on_reward_moves_to_it_as_an_iteration_opens(
+def test_a_group_below_the_winner_before_uncertainty_moves_to_it_as_an_iteration_opens(
     rolled    : Script,
     searching : Callable[..., Search]
 ):
     """
-    Asserts that a group whose winner has less reward than the search's
-    winner moves to it as an iteration opens, whereas a group holding the
-    same reward stays with its particles.
+    Asserts that a group whose winner ranks strictly lower than the search's
+    winner on flag reward or squares since the newest flag moves to it as an
+    iteration opens, whereas a group matching both stays with its particles
+    even at lower uncertainty.
     """
     search = searching(
-        rolled([ending(presses=b"\x01", x=n) for n in range(32)]),
+        rolled([ending(presses=b"\x01", x=n) for n in range(48)]),
+        groups      = 3,
         outer_steps = (1, 1)
     )
 
-    for _ in range(8):
+    for _ in range(9):
         search.tree.add(0, b"\x01")
 
-    search.groups[0].reset(particle(5, 0.0, 9.0))
-    search.groups[1].reset(particle(8, 0.1, 0.1))
-    search.winner = particle(7, 0.1, 0.5)
+    search.groups[0].reset(particle(5, 0.0, 9.0, squares=4))
+    search.groups[1].reset(particle(6, 0.1, 9.0, squares=1))
+    search.groups[2].reset(particle(8, 0.1, 0.1, squares=2))
+    search.winner = particle(7, 0.1, 0.5, squares=2)
 
     played = []
     roller = search.roll
@@ -123,7 +127,7 @@ def test_a_group_below_the_winner_on_reward_moves_to_it_as_an_iteration_opens(
     search.roll = spy
     drive(search)
 
-    assert played == [7, 7, 8, 8]
+    assert played == [7, 7, 7, 7, 8, 8]
 
 
 @mark.parametrize(
@@ -179,19 +183,21 @@ def test_a_group_reset_moves_every_particle_to_one():
 
 def test_a_group_winner_is_the_first_of_those_ranking_highest():
     """
-    Asserts that a group's winner has the most reward, then the highest
-    score, and the first place among those tied.
+    Asserts that a group's winner has the most flag reward, then the most
+    squares since the newest flag, then the highest score, and the first
+    place among those tied.
     """
-    group = Group(particle(), 4)
+    group = Group(particle(), 5)
 
     group.particles = [
-        particle(1, 0.0, 9.0),
-        particle(2, 0.1, 0.5),
-        particle(3, 0.1, 0.7),
-        particle(4, 0.1, 0.7)
+        particle(1, 0.0, 9.0, squares=9),
+        particle(2, 0.1, 9.0, squares=1),
+        particle(3, 0.1, 0.5, squares=2),
+        particle(4, 0.1, 0.7, squares=2),
+        particle(5, 0.1, 0.7, squares=2)
     ]
 
-    assert group.winner.node == 3
+    assert group.winner.node == 4
 
 
 def test_a_group_winner_with_more_reward_becomes_the_winner(
@@ -352,8 +358,8 @@ def test_consolidating_makes_the_best_particle_holding_the_goal_the_winner(
     Asserts that consolidating a search a particle has set the goal in makes
     the highest-ranked particle holding the goal the winner, so the search
     reads as reached and finished and demonstrates that particle's path,
-    even where particles without the goal hold more reward through their
-    squares, one of them its own group's winner.
+    even where particles without the goal hold more flag reward, one of them
+    its own group's winner.
     """
     search  = searching(rolled([]))
     nodes   = [search.tree.add(0, bytes([press])) for press in range(1, 5)]
@@ -712,7 +718,7 @@ def test_the_demonstration_plays_back_to_what_the_winner_reached(
 
     played.play(search.demonstration)
 
-    assert played.progress.total == winner.reward
+    assert played.reward.total(played.progress.earned) == winner.reward
     assert played.progress.position == winner.snapshot.tally.position
     assert Event.EVENT_GOT_STARTER in played.progress.events
 
