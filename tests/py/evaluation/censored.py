@@ -10,6 +10,7 @@ Pins the estimates over the times seeds took to set a flag, covering:
 - The pairs one seed of which was sooner and the seeds that set the flag
 - One seed, which has a curve and takes no comparison
 - A record whose seeds' counts and flags differ in number
+- The times read from one pair a seed, in the order the pairs come
 """
 
 from pydantic import ValidationError
@@ -294,6 +295,18 @@ def test_a_curve_with_no_count_has_no_median():
     seeds none of which set the flag does.
     """
     assert Curve(counts=(), shares=()).median is None
+
+
+def test_times_hold_each_seeds_pair_in_the_order_the_pairs_come():
+    """
+    Asserts that times read from one pair a seed hold each pair's count
+    beside whether that seed set the flag, in the order the pairs come, from
+    an iterable read once.
+    """
+    assert Times.of(iter([(30, False), (12, True)])) == Times(
+        counts  = (30, 12),
+        reached = (False, True)
+    )
 
 
 def test_times_refuse_flags_differing_in_number_from_counts():

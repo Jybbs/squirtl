@@ -3,8 +3,7 @@ Defines the estimates over the presses or steps each seed of one setting
 took to set a flag, a time censored at the run's end where the seed never
 sets it:
 
-- `Times`, one setting's seeds, read from its searches, beside its
-  Kaplan-Meier curve and median
+- `Times`, one setting's seeds, beside its Kaplan-Meier curve and median
 - `Curve`, the share of seeds holding the flag by each count
 - `Sooner`, the probability that a seed of one setting sets the flag sooner
   than a seed of another, beside its exact one-sided p-value, the pairs one
@@ -19,8 +18,6 @@ from scipy.stats     import CensoredData, ecdf, permutation_test
 from typing          import Annotated, Self
 
 from squirtl.emulator.schemas import Record
-from squirtl.reward.schemas   import Event
-from squirtl.runs.schemas     import Run
 
 
 class Curve(Record):
@@ -142,16 +139,13 @@ class Times(Record):
         )
 
     @classmethod
-    def of(cls, flag: Event, runs: Iterable[Run]) -> Self:
+    def of(cls, pairs: Iterable[tuple[int, bool]]) -> Self:
         """
-        Reads the count each of `runs`, one a seed, took to set `flag`, the
-        presses of a search as `Run.presses_to` reads them and otherwise the
-        steps of a training run as `Run.steps_to` does.
+        Reads the times of `pairs`, one a seed, each holding the count at
+        which the seed set the flag, or where it never set it, the count its
+        run ended at, beside whether it set it.
         """
-        read = [
-            run.presses_to(flag) if run.iterations.exists() else run.steps_to(flag)
-            for run in runs
-        ]
+        read = tuple(pairs)
 
         return cls(
             counts  = tuple(count for count, _ in read),

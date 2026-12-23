@@ -26,7 +26,11 @@ Pins the records one run writes, covering:
   naming it among other runs
 - A search refused where a trained run is read
 - A search's presses to a flag, censored at its end where it never set it,
-  a run recording none, which is refused, and the times read from searches
+  and a run recording none, which is refused
+- A training run's steps to a flag, counted back from its episodes, and a
+  run recording none, which is refused
+- The time a run took to a flag, a search's presses or a training run's
+  steps
 - A run's check of its episodes, refusing the first line that does not
   parse as an episode by its number and passing a log whose finished lines
   all do
@@ -54,7 +58,6 @@ from subprocess        import CalledProcessError, check_output
 from squirtl.agent.schemas       import AgentSettings, Algorithm, Measures, PolicyUpdate, Update
 from squirtl.emulator.schemas    import Record
 from squirtl.environment.schemas import EnvironmentSettings, Recording, Takeover
-from squirtl.evaluation.censored import Times
 from squirtl.evaluation.schemas  import Evaluation
 from squirtl.reward.schemas      import Event
 from squirtl.runs.schemas        import Episode, Revision, Run, RunListing, Start
@@ -544,10 +547,10 @@ def test_a_run_recording_no_steps_is_refused(lines: tuple[Episode, ...], run: Ru
 
 
 @mark.usefixtures("clone")
-def test_times_read_one_training_runs_steps_for_each_seed(run: Run):
+def test_a_run_holding_no_search_takes_its_steps_as_its_time_to_a_flag(run: Run):
     """
-    Asserts that the times of runs holding no search hold each one's steps
-    to the flag.
+    Asserts that the time to a flag of a run holding no iterations is its
+    steps to the flag.
     """
     run.directory.mkdir(parents=True)
     run.append(
@@ -557,28 +560,22 @@ def test_times_read_one_training_runs_steps_for_each_seed(run: Run):
         )
     )
 
-    assert Times.of(Event.EVENT_GOT_STARTER, (run,)) == Times(
-        counts  = (39,),
-        reached = (True,)
-    )
+    assert run.time_to(Event.EVENT_GOT_STARTER) == (39, True)
 
 
 @mark.usefixtures("clone")
-def test_times_read_one_searchs_presses_for_each_seed(run: Run):
+def test_a_search_takes_its_presses_as_its_time_to_a_flag(run: Run):
     """
-    Asserts that the times of one setting hold each search's presses to the
-    flag beside whether it set it, in the order the runs come.
+    Asserts that the time to a flag of a run holding iterations is its
+    presses to the flag.
     """
-    later = run.model_copy(update={"started": datetime(2026, 10, 5, tzinfo=UTC)})
-
-    for search, firsts in ((run, {Event.EVENT_GOT_STARTER: 12}), (later, {})):
-        search.directory.mkdir(parents=True)
-        search.iterations.write_text(iterated(firsts, 30), encoding="utf-8")
-
-    assert Times.of(Event.EVENT_GOT_STARTER, (run, later)) == Times(
-        counts  = (12, 30),
-        reached = (True, False)
+    run.directory.mkdir(parents=True)
+    run.iterations.write_text(
+        iterated({Event.EVENT_GOT_STARTER: 12}, 30),
+        encoding = "utf-8"
     )
+
+    assert run.time_to(Event.EVENT_GOT_STARTER) == (12, True)
 
 
 @mark.usefixtures("clone")

@@ -738,6 +738,24 @@ class Run(Record):
         with path.open("ab") as file:
             flush(file.fileno())
 
+    def time_to(self, flag: Event) -> tuple[int, bool]:
+        """
+        Reads the time the run took to first set `flag`, in the presses of
+        a search as `presses_to` reads them and otherwise in the steps of a
+        training run as `steps_to` does.
+
+        Returns:
+            The count, beside whether the run set the flag.
+
+        Raises:
+            ValueError: As `presses_to` and `steps_to` do.
+        """
+        return (
+            self.presses_to(flag)
+            if self.iterations.exists()
+            else self.steps_to(flag)
+        )
+
 
 class RunListing(Record):
     """
