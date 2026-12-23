@@ -1,6 +1,7 @@
 import { type PropType, defineComponent } from 'vue'
 
 import { type KeyEntry, type KeyFigures, hueOf } from '../../../lib/widgets/chips.ts'
+import { usePin } from '../../../lib/widgets/choice.ts'
 import { fromMouse } from '../../../lib/widgets/scrub.ts'
 import { Chip } from './chip.tsx'
 import { HUES } from './hues.ts'
@@ -161,6 +162,10 @@ export const Key = defineComponent({
   },
 
   setup: (props, { emit }) => {
+    const pin = usePin(
+      () => props.pressed,
+      (index) => emit('press', index)
+    )
     const dimmed = (n: number) => (props.lit !== null && props.lit !== n ? STRIP_PARTS.dim : null)
 
     const entryOf = (entry: KeyEntry, n: number) => {
@@ -169,15 +174,13 @@ export const Key = defineComponent({
       return props.pressable ? (
         <li key={entry.name}>
           <button
+            {...pin.item(String(n))}
             aria-label={entry.label}
-            aria-pressed={props.pressed === n}
             class={['focus-ring', style]}
-            onClick={() => emit('press', n)}
             onPointerenter={(event: PointerEvent) => {
               if (fromMouse(event)) emit('hover', n)
             }}
             onPointerleave={() => emit('hover', null)}
-            type="button"
           >
             {stripParts(entry, tint)}
           </button>
@@ -193,7 +196,13 @@ export const Key = defineComponent({
       <div class={PARTS.root}>
         {props.label === null ? null : <span class={PARTS.label}>{props.label}</span>}
         {props.heads === null ? (
-          <ul class={STRIP_PARTS.list}>{props.entries.map((each, n) => entryOf(each, n))}</ul>
+          <ul
+            {...(props.pressable ? pin.root.value : {})}
+            aria-label={props.pressable ? (props.label ?? undefined) : undefined}
+            class={STRIP_PARTS.list}
+          >
+            {props.entries.map((each, n) => entryOf(each, n))}
+          </ul>
         ) : (
           <div class={PARTS.figures}>{figuredParts(props.entries, props.heads)}</div>
         )}

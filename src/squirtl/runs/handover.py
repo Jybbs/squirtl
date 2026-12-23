@@ -18,7 +18,7 @@ from squirtl.agent.checkpoint    import Checkpoint, RolloutCheckpoint
 from squirtl.agent.schemas       import Measures
 from squirtl.emulator.schemas    import Record
 from squirtl.environment.schemas import Pace, Recording
-from squirtl.evaluation.schemas  import Evaluation
+from squirtl.evaluation.schemas  import Evaluation, EvaluationProtocol
 from squirtl.runs.curriculum     import Syllabus
 from squirtl.runs.schemas        import Run
 from squirtl.search.checkpoint   import SearchCheckpoint
@@ -31,10 +31,9 @@ class Handover(Record):
     refused for any of it leaves no directory behind.
     """
 
-    baseline: Evaluation | None
+    baselines: dict[EvaluationProtocol | None, Evaluation]
     """
-    The random baseline's evaluation the stopped run's `baseline` holds, or
-    `None` where it played none.
+    The random baseline for each protocol, including older untagged runs.
     """
 
     checkpoint: Checkpoint
@@ -53,18 +52,38 @@ class Handover(Record):
     Each evaluation of the agent at the checkpoint's step or before it.
     """
 
-    name: str
+    previous: Run
     """
-    The stopped run's name, which the new run records under `resumes`.
+    The stopped run, whose console digest each environment must match.
     """
 
     @property
     def evaluated(self) -> int:
         """
-        Reads the step of the last evaluation carried over, or 0 where none
-        is.
+        Counts a checkpoint as evaluated only with the matching weights and
+        baseline. Earlier steps still count toward their own intervals.
         """
-        return self.evaluations[-1].step if self.evaluations else 0
+        protocol = self.previous.protocol
+        if protocol not in self.baselines:
+            return 0
+
+        digest = self.checkpoint.digest
+        return max(
+            (
+                row.step for row in self.evaluations
+                if row.protocol == protocol and (
+                    row.step < self.checkpoint.step or row.model_digest == digest
+                )
+            ),
+            default = 0
+        )
+
+    @property
+    def name(self) -> str:
+        """
+        Reads the name the new run records under `resumes`.
+        """
+        return self.previous.name
 
     def write(self, run: Run):
         """
@@ -73,10 +92,11 @@ class Handover(Record):
         baseline's where it played one.
         """
         run.carry(self.episodes, run.episodes)
-        run.append(run.evaluations, *self.evaluations)
+        with run.locked():
+            for baseline in self.baselines.values():
+                run.save_baseline(baseline)
 
-        if self.baseline is not None:
-            run.baseline.write_text(self.baseline.model_dump_json(), encoding="utf-8")
+            run.append(run.evaluations, *self.evaluations)
 
 
 class Moments(Record):
@@ -108,9 +128,9 @@ class SearchHandover(Record):
     any of it leaves no directory behind.
     """
 
-    checkpoint: SearchCheckpoint
+    checkpoint: SearchCheckpoint | None
     """
-    The stopped search's last checkpoint, which the search restores.
+    The last checkpoint, absent only where the search won before writing one.
     """
 
     iterations: list[str]
@@ -119,10 +139,23 @@ class SearchHandover(Record):
     `iterations` holds it.
     """
 
-    name: str
+    previous: Run
     """
-    The stopped search's name, which the new run records under `resumes`.
+    The stopped search, whose console digest each environment must match.
     """
+
+    recovering: bool
+    """
+    Whether the episode, the saved winner, or the checkpoint already records
+    a win.
+    """
+
+    @property
+    def name(self) -> str:
+        """
+        Reads the name the new run records under `resumes`.
+        """
+        return self.previous.name
 
     @classmethod
     def from_run(cls, previous: Run) -> Self:
@@ -130,11 +163,13 @@ class SearchHandover(Record):
         Reads what `previous` recorded up to its last checkpoint.
 
         Raises:
-            FileNotFoundError: Where `previous` holds no checkpoint.
+            FileNotFoundError: Where neither a checkpoint, a saved winner,
+                               nor a demonstration reached disk.
             ValueError: Where `previous` is a training run, its checkpoint
-                        is damaged or already holds the goal or the run's
-                        `steps`, or the iterations `previous` recorded end
-                        short of it, as `Run.first` raises.
+                        is damaged, its saved winner is damaged and no
+                        episode reached disk, the run finished with its
+                        demonstration or exhausted its steps, or its
+                        iterations end short of it, as `Run.first` raises.
         """
         if not previous.searches:
             raise ValueError(
@@ -142,12 +177,28 @@ class SearchHandover(Record):
                 f"--resume` continues"
             )
 
+        if previous.shortens:
+            raise ValueError(f"{previous.episodes} holds no search winner")
+
+        episode = previous.search_winner
+        # `winning` parses `winner`, so it is read only where no episode reached disk.
+        saved = episode is not None or previous.winning is not None
+        if saved and not previous.checkpoint.exists():
+            return cls(
+                checkpoint = None,
+                iterations = [],
+                previous   = previous,
+                recovering = True
+            )
+
         checkpoint = SearchCheckpoint.from_path(previous.checkpoint)
         frontier   = checkpoint.frontier
+        events     = frontier.winner.snapshot.tally.events
+        won        = previous.settings.environment.goal in events
 
         if (
-            previous.settings.environment.goal in frontier.winner.snapshot.tally.events
-            or frontier.presses                >= previous.settings.steps
+            (won and episode)
+            or (not (won or saved) and frontier.presses >= previous.settings.steps)
         ):
             raise ValueError(
                 f"{previous.checkpoint} already holds the search's end, at press "
@@ -157,7 +208,8 @@ class SearchHandover(Record):
         return cls(
             checkpoint = checkpoint,
             iterations = previous.first(frontier.iterations, previous.iterations),
-            name       = previous.name
+            previous   = previous,
+            recovering = won or saved
         )
 
 

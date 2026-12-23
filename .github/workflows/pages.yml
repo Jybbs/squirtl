@@ -47,7 +47,7 @@ jobs:
 
       - name : Provision the tools and the caches the suite's and the site's tasks read
         uses : $/.github/actions/provision
-        with : { caches: bun uv, tools: bun lychee node python uv }
+        with : { caches: bun uv, tools: bun lychee node python taplo uv }
 
       - name : mise run gha:reuse
         id   : reuse

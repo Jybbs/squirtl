@@ -176,7 +176,7 @@ jobs:
 
       - name : Provision the tools and the caches the task reads
         uses : $/.github/actions/provision
-        with : { caches: uv, tools: *package }
+        with : { caches: uv, tools: python taplo uv }
 
       - name : mise run py:split
         env  : { GROUP: "${{ matrix.group }}", REPORT: ".cache/reports/${{ matrix.group }}.json", SEED: "${{ github.run_id }}", SPLITS: "${{ strategy.job-total }}" }

@@ -101,7 +101,7 @@ def assert_same_checkpoint(first: SearchCheckpoint, second: SearchCheckpoint):
         assert values.tobytes() == second.arrays[name].tobytes(), name
 
 
-def boot_in_place(specification: EnvSpec):
+def boot_in_place(specification: EnvSpec, digest: str | None = None):
     """
     Runs `boot` on `specification` with the move into a process group of
     its own, the thread ending the worker with its parent, and the close at
@@ -114,7 +114,7 @@ def boot_in_place(specification: EnvSpec):
         patch.setattr(workers, "exit_with_parent", lambda: None)
         patch.setattr(workers, "register", lambda _: None)
         patch.setattr(workers, "setpgrp", lambda: None)
-        boot(specification)
+        boot(specification, digest)
 
 
 def drive(search: Search) -> float | None:

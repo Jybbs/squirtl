@@ -106,13 +106,13 @@ class Search:
         self.goal   = goal
         self.groups = [Group(start, settings.particles) for _ in range(settings.groups)]
         self.iterations = 0
-        self.novelty    = Novelty(agent, sampling, seed, settings, space)
         self.presses    = 0
         self.roll       = roll
         self.settings   = settings
         self.steps      = steps
         self.tree       = LineageTree(root)
         self.winner     = start
+        self.novelty    = Novelty(agent, sampling, seed, settings, space)
 
     @property
     def checkpoint(self) -> SearchCheckpoint:
