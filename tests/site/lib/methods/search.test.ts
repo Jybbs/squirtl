@@ -146,8 +146,7 @@ function strays(iterations: readonly Iteration[]): Iteration[] {
 
 describe('the search', () => {
   it('names on its page the defaults the settings declare and the drawing’s rollout length', () => {
-    const { groups, particles, patience, rollback } = SETTINGS.search
-    const [fewest, most] = rollback
+    const { groups, particles, patience, rollback: [fewest, most] } = SETTINGS.search
     const phrases = [
       `\`--search.groups\` defaults to ${groups} and \`--search.particles\` to ${particles}`,
       `so under the default of ${WORDS[patience]} it moves at the first`,
