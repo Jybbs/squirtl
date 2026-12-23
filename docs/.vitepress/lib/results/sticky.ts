@@ -127,8 +127,7 @@ function takeawayOf(lanes: readonly StickyLane[], recorded: number, runs: number
     head:
       `${best.group.name} reaches the goal in ${Math.round(best.reached! * 100)}% of ` +
       `sticky-action episodes${steps}.`,
-    says:
-      `${scope}, interquartile mean at each run’s last evaluation under repeat probability ` + `0.25${tail}.`
+    says: `${scope}, interquartile mean at each run’s last evaluation under repeat probability 0.25${tail}.`
   }
 }
 
