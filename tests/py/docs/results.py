@@ -45,16 +45,17 @@ def recorded(
     rewards  : Iterable[float],
     second   : int,
     baseline : Iterable[float] = (0.125,),
+    episodes : int             = 1,
     seed     : int | None      = None,
     settings : RunSettings     = RunSettings()
 ) -> Path:
     """
     Writes under `docs/runs/` a run started `second` seconds past midnight
     UTC on 4 October 2026 under the seed `seed`, or `second` where none is
-    given, holding one evaluation per return in `rewards`, each a single
-    episode reaching the run's goal where its return passes 0.5, beside a
+    given, holding one evaluation per return in `rewards`, each `episodes`
+    alike reaching the run's goal where its return passes 0.5, beside a
     baseline of one episode per return in `baseline`, each reaching the goal
-    where its return passes 0.5, and for PPO the same episode again at its
+    where its return passes 0.5, and for PPO the same episodes again at its
     most likely action.
     """
     run = Run(
@@ -78,11 +79,11 @@ def recorded(
             ).model_dump_json(),
             f"{folder}/evaluations.jsonl" : "".join(
                 Evaluation(
-                    argmax = [outcome(reward, terminated=reward > 0.5)]
+                    argmax = [outcome(reward, terminated=reward > 0.5)] * episodes
                     if settings.agent.algorithm.sampled
                     else None,
                     goal     = settings.environment.goal,
-                    outcomes = [outcome(reward, terminated=reward > 0.5)],
+                    outcomes = [outcome(reward, terminated=reward > 0.5)] * episodes,
                     step     = step
                 ).model_dump_json() + "\n"
                 for step, reward in enumerate(rewards, start=1)
@@ -465,14 +466,45 @@ def test_runs_ending_at_more_than_one_goal_are_refused(
         Results.read()
 
 
+def test_shares_every_run_holds_alike_take_the_exact_binomial_interval(
+    checkout: Callable[[Mapping[str, str]], None]
+):
+    """
+    Pins that runs reaching their goal in every episode, and the baseline
+    reaching it in none, carry the exact binomial interval over the pooled
+    episodes, here 12 of each agent and six of the baseline, whose episodes
+    under a seed two agents share count once.
+    """
+    for second, algorithm in enumerate((Algorithm.DQN, Algorithm.PQN) * 3):
+        recorded(
+            baseline = (0.125, 0.125),
+            checkout = checkout,
+            episodes = 4,
+            rewards  = [0.75],
+            second   = second,
+            seed     = second // 2,
+            settings = RunSettings(agent=AgentSettings(algorithm=algorithm))
+        )
+
+    results = Results.read()
+
+    for comparison in results.comparisons:
+        assert comparison.reached.interval == approx((0.025 ** (1 / 12), 1.0))
+        assert comparison.baseline.interval == approx((0.0, 1 - 0.025 ** (1 / 6)))
+    assert results.random.interval == approx((0.0, 1 - 0.025 ** (1 / 6)))
+
+
 def test_the_curriculum_compares_against_the_same_agents_runs_from_the_bedroom(
     checkout: Callable[[Mapping[str, str]], None]
 ):
     """
     Pins that runs trained along the curriculum carry the probability that
-    one beats a run of the same agent from the bedroom on mean return, here
-    every curriculum run returning more, while runs from the bedroom and an
-    agent trained along the curriculum alone carry none.
+    one beats a run of the same agent from the bedroom on mean return, and
+    the runs per start that would carry its interval clear of even odds,
+    here eight, since each curriculum run returns more than one run from the
+    bedroom and as much as the other, while every one beats random presses.
+    Runs from the bedroom and an agent trained along the curriculum alone
+    carry neither figure.
     """
     along = CurriculumSettings(demonstration=Path("walk.json"))
     pqn   = AgentSettings(algorithm=Algorithm.PQN)
@@ -481,7 +513,7 @@ def test_the_curriculum_compares_against_the_same_agents_runs_from_the_bedroom(
         (1, 0.75, RunSettings(agent=pqn, curriculum=along)),
         (2, 0.75, RunSettings(agent=pqn, curriculum=along)),
         (3, 0.25, RunSettings(agent=pqn)),
-        (4, 0.25, RunSettings(agent=pqn)),
+        (4, 0.75, RunSettings(agent=pqn)),
         (
             5, 0.75,
             RunSettings(agent=AgentSettings(algorithm=Algorithm.PPO), curriculum=along)
@@ -497,13 +529,14 @@ def test_the_curriculum_compares_against_the_same_agents_runs_from_the_bedroom(
     assert [
         (
             comparison.agent, comparison.curriculum,
-            None if comparison.bedroom is None else comparison.bedroom.value
+            None if comparison.bedroom is None else comparison.bedroom.value,
+            comparison.seeds
         )
         for comparison in Results.read().comparisons
     ] == [
-        (Algorithm.PPO, True, None),
-        (Algorithm.PQN, False, None),
-        (Algorithm.PQN, True, approx(1.0))
+        (Algorithm.PPO, True, None, None),
+        (Algorithm.PQN, False, None, None),
+        (Algorithm.PQN, True, approx(0.75), 8)
     ]
 
 
@@ -560,7 +593,8 @@ def test_the_summary_spells_each_agents_share_from_each_start(
     """
     Pins that the sentence names the seeds and the goal, then each agent's
     share from the bedroom before along the curriculum, the agents reaching
-    more first, and random presses' share last.
+    more first, each share every run holds alike beside the exact binomial
+    interval of the two episodes pooled, and random presses' share last.
     """
     for second, (algorithm, curriculum, reward) in enumerate(
         (
@@ -585,10 +619,10 @@ def test_the_summary_spells_each_agents_share_from_each_start(
 
     assert Results.read().summary == (
         "measures each agent under the same 2 seeds, "
-        "where PPO reaches `EVENT_GOT_STARTER` in every evaluation episode from "
-        "the bedroom, PQN in no evaluation episode from the bedroom and in every "
-        "evaluation episode along the curriculum, DQN in no evaluation episode "
-        "from the bedroom, and random presses in 50% [50, 50]."
+        "where PPO reaches `EVENT_GOT_STARTER` in 100% [16, 100] from the "
+        "bedroom, PQN in 0% [0, 84] from the bedroom and in 100% [16, 100] along "
+        "the curriculum, DQN in 0% [0, 84] from the bedroom, and random presses "
+        "in 50% [50, 50]."
     )
 
 

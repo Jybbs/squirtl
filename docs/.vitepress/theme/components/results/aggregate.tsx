@@ -112,15 +112,15 @@ function drawSeeds({ flipped, press, seeds, switches }: Seeds): VNode {
  * standing at its height inside its 95% interval, and random presses under
  * the same seeds a band across every column. Switching a seed off leaves its
  * run out of every group and of random presses alike, so the means, the
- * counts of runs, and the intervals, then drawn here from 9,999 draws of the
- * seeds kept, glide together to their new places as their figures count
- * along. A ball whose mean moved rocks as it lands, random presses' band
- * settles as it lands, and the switched seed's run pops as it empties or
- * fills while its switch hops as the seed is kept or shakes as it is left
- * out, each switch sinking as it is pressed and springing back as it is let
- * go. A column a mouse rests on, or one a reader presses or picks from the
- * keyboard, opens out its runs in place of its ball, a press on one of them
- * switching its seed. Nothing is drawn until a run is committed.
+ * counts of runs, and the intervals, then worked out here over the seeds kept,
+ * glide together to their new places as their figures count along. A ball whose
+ * mean moved rocks as it lands, random presses' band settles as it lands, and
+ * the switched seed's run pops as it empties or fills while its switch hops as
+ * the seed is kept or shakes as it is left out, each switch sinking as it is
+ * pressed and springing back as it is let go. A column a mouse rests on, or one
+ * a reader presses or picks from the keyboard, opens out its runs in place of
+ * its ball, a press on one of them switching its seed. Nothing is drawn until a
+ * run is committed.
  */
 export const ResultsAggregate = defineComponent({
   name: 'ResultsAggregate',

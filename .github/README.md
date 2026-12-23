@@ -29,7 +29,7 @@
 </div>
 
 - **[Methods](https://squirtl.fyi/methods/)** sets out how a run joins its parts, with **[Environment](https://squirtl.fyi/methods/environment)** pressing one button a step and advancing the game 17 frames, **[Reward](https://squirtl.fyi/methods/reward)** paying for a square not reached before and for each milestone on the way to the run's goal, **[Agents](https://squirtl.fyi/methods/agents)** choosing each press under the deep Q-network, PQN, or PPO, **[Curriculum](https://squirtl.fyi/methods/curriculum)** starting a training episode partway along a demonstration, **[Search](https://squirtl.fyi/methods/search)** finding a demonstration without training by playing copies of the game forward from saved states, and **[Evaluation](https://squirtl.fyi/methods/evaluation)** playing each trained agent beside random presses under the same seeds
-- **[Results](https://squirtl.fyi/results/)** compares each agent against random presses under the same seeds, reporting the share of evaluation episodes reaching the run's goal as an interquartile mean across runs with its 95% percentile bootstrap interval
+- **[Results](https://squirtl.fyi/results/)** compares each agent against random presses under the same seeds, reporting the share of evaluation episodes reaching the run's goal as an interquartile mean across runs with its 95% interval
 - **[Commands](https://squirtl.fyi/commands/)** opens each command on the help it prints, from **[`squirtl train`](https://squirtl.fyi/commands/train)**, which trains a run into a directory under `data/runs/`, to **[`squirtl watch`](https://squirtl.fyi/commands/watch)**, which plays a recorded episode back in the emulator's window
 
 [`CONTRIBUTING.md`](CONTRIBUTING.md) follows a change from its issue through its branch, its commits, and its pull request to the release that lists it.
@@ -97,7 +97,7 @@ Worktrees share downloads through Bun’s and uv’s default caches. Each checko
 
 <!-- results -->
 
-**[Against Random Presses](https://squirtl.fyi/results/comparison)** measures each agent under the same 5 seeds, where PPO reaches `EVENT_GOT_STARTER` in every evaluation episode from the bedroom and in 100% [98, 100] along the curriculum, DQN in no evaluation episode from the bedroom, PQN in no evaluation episode from the bedroom and along the curriculum, and random presses in 21% [14, 31].
+**[Against Random Presses](https://squirtl.fyi/results/comparison)** measures each agent under the same 5 seeds, where PPO reaches `EVENT_GOT_STARTER` in 100% [98, 100] from the bedroom and along the curriculum, DQN in 0% [0, 2] from the bedroom, PQN in 0% [0, 2] from the bedroom and along the curriculum, and random presses in 21% [14, 31].
 
 <!-- /results -->
 
