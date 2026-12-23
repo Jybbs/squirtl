@@ -388,6 +388,23 @@ def test_each_window_starts_at_its_segments_end_spanning_the_window_steps():
     )
 
 
+def test_every_solved_segment_joins_the_starts_whatever_segment_stays_unsolved():
+    """
+    Asserts that with the first and last of three segments solved, both join
+    the starts beside the window of the one between them.
+    """
+    curriculum = Curriculum(
+        [40, 90, 140],
+        0,
+        CurriculumSettings(back=(2.0, 2.0), recent=4, replay=1 / 3)
+    )
+    attempt(curriculum, 0, *[True] * 8)
+    attempt(curriculum, 2, *[True] * 16)
+
+    assert [solved.segment for solved in curriculum.starts.solved] == [0, 2]
+    assert [window.segment for window in curriculum.starts.windows] == [1]
+
+
 def test_the_limit_follows_the_moving_average_of_successful_lengths():
     """
     Asserts that the moving average starts at the first successful length,

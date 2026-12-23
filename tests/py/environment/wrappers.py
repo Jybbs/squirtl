@@ -28,6 +28,7 @@ own, covering:
   environment restores and plays on from as the first would have
 """
 
+from collections        import Counter
 from collections.abc    import Callable
 from common.console     import set_event, stand
 from compression.zstd   import decompress
@@ -36,7 +37,7 @@ from gymnasium.wrappers import RecordEpisodeStatistics, TimeLimit
 from numpy              import array, ndarray, uint8, unique
 from numpy.random       import default_rng
 from numpy.testing      import assert_array_equal
-from pytest             import fixture, mark, param, raises
+from pytest             import approx, fixture, mark, param, raises
 from re                 import escape
 from types              import SimpleNamespace
 
@@ -860,6 +861,31 @@ def test_each_start_draws_its_segment_step_and_div_from_the_windows(
         )
     ) for takeover in drawn} == {(0, 1, True), (2, 4, True)}
     assert len({takeover.timer_div for takeover in drawn}) > 1
+
+
+def test_replayed_starts_take_their_share_split_evenly_among_the_solved_segments(
+    following: Callable[..., Env]
+):
+    """
+    Asserts that at a `replay` of a quarter, a quarter of the starts come
+    from the solved segments, half of them from each of the two.
+    """
+    env = following()
+    env.reset(seed=0)
+    starts = Starts(
+        limit   = 50,
+        replay  = 0.25,
+        solved  = [Solved(segment=0, steps=[0]), Solved(segment=2, steps=[9])],
+        windows = [Window(earliest=6, latest=8, segment=1)]
+    )
+    drawn = Counter(
+        env.get_wrapper_attr("draw")(starts).segment for _ in range(4000)
+    )
+
+    assert [drawn[segment] / 4000 for segment in range(3)] == approx(
+        [0.125, 0.75, 0.125],
+        abs = 0.03
+    )
 
 
 def test_the_wrapper_sits_where_the_specification_names_it(
