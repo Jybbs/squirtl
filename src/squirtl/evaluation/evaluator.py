@@ -96,8 +96,9 @@ class Policy(Record):
           action the network scores highest, and where `epsilon` is zero
           takes the highest-scoring action directly
         - Where `sticky` is nonzero and `previous` holds an episode's last
-          action, repeats that action with probability `sticky` using the
-          space's generator, as Gymnasium's `StickyAction` does
+          action, repeats that action with probability `sticky`, drawn from
+          the space's generator where Gymnasium's `StickyAction` draws from
+          the environment's
 
         Returns:
             One action per environment, a `(len(spaces),)` array of `int64`.

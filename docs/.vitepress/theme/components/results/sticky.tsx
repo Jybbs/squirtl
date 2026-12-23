@@ -19,7 +19,7 @@ const PARTS = {
   steps: 'min-h-4 font-code text-small leading-none text-quiet tabular-nums',
   summary: 'font-code text-small leading-none text-quiet tabular-nums',
   tile: 'results-sticky-seed grid justify-items-center gap-1 rounded-1 bg-lift px-1 py-2',
-  tiles: 'grid grid-cols-2 gap-1 @sm:grid-cols-5'
+  tiles: 'grid grid-cols-2 gap-1 sm:grid-cols-5'
 }
 
 /**
