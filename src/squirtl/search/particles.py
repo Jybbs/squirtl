@@ -6,7 +6,7 @@ and Cohan's "Decoupling Exploration and Policy Optimization".
 
 from collections.abc  import Callable, Generator, Iterable, Sequence
 from gymnasium.spaces import Box
-from itertools        import batched
+from itertools        import batched, takewhile
 from numpy            import uint8, where
 from numpy.random     import default_rng
 from operator         import attrgetter
@@ -394,7 +394,15 @@ class Search:
 
         self.rollbacks.append(
             Rollback(
-                depths  = depths,
+                depths = [
+                    sum(
+                        1 for _ in takewhile(
+                            node.__ne__,
+                            self.tree.lineage(particle.node)
+                        )
+                    )
+                    for node, particle in zip(nodes, group.particles, strict=True)
+                ],
                 group   = self.groups.index(group),
                 presses = self.presses
             )

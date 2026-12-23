@@ -129,8 +129,8 @@ describe('rollbackOf verdicts', () => {
       true,
       true,
       '96%',
-      '0.016',
-      'Pokédex sooner 96%, p\u00A00.016: Keep the doubling',
+      '0.008',
+      'Pokédex sooner 96%, p\u00A00.008: Keep the doubling',
       true,
       3,
       24
@@ -156,7 +156,7 @@ describe('rollbackOf edge cases', () => {
     expect([laid.verdict.died, laid.verdict.kept, laid.verdict.title]).toStrictEqual([
       true,
       false,
-      'Oak appears sooner 46%, p\u00A00.841: Keep 1 to 3'
+      'Oak appears sooner 46%, p\u00A00.603: Keep 1 to 3'
     ])
   })
 
@@ -188,9 +188,53 @@ describe('rollbackOf edge cases', () => {
 
     expect([laid.goal.short, laid.verdict.title, laid.least]).toStrictEqual([
       'CUSTOM MILESTONE',
-      'Custom milestone sooner 50%, p\u00A01.000: Keep 1 to 3',
+      'Custom milestone sooner 50%, p\u00A00.833: Keep 1 to 3',
       100
     ])
+  })
+})
+
+/**
+ * The comparison narrowed to the Pokédex, set at `doubling` and `fixedRange`
+ * presses.
+ */
+const pokedex = (
+  doubling: readonly number[],
+  fixedRange: readonly number[]
+): RollbackComparison => ({
+  ...COMPARISON,
+  flags: [{ event: 'EVENT_GOT_POKEDEX', presses: [doubling, fixedRange] }]
+})
+
+describe('rollbackOf one-sided comparison', () => {
+  it.each([
+    {
+      name: 'keeps the doubling at 21 of 25 pairs, which only a one-sided p-value clears',
+      comparison: pokedex([100, 200, 300, 400, 900], [500, 600, 700, 800, 1000]),
+      title: 'Pokédex sooner 84%, p\u00A00.048: Keep the doubling'
+    },
+    {
+      name: 'keeps the fixed range where the fixed runs are sooner on every pair',
+      comparison: pokedex([600, 700, 800, 900, 1000], [100, 200, 300, 400, 500]),
+      title: 'Pokédex sooner 0%, p\u00A01.000: Keep 1 to 3'
+    },
+    {
+      name: 'keeps the fixed range at a p-value between 0.05 and 0.5',
+      comparison: pokedex([100, 200, 300, 750, 900], [400, 500, 700, 800, 1000]),
+      title: 'Pokédex sooner 72%, p\u00A00.155: Keep 1 to 3'
+    }
+  ])('$name', ({ comparison, title }) => {
+    expect(rollbackOf(comparison)!.verdict.title).toBe(title)
+  })
+})
+
+describe('rollbackOf ticks', () => {
+  it.each([
+    { end: 1_200_000, ticks: [10_000, 100_000, 300_000] },
+    { end: 320_000, ticks: [10_000, 100_000] },
+    { end: 90_000, ticks: [10_000] }
+  ])('ticks the axis short of an end of $end presses', ({ end, ticks }) => {
+    expect(rollbackOf({ ...COMPARISON, end })!.ticks).toStrictEqual(ticks)
   })
 })
 

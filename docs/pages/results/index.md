@@ -12,7 +12,7 @@ Each comparison sits on a page of its own, closing on the chart or the table it 
 - [Against Random Presses](./comparison.md) sets each run's last evaluation beside random presses under its seed, with each agent's verdict against them
 - [The Most Likely Press](./most-likely.md) sets each PPO seed's sampled episodes beside its episodes at the most likely press
 - [Where Truncated Episodes End](./endings.md) counts each run's truncated episodes by the last flag they set and the map and scene they ended in
-- [Widening the Rollback](./rollback.md) compares doubling a group's rollback range on repeated deaths against keeping `--search.rollback` fixed over seeds 1 to 5
+- [Widening the Rollback](./rollback.md) sets out how doubling a group's rollback range on repeated deaths will be compared with keeping `--search.rollback` fixed over seeds 1 to 5
 
 ## The Runs
 

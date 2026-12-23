@@ -49,7 +49,8 @@ export interface RollbackSetting {
 }
 
 /**
- * One laid flag beside its Gehan probability of sooner and exact p-value.
+ * One laid flag beside its Gehan probability of sooner and exact one-sided
+ * p-value.
  */
 export interface RollbackFlag {
   chance: number
@@ -126,14 +127,14 @@ function choices(n: number, k: number, from = 0): number[][] {
 
 function exactP(x: readonly (number | null)[], y: readonly (number | null)[]): number {
   const all = [...x, ...y]
-  const seen = Math.abs(gehanScore(x, y))
+  const seen = gehanScore(x, y)
   const labels = choices(all.length, x.length)
   let extreme = 0
   for (const pick of labels) {
     const picked = new Set(pick)
     const left = pick.map((i) => all[i]!)
     const right = all.filter((_, i) => !picked.has(i))
-    if (Math.abs(gehanScore(left, right)) >= seen) extreme += 1
+    if (gehanScore(left, right) >= seen) extreme += 1
   }
   return extreme / labels.length
 }
@@ -176,10 +177,10 @@ export function xOf(presses: number | null, width: number, least: number, end: n
 }
 
 /**
- * Whether `flag` clears the threshold on its own: set sooner at a p-value at
- * or under `ALPHA`.
+ * Whether `flag` clears the threshold on its own: its one-sided p-value, that
+ * the doubling range sets it sooner, is at or under `ALPHA`.
  */
-export const keptOf = (flag: RollbackFlag): boolean => flag.chance > 0.5 && flag.p <= ALPHA
+export const keptOf = (flag: RollbackFlag): boolean => flag.p <= ALPHA
 
 /**
  * Seed `k`'s rollbacks and deepest depth under each range, counting only those
@@ -198,7 +199,8 @@ export function countsOf(
 }
 
 /**
- * Computes one flag's Gehan chance of sooner, exact p-value, and set counts.
+ * Computes one flag's Gehan chance of sooner, exact one-sided p-value, and set
+ * counts.
  */
 function flagOf({ event, presses }: RollbackFlagInput): RollbackFlag {
   const [doubling, fixedRange] = presses

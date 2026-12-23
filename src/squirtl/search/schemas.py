@@ -82,7 +82,7 @@ class Rollback(Record):
     and the presses the search had taken when it ran.
     """
 
-    depths: list[PositiveInt]
+    depths: list[NonNegativeInt]
     """
     The generations each particle of the group moved up the tree, in the
     order of the group's particles.
@@ -183,8 +183,10 @@ class SearchSettings(Record):
 
     rollback: Range[PositiveInt] = (1, 3)
     """
-    The fewest and the most generations a particle moves up the tree once
-    every particle of its group is dead, Mhammedi and Cohan's range of k.
+    The fewest and the most generations a particle moves up the tree the
+    first time every particle of its group dies, Mhammedi and Cohan's range
+    of k, the most doubling each time they die again before the group's
+    winner earns more reward.
     """
 
     update_steps: PositiveInt = 44

@@ -99,12 +99,65 @@ describe('ResultsRollback layout', () => {
       wrapper.findAll('.results-rollback-goal').length,
       wrapper.findAll('.results-rollback-seed').length
     ]).toStrictEqual([
-      'Pokédex sooner 96%, p\u00A00.016: Keep the doubling',
+      'Pokédex sooner 96%, p\u00A00.008: Keep the doubling',
       'PLAY',
       '1.20M PRESSES',
       2,
       1,
       5
+    ])
+  })
+
+  it('draws the counts, bars, dots, lane, and ticks as they stand at a mid-race cursor', async () => {
+    const callbacks = stubFrames()
+    const wrapper = mount(ResultsRollback, { attachTo: document.body, props: { comparison: COMPARISON } })
+
+    await wrapper.get('.results-rollback-play').trigger('click')
+    await nextTick()
+    callbacks.pop()!(1000 + (RACE.length * 549) / RACE.steps)
+    await nextTick()
+
+    const seeds = wrapper.findAll('.results-rollback-seed')
+    const rows = wrapper.findAll('.results-rollback-flag')
+    const tracks = rows.map((row) => row.get('.results-rollback-track-box'))
+
+    expect(
+      seeds.map((seed) => seed.findAll('.results-rollback-bar-row').map((bar) => bar.text()))
+    ).toStrictEqual([
+      ['2', '2', '12', '3'],
+      ['1', '1', '6', '3'],
+      ['1', '1', '24', '3'],
+      ['1', '1', '6', '3'],
+      ['1', '1', '12', '3']
+    ])
+    expect(
+      [seeds[0]!, seeds[2]!].map((seed) =>
+        seed.findAll('.results-rollback-grow').map((grow) => grow.attributes('style'))
+      )
+    ).toStrictEqual(
+      [
+        ['100', '100', '50', '12.5'],
+        ['50', '50', '100', '12.5']
+      ].map((widths) => widths.map((width) => `inline-size: ${width}%;`))
+    )
+    expect(
+      rows.map((row) => row.findAll('.results-rollback-stats .whitespace-nowrap').map((set) => set.text()))
+    ).toStrictEqual([
+      ['DOUBLING 5 OF 5', 'FIXED 5 OF 5'],
+      ['DOUBLING 2 OF 5', 'FIXED 0 OF 5']
+    ])
+    expect(rows.map((row) => row.findAll('.results-rollback-land').length)).toStrictEqual([10, 2])
+    expect(tracks.map((track) => track.findAll('rect').length)).toStrictEqual([0, 1])
+    expect(tracks[1]!.findAll('text').map((label) => label.text())).toStrictEqual([
+      'S1',
+      'S2',
+      'S3',
+      'S4',
+      'S5',
+      '10K',
+      '100K',
+      '300K',
+      'NOT SET'
     ])
   })
 })

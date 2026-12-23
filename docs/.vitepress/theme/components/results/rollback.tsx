@@ -203,8 +203,8 @@ function useRace(laid: { readonly value: RollbackLayout | null }) {
  * control with Blue's walking sprite run every seed from the first press to
  * the run's end, each run landing as a solid dot when it sets a flag while the
  * flag's sprite wakes and each seed's rollback and deepest-depth bars count up.
- * Draws nothing until rollback comparison runs are committed under `docs/runs/`,
- * unless given `comparison`.
+ * Draws nothing unless given `comparison`, since `squirtl.docs.results` leaves
+ * out every search and writes no `rollback`.
  */
 export const ResultsRollback = defineComponent({
   name: 'ResultsRollback',

@@ -802,9 +802,9 @@ def test_an_iteration_line_persists_rollbacks_run_during_the_iteration(
     """
     Asserts that rollbacks run during an iteration are written onto that
     iteration's line of `iterations.jsonl` with their group, presses, and
-    per-particle depths.
+    the generations each particle moved, one stopped by the root.
     """
-    from common.search import ending
+    from common.search import ending, particle
 
     built = searcher(
         search = SearchSettings(
@@ -820,7 +820,15 @@ def test_an_iteration_line_persists_rollbacks_run_during_the_iteration(
         ),
         steps = 2
     )
-    replies = iter([ending(dead=True), ending(dead=True), ending(presses=b"")])
+    replies = iter(
+        [ending(dead=True), ending(dead=True), *[ending(presses=b"")] * 2]
+    )
+    node = 0
+
+    for _ in range(3):
+        node = built.search.tree.add(node, b"\x01")
+
+    built.search.groups[0].particles = [particle(node), particle(1)]
 
     monkeypatch.setattr(
         built.search,
@@ -832,7 +840,7 @@ def test_an_iteration_line_persists_rollbacks_run_during_the_iteration(
 
     assert len(recorded) == 1
     assert [(r.group, r.depths, r.presses) for r in recorded[0].rollbacks] == [
-        (0, [2, 2], 2)
+        (0, [2, 1], 2)
     ]
 
 
