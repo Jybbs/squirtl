@@ -296,6 +296,11 @@ class Run(Record):
             },
             mode = "json"
         )
+
+        # An unset `party` is left out of the hash, as in a record naming none.
+        if not settings["environment"]["party"]:
+            del settings["environment"]["party"]
+
         settings["seed"] = self.settings.seeds[Stream.EVALUATION]
         return EvaluationProtocol(
             console  = self.digest,
