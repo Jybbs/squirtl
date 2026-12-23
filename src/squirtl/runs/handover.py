@@ -203,7 +203,7 @@ class SearchHandover(Record):
 
             raise ValueError(
                 f"{previous.checkpoint} was written before searches counted squares "
-                f"since the newest flag, so resume it at revision "
+                f"since the newest flag, so an unfinished search resumes at revision "
                 f"{previous.revision.commit}"
             ) from None
 
