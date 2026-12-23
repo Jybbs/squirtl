@@ -17,25 +17,52 @@ from pydantic      import ValidationError
 from pytest        import MonkeyPatch, mark, param, raises
 
 from squirtl.environment.schemas import EnvironmentSettings
-from squirtl.search.schemas      import Frontier, SearchSettings
+from squirtl.search.schemas      import Frontier, Iteration, Rollback, SearchSettings
 
 
 def test_a_frontier_reads_back_from_json_as_the_one_written():
     """
     Asserts that a frontier reads back from its JSON equal to the one
-    written, with the 128-bit integers of the generator's state exact and
-    the kept states under their integer nodes.
+    written, with the 128-bit integers of the generator's state exact, the
+    kept states under their integer nodes, and each group's rollback count
+    and peak reward preserved.
     """
     frontier = Frontier(
         groups     = [particle(reward=0.1, score=0.3)],
         iterations = 2,
+        peaks      = [0.25],
         planning   = default_rng(7).bit_generator.state,
         presses    = 12,
+        rollbacks  = [3],
         states     = {0: snapshot(shade=9), 4: snapshot(shade=3)},
         winner     = particle(reward=0.1, score=0.3)
     )
 
     assert Frontier.model_validate_json(frontier.model_dump_json()) == frontier
+
+
+def test_a_frontier_without_rollback_fields_defaults_them_to_empty():
+    """
+    Asserts that a checkpoint written before rollback widening still loads,
+    defaulting each group's rollback count and peak reward list to empty.
+    """
+    frontier = Frontier(
+        groups     = [particle(reward=0.1, score=0.3)],
+        iterations = 1,
+        planning   = default_rng(7).bit_generator.state,
+        presses    = 4,
+        states     = {0: snapshot()},
+        winner     = particle(reward=0.1, score=0.3)
+    )
+
+    assert (frontier.peaks, frontier.rollbacks) == ([], [])
+
+
+def test_a_range_of_one_value_is_accepted(ranged: str):
+    """
+    Asserts that a range whose least equals its most is accepted.
+    """
+    assert getattr(SearchSettings(**{ranged: (3, 3)}), ranged) == (3, 3)
 
 
 @mark.parametrize(
@@ -56,13 +83,6 @@ def test_a_particle_ranks_by_its_reward_and_then_its_uncertainty(
     assert particle(**better).rank > particle(**worse).rank
 
 
-def test_a_range_of_one_value_is_accepted(ranged: str):
-    """
-    Asserts that a range whose least equals its most is accepted.
-    """
-    assert getattr(SearchSettings(**{ranged: (3, 3)}), ranged) == (3, 3)
-
-
 def test_a_range_running_backward_is_refused(ranged: str):
     """
     Asserts that a range whose least passes its most raises, naming the
@@ -70,6 +90,32 @@ def test_a_range_running_backward_is_refused(ranged: str):
     """
     with raises(ValidationError, match=rf"{ranged}\n.*passes the most"):
         SearchSettings(**{ranged: (3, 2)})
+
+
+def test_an_iteration_records_and_defaults_rollbacks():
+    """
+    Asserts that `Iteration` round-trips recorded rollbacks with their
+    group, presses, and per-particle depths, and defaults `rollbacks` to
+    empty when reading an older line.
+    """
+    base = {
+        "length"    : 4,
+        "loss"      : None,
+        "memory"    : 100,
+        "nodes"     : 2,
+        "positions" : 1,
+        "presses"   : 10,
+        "reward"    : 0.0,
+        "seconds"   : 0.1,
+        "demotions" : []
+    }
+    recorded = Iteration(
+        **base,
+        rollbacks = [Rollback(depths=[1, 4], group=0, presses=8)]
+    )
+
+    assert Iteration.model_validate(base).rollbacks == []
+    assert Iteration.model_validate_json(recorded.model_dump_json()) == recorded
 
 
 def test_the_default_capacity_holds_replay_memory_under_three_gigabytes():

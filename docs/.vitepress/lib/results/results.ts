@@ -3,6 +3,7 @@ import { type Hue, IDENTITY } from '../identity/identity.ts'
 import type { KeyEntry } from '../widgets/chips.ts'
 import { count, fixed } from '../widgets/numbers.ts'
 import { glyphOf } from './marks.ts'
+import type { RollbackComparison } from './rollback.ts'
 
 /**
  * An agent a run trains, by the value `squirtl train --agent.algorithm` takes.
@@ -58,6 +59,7 @@ export interface Group {
 export interface Results {
   comparisons: readonly Comparison[]
   random: Estimate | null
+  rollback?: RollbackComparison | null
   runs: readonly Trained[]
 }
 

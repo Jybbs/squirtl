@@ -234,6 +234,11 @@
   --spacing-reach-screens: 32rem;
   --spacing-results-figure: 2.5rem;
   --spacing-results-plot: 18rem;
+  --spacing-results-rollback-at: 9rem;
+  --spacing-results-rollback-name: 10rem;
+  --spacing-results-rollback-name-wide: 12rem;
+  --spacing-results-rollback-play: 5rem;
+  --spacing-results-rollback-stats: 7.5rem;
   --spacing-results-toggle: 12.5rem;
   --spacing-reward-climb: 18rem;
   --spacing-ribbon: 3.375rem;

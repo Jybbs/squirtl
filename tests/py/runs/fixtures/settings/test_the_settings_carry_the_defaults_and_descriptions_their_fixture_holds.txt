@@ -635,7 +635,7 @@
             1,
             3
           ],
-          "description": "The fewest and the most generations a particle moves up the tree once\nevery particle of its group is dead, Mhammedi and Cohan's range of k."
+          "description": "The fewest and the most generations a particle moves up the tree the\nfirst time every particle of its group dies, Mhammedi and Cohan's range\nof k, the most doubling each time they die again before the group's\nwinner earns more reward."
         },
         "update_steps": {
           "default": 44,

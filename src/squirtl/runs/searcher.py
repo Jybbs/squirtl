@@ -296,6 +296,7 @@ class Searcher(Driver):
             positions = len(winner.snapshot.tally.reached),
             presses   = self.search.presses,
             reward    = winner.reward,
+            rollbacks = self.search.rollbacks,
             seconds   = perf_counter() - self.clock
         )
 

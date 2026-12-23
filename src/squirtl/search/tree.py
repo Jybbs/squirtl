@@ -89,8 +89,9 @@ class LineageTree:
         Returns:
             The number of the node reached.
         """
-        for _ in range(generations):
-            node = self.parents[node]
+        while generations and node:
+            node         = self.parents[node]
+            generations -= 1
 
         return node
 

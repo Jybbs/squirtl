@@ -92,7 +92,7 @@ A search starts every particle on the state Blue's bedroom leaves, presses each 
 | `--search.learning-rate` | `0.0003` | *The step size Adam takes on the predictor, whose default follows Mhammedi and Cohan's Appendix A.3.* |
 | `--search.outer-steps` | `10, 20` | *The fewest and the most rollouts each particle plays in one iteration, Mhammedi and Cohan's range of K.* |
 | `--search.particles` | `32` | *The particles each group holds, Mhammedi and Cohan's N.* |
-| `--search.rollback` | `1, 3` | *The fewest and the most generations a particle moves up the tree once every particle of its group is dead, Mhammedi and Cohan's range of k.* |
+| `--search.rollback` | `1, 3` | *The fewest and the most generations a particle moves up the tree the first time every particle of its group dies, Mhammedi and Cohan's range of k, the most doubling each time they die again before the group's winner earns more reward.* |
 | `--search.update-steps` | `44` | *The presses between updates of the predictor, whose default is the ratio of Mhammedi and Cohan's Table 6, 2.28 million updates over 400 million frames at their action repeat of 4.* |
 | `--search.workers` | *the machine's* | *The worker processes the rollouts run across, which defaults to the CPUs the process may use.* |
 | `--seed` | `1` | *The seed every random draw in the run derives from, whose default follows CleanRL's `dqn_atari.py`.* |

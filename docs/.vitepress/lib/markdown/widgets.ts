@@ -37,7 +37,8 @@ export const WIDGETS: readonly Placement[] = [
   { heading: 'Results', name: 'ResultsAggregate', page: 'results/index.md' },
   { heading: 'Against Random Presses', name: 'ResultsComparison', page: 'results/comparison.md' },
   { heading: 'Learning Curves', name: 'ResultsCurves', page: 'results/curves.md' },
-  { heading: 'The Most Likely Press', name: 'ResultsArgmax', page: 'results/most-likely.md' }
+  { heading: 'The Most Likely Press', name: 'ResultsArgmax', page: 'results/most-likely.md' },
+  { heading: 'Widening the Rollback', name: 'ResultsRollback', page: 'results/rollback.md' }
 ]
 
 /**
