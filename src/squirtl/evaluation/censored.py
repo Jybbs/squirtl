@@ -1,7 +1,7 @@
 """
 Defines the estimates over the presses or steps each seed of one setting
-took to set a flag, a time censored at the run's end where the seed never
-sets it:
+took to set a flag, a time censored at the last count the seed's run
+recorded where the seed never sets it:
 
 - `Times`, one setting's seeds, beside its Kaplan-Meier curve and median
 - `Curve`, the share of seeds holding the flag by each count
@@ -97,13 +97,14 @@ class Sooner(Record):
 class Times(Record):
     """
     The presses or steps each seed of one setting took to set a flag, read
-    as a time censored at the run's end where the seed never sets it.
+    as a time censored at the last count the seed's run recorded where the
+    seed never sets it.
     """
 
     counts: Annotated[tuple[PositiveInt, ...], Field(min_length=1)]
     """
     Each seed's count at which it set the flag, or where it never set it,
-    the count its run ended at.
+    the last count its run recorded.
     """
 
     reached: tuple[bool, ...]
@@ -142,8 +143,8 @@ class Times(Record):
     def of(cls, pairs: Iterable[tuple[int, bool]]) -> Self:
         """
         Reads the times of `pairs`, one a seed, each holding the count at
-        which the seed set the flag, or where it never set it, the count its
-        run ended at, beside whether it set it.
+        which the seed set the flag, or where it never set it, the last
+        count its run recorded, beside whether it set it.
         """
         read = tuple(pairs)
 
@@ -175,7 +176,7 @@ class Times(Record):
         sooner than a seed of `other`, and its exact one-sided p-value over
         every division of the pooled seeds between the two settings. A seed
         ranks ahead of another where it set the flag at a lower count, or at
-        the count at which the other's run ended without setting it, so two
+        the last count the other's run recorded without setting it, so two
         seeds setting the flag at one count and a pair whose earlier seed
         never set it count as ties.
 
