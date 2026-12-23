@@ -24,9 +24,15 @@ from mmap            import ACCESS_READ, mmap
 from operator        import attrgetter
 from os              import O_RDONLY, SEEK_END, close, open as os_open, pread
 from pathlib         import Path
-from pydantic        import AwareDatetime, PrivateAttr, StringConstraints, ValidationError
-from subprocess      import check_output
-from typing          import Annotated, ClassVar, Self
+from pydantic        import (
+    AwareDatetime,
+    PositiveInt,
+    PrivateAttr,
+    StringConstraints,
+    ValidationError
+)
+from subprocess import check_output
+from typing     import Annotated, ClassVar, Self
 
 from squirtl.agent.schemas       import Algorithm, PolicyUpdate, Update, flush, publishing
 from squirtl.emulator.schemas    import Record, failures
@@ -693,6 +699,37 @@ class Run(Record):
 
         return run
 
+    def steps_to(self, flag: Event) -> tuple[int, bool]:
+        """
+        Reads the steps the run had taken when one of its training episodes
+        first set `flag`, counted back from the step each line of its
+        `episodes` was recorded at. An episode the run's `steps` cut short
+        records no line, so a flag set in that episode alone goes unread.
+
+        Returns:
+            The steps, or those the last line was recorded at where no
+            episode set the flag, beside whether one set it.
+
+        Raises:
+            ValueError: Where the run holds no episode or one recorded
+                        without its step.
+        """
+        ends = [
+            (episode.step, episode.length, episode.flags.get(flag))
+            for episode in self.recorded
+        ]
+
+        if not ends or any(step is None for step, _, _ in ends):
+            raise ValueError(f"{self.episodes} records no steps to each flag")
+
+        firsts = [
+            step - (length - first) * self.settings.agent.stride
+            for step, length, first in ends
+            if first is not None
+        ]
+
+        return (min(firsts), True) if firsts else (ends[-1][0], False)
+
     def sync(self, path: Path):
         """
         Writes `path`, one of the run's files, through to disk, so nothing
@@ -774,4 +811,10 @@ class Episode(Outcome):
     Each measure of the agent's updates averaged over those taken while the
     episode played, the loss and the value for the deep Q-network and PQN
     and PPO's own for PPO, or `None` where none ran.
+    """
+
+    step: PositiveInt | None = None
+    """
+    The steps the run had taken across its environments when the episode
+    ended, or `None` for a search's winner and a line recorded without them.
     """

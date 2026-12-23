@@ -353,15 +353,16 @@ class Trainer(Driver):
     def record(self, outcome: Outcome, recording: Recording, update: Measures | None):
         """
         Appends the episode to the run's `episodes` as one line, from what
-        it reached, the agent's chance of a random action at its last step,
-        its `recording`, and the averaged measures of each `update` taken
-        while it played, counting it among those `finished`, and logs its
-        summary.
+        it reached, the agent's step count and chance of a random action at
+        its last step, its `recording`, and the averaged measures of each
+        `update` taken while it played, counting it among those `finished`,
+        and logs its summary.
         """
         episode = Episode(
             **dict(outcome),
             epsilon   = self.agent.epsilon,
             recording = recording,
+            step      = self.agent.step,
             update    = update
         )
 

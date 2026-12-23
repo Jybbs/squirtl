@@ -36,6 +36,7 @@ Pins the records one run writes, covering:
 
 from collections.abc   import Callable, Mapping
 from common.evaluation import played
+from common.records    import idled
 from common.search     import iterated
 from datetime          import UTC, datetime
 from functools         import reduce
@@ -476,6 +477,90 @@ def test_a_run_recording_no_first_presses_is_refused(lines: str, run: Run):
 
     with raises(ValueError, match="records no presses to each flag"):
         run.presses_to(Event.EVENT_GOT_STARTER)
+
+
+@mark.parametrize(
+    ("algorithm", "flag", "read"),
+    [
+        param(
+            Algorithm.DQN,
+            Event.EVENT_GOT_STARTER,
+            (118, True),
+            id = "one-environment"
+        ),
+        param(Algorithm.PPO, Event.EVENT_GOT_STARTER, (48, True), id="eight-together"),
+        param(Algorithm.PPO, Event.EVENT_GOT_POKEDEX, (160, False), id="never-set")
+    ]
+)
+@mark.usefixtures("clone")
+def test_a_training_runs_steps_to_a_flag_count_back_from_its_episodes(
+    algorithm : Algorithm,
+    flag      : Event,
+    read      : tuple[int, bool],
+    run       : Run
+):
+    """
+    Asserts that a training run's steps to a flag are the earliest any of
+    its episodes set it, each later step of an episode counting as many of
+    the run's as its agent steps environments, and that a flag no episode
+    set reads the step the last line was recorded at as censored.
+    """
+    training = run.model_copy(
+        update = {"settings": RunSettings(agent=AgentSettings(algorithm=algorithm))}
+    )
+    training.directory.mkdir(parents=True)
+    training.append(
+        training.episodes,
+        idled().model_copy(
+            update = {"step": 120, "flags": {Event.EVENT_GOT_STARTER: 12}}
+        ),
+        idled().model_copy(
+            update = {"step": 128, "flags": {Event.EVENT_GOT_STARTER: 3}}
+        ),
+        idled().model_copy(update={"step": 160})
+    )
+
+    assert training.steps_to(flag) == read
+
+
+@mark.parametrize(
+    "lines",
+    [
+        param((), id="no-episode"),
+        param((idled(),), id="no-step")
+    ]
+)
+@mark.usefixtures("clone")
+def test_a_run_recording_no_steps_is_refused(lines: tuple[Episode, ...], run: Run):
+    """
+    Asserts that a run holding no episode, or one recorded without its step,
+    gives no steps rather than censoring them.
+    """
+    run.directory.mkdir(parents=True)
+    run.append(run.episodes, *lines)
+
+    with raises(ValueError, match="records no steps to each flag"):
+        run.steps_to(Event.EVENT_GOT_STARTER)
+
+
+@mark.usefixtures("clone")
+def test_times_read_one_training_runs_steps_for_each_seed(run: Run):
+    """
+    Asserts that the times of runs holding no search hold each one's steps
+    to the flag.
+    """
+    run.directory.mkdir(parents=True)
+    run.append(
+        run.episodes,
+        idled().model_copy(
+            update = {"step": 40, "flags": {Event.EVENT_GOT_STARTER: 12}}
+        )
+    )
+
+    assert Times.of(Event.EVENT_GOT_STARTER, (run,)) == Times(
+        counts  = (39,),
+        reached = (True,)
+    )
 
 
 @mark.usefixtures("clone")

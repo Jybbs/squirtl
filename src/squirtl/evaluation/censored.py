@@ -144,12 +144,19 @@ class Times(Record):
     @classmethod
     def of(cls, flag: Event, runs: Iterable[Run]) -> Self:
         """
-        Reads the presses each search of `runs`, one a seed, took to set
-        `flag`, as `Run.presses_to` reads them.
+        Reads the count each of `runs`, one a seed, took to set `flag`, the
+        presses of a search as `Run.presses_to` reads them and otherwise the
+        steps of a training run as `Run.steps_to` does.
         """
-        counts, reached = zip(*(run.presses_to(flag) for run in runs))
+        read = [
+            run.presses_to(flag) if run.iterations.exists() else run.steps_to(flag)
+            for run in runs
+        ]
 
-        return cls(counts=counts, reached=reached)
+        return cls(
+            counts  = tuple(count for count, _ in read),
+            reached = tuple(each for _, each in read)
+        )
 
     @model_validator(mode="after")
     def pairs_its_seeds(self) -> Self:
