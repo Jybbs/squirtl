@@ -11,7 +11,7 @@ since a worker process imports this module:
 - `SearchSettings`, the settings a search reads
 """
 
-from pydantic import Field, PositiveFloat, PositiveInt
+from pydantic import Field, NonNegativeInt, PositiveFloat, PositiveInt
 from typing   import Self
 
 from squirtl.emulator.schemas    import Range, Record, UnitInterval, processors
@@ -154,6 +154,13 @@ class SearchSettings(Record):
     particles: PositiveInt = 32
     """
     The particles each group holds, Mhammedi and Cohan's N.
+    """
+
+    patience: PositiveInt = 1
+    """
+    The iterations in a row a group opens ranked below the search's winner
+    before it moves to it, whose default moves it at the first, as Mhammedi
+    and Cohan's Algorithm 2 does.
     """
 
     rollback: Range[PositiveInt] = (1, 3)
@@ -323,4 +330,10 @@ class Frontier(Record):
     winner: Particle
     """
     The best particle across the groups so far.
+    """
+
+    lags: list[NonNegativeInt] = []
+    """
+    The iterations in a row each group has opened lagging, in the order of
+    the groups, empty for a checkpoint recorded without them.
     """

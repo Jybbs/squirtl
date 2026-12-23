@@ -299,6 +299,11 @@ Each of these exits 1 before any directory is made:
 │                               range of K. [default: (10, 20)]                │
 │ --search.particles INT        The particles each group holds, Mhammedi and   │
 │                               Cohan's N. [default: 32]                       │
+│ --search.patience INT         The iterations in a row a group opens ranked   │
+│                               below the search's winner before it moves to   │
+│                               it, whose default moves it at the first, as    │
+│                               Mhammedi and Cohan's Algorithm 2 does.         │
+│                               [default: 1]                                   │
 │ --search.rollback INT INT     The fewest and the most generations a particle │
 │                               moves up the tree once every particle of its   │
 │                               group is dead, Mhammedi and Cohan's range of   │

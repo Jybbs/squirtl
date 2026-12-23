@@ -30,14 +30,16 @@ def highest(particles: Iterable[Particle]) -> Particle:
 
 class Group:
     """
-    One group of particles, the outer steps left to it in the iteration, and
-    the winner it ranks highest.
+    One group of particles, the outer steps left to it in the iteration,
+    the iterations in a row it has opened lagging, and the winner it ranks
+    highest.
     """
 
     def __init__(self, particle: Particle, particles: int):
         """
         Starts `particles` particles on `particle`.
         """
+        self.lags      = 0
         self.particles = [particle] * particles
         self.remaining = 0
 
@@ -47,6 +49,21 @@ class Group:
         Finds the particle ranking highest, the first of any tied.
         """
         return highest(self.particles)
+
+    def due(self, lagging: bool, patience: int) -> bool:
+        """
+        Counts one more iteration opened `lagging`, or returns the count
+        to zero where the group is not, and also returns it to zero once it
+        reaches `patience`, as the group then moves.
+
+        Returns:
+            Whether the count reached `patience`.
+        """
+        count     = self.lags + 1 if lagging else 0
+        due       = count >= patience
+        self.lags = 0 if due else count
+
+        return due
 
     def reset(self, particle: Particle):
         """
@@ -124,6 +141,7 @@ class Search:
             frontier = Frontier(
                 groups     = [group.winner for group in self.groups],
                 iterations = self.iterations,
+                lags       = [group.lags for group in self.groups],
                 planning   = self.generator.bit_generator.state,
                 presses    = self.presses,
                 states     = self.tree.states,
@@ -257,6 +275,9 @@ class Search:
         predictor, becomes the winner, or the best particle holding the goal
         where one does.
 
+        That move waits until the group has ranked below the winner as
+        `patience` iterations in a row opened, as `Group.due` counts them.
+
         Returns:
             The mean loss over the predictor's updates, as `Novelty.wait`
             returns it.
@@ -266,7 +287,10 @@ class Search:
         self.demotions = []
 
         for index, group in enumerate(self.groups):
-            if (winner := group.winner).reward < self.winner.reward:
+            if group.due(
+                lagging  = (winner := group.winner).reward < self.winner.reward,
+                patience = self.settings.patience
+            ):
                 if winner.flags > self.winner.flags:
                     self.demotions.append(
                         Demotion(
@@ -331,7 +355,13 @@ class Search:
         self.presses    = frontier.presses
         self.winner     = frontier.winner
 
-        for group, particle in zip(self.groups, frontier.groups, strict=True):
+        for group, particle, lags in zip(
+            self.groups,
+            frontier.groups,
+            frontier.lags or [0] * len(self.groups),
+            strict = True
+        ):
+            group.lags = lags
             group.reset(particle)
 
     def rollback(self, group: Group):
