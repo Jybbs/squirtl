@@ -105,10 +105,9 @@ class EnvironmentSettings(Record):
 
     frames_per_step: PositiveInt = 19
     """
-    The frames a step advances from its press, by default the fewest under
-    which a direction pressed on open ground moves Blue one square
-    whichever way he faced and whichever frame the press lands on, covering
-    the two-frame `OverworldLoop` turn pass before the 16-frame walk.
+    The frames a step advances from its press, by default the 17 under which
+    a direction Blue already faces moves him one square whichever frame the
+    press lands on, plus the two-frame `OverworldLoop` turn pass.
     """
 
     goal: Flag = Event.EVENT_GOT_STARTER

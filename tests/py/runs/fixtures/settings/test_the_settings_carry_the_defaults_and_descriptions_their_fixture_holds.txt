@@ -315,7 +315,7 @@
         },
         "frames_per_step": {
           "default": 19,
-          "description": "The frames a step advances from its press, by default the fewest under\nwhich a direction pressed on open ground moves Blue one square\nwhichever way he faced and whichever frame the press lands on, covering\nthe two-frame `OverworldLoop` turn pass before the 16-frame walk.",
+          "description": "The frames a step advances from its press, by default the 17 under which\na direction Blue already faces moves him one square whichever frame the\npress lands on, plus the two-frame `OverworldLoop` turn pass.",
           "exclusiveMinimum": 0,
           "title": "Frames Per Step",
           "type": "integer"

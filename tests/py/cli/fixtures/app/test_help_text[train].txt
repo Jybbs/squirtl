@@ -302,12 +302,10 @@ Each of these exits 1 before any directory is made:
 │   INT                         last, whose default follows Mnih et al.        │
 │                               [default: 4]                                   │
 │ --environment                 The frames a step advances from its press, by  │
-│   .frames-per-step INT        default the fewest under which a direction     │
-│                               pressed on open ground moves Blue one square   │
-│                               whichever way he faced and whichever frame the │
-│                               press lands on, covering the two-frame         │
-│                               OverworldLoop turn pass before the 16-frame    │
-│                               walk. [default: 19]                            │
+│   .frames-per-step INT        default the 17 under which a direction Blue    │
+│                               already faces moves him one square whichever   │
+│                               frame the press lands on, plus the two-frame   │
+│                               OverworldLoop turn pass. [default: 19]         │
 │ --environment.goal CHOICE     The flag whose first setting ends an episode,  │
 │                               each flag Event declares before it paying the  │
 │                               milestone, whose default is the starter and    │
