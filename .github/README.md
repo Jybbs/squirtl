@@ -77,6 +77,7 @@ Worktrees share downloads through Bun’s and uv’s default caches. Each checko
 | `mise coverage` | *Runs the suite under coverage, fails when the total falls below **95%**, and writes the HTML report under `.cache/coverage/html/` beside the JSON report the site serves the figure from* |
 | `mise lint` | *Reports every rewrite the formatter would make and every lint finding* |
 | `mise format` | *Rewrites the Python source to the house style* |
+| `mise run repo:toml` | *Checks TOML syntax and formatting without rewriting files, and checks the syntax of `.mise/mise.lock`* |
 | `mise serve` | *Serves the docs site under `docs/` and reloads a page as it is edited* |
 | `mise write` | *Writes each file the package declares into `docs/`, the identity's JSON and the theme's sheet among them, and each cited source's footnote definition from `src/squirtl/docs/references.bib` into every Markdown file git tracks, all of which `mise vet` holds to what it writes* |
 | `mise draw` | *Redraws the logo, the favicon, the navigation bar's mark, and the README's cards from the drawings that set them in the identity, then the README's preview of the front page's walks* |

@@ -18,3 +18,13 @@ def ignore_interrupts(*arguments: object):
     """
     signal(SIGINT, SIG_IGN)
     _async_worker(*arguments)
+
+
+def shared_digest(digests: tuple[str, ...]) -> str:
+    """
+    Reads the console digest only where every environment agrees on it.
+    """
+    if len(set(digests)) != 1:
+        raise ValueError(f"the workers disagree on the console digest: {digests}")
+
+    return digests[0]

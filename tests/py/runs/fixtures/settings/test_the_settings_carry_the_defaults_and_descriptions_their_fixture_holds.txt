@@ -18,7 +18,7 @@
         },
         "capacity": {
           "default": 100000,
-          "description": "The slots the deep Q-network's replay memory holds before overwriting\nthe oldest, four per reset observation and one per step, whose default\ntakes 606 MB for a 72 by 80 frame, a 48 by 48 grid, and a flag for each\nmember of `Event`, the grid and the flags packed eight cells to a byte.",
+          "description": "The slots the deep Q-network's replay memory holds before overwriting\nthe oldest, four per reset observation and one per step, whose default\ntakes 607 MB for a 72 by 80 frame, a 48 by 48 grid, and a flag for each\nmember of `Event`, the grid and the flags packed eight cells to a byte.",
           "exclusiveMinimum": 0,
           "title": "Capacity",
           "type": "integer"
