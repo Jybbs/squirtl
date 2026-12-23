@@ -46,6 +46,6 @@ export default {
       app.component(widget.name!, widget)
     }
     titleNotFound(router, () => siteData.value.description)
-    if (inBrowser) watchFootnotes(router, document)
+    if (inBrowser) app.onUnmount(watchFootnotes(router, document))
   }
 } satisfies Theme
