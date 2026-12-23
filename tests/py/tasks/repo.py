@@ -32,6 +32,7 @@ from pytest             import CaptureFixture, Config, MonkeyPatch, fixture, mar
 from pytest_subprocess  import FakeProcess
 from runpy              import run_path
 from shlex              import split
+from shutil             import copyfile
 from subprocess         import CompletedProcess, run
 from syrupy.assertion   import SnapshotAssertion
 
@@ -294,6 +295,78 @@ def test_lift_parses_its_flags_under_its_alias_through_the_real_mise(
     ).stdout.splitlines() == [
         "usage_hold=python uv", "usage_try=true", "usage_write=true"
     ]
+
+
+def test_taplo_checks_the_mise_lockfile_without_formatting_it(
+    clone        : Path,
+    pytestconfig : Config
+):
+    """
+    Checks that the repository task accepts a valid lockfile that Taplo
+    would reformat.
+    """
+    (clone / ".mise").mkdir()
+    copyfile(pytestconfig.rootpath / ".mise/taplo.toml", clone / ".mise/taplo.toml")
+    (clone / ".mise/mise.lock").write_text("a=1\n")
+    result = run(
+        [pytestconfig.rootpath / ".mise/tasks/repo/toml", ".mise/mise.lock"],
+        capture_output = True,
+        text           = True
+    )
+    assert result.returncode == 0
+
+
+def test_taplo_checks_the_staged_formatting_of_a_literal_path(
+    clone        : Path,
+    git          : Callable[..., None],
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config
+):
+    """
+    Checks that the repository task checks the formatting of the index copy
+    of a path holding glob characters, naming the path in its failure.
+    """
+    (clone / ".mise").mkdir()
+    copyfile(pytestconfig.rootpath / ".mise/taplo.toml", clone / ".mise/taplo.toml")
+    (clone / "[t].toml").write_text("abc=7\n")
+    git("add", "--all")
+    (clone / "[t].toml").write_text("abc = 7\n")
+    monkeypatch.setenv("SQUIRTL_TOML_STAGED", "1")
+    result = run(
+        [pytestconfig.rootpath / ".mise/tasks/repo/toml", "[t].toml"],
+        capture_output = True,
+        text           = True
+    )
+    assert result.returncode == 1
+    assert "TOML check failed for [t].toml" in result.stderr
+
+
+def test_taplo_reads_the_mise_lockfile_on_standard_input(
+    clone        : Path,
+    monkeypatch  : MonkeyPatch,
+    pytestconfig : Config
+):
+    """
+    Checks that the hook and repository task send Taplo the lockfile
+    contents.
+    """
+    (clone / ".mise").mkdir()
+    (clone / ".mise/mise.lock").write_text("invalid = [")
+    (clone / ".mise/config.toml").touch()
+    taplo = clone / "taplo"
+    taplo.write_text('#!/bin/sh\nif [ "$*" = "check -" ]; then cat; exit 1; fi\n')
+    taplo.chmod(0o755)
+    monkeypatch.setenv("PATH", str(clone), prepend=":")
+    result = run(
+        [pytestconfig.rootpath / ".mise/tasks/repo/toml"],
+        capture_output = True,
+        text           = True
+    )
+    assert result.returncode == 1
+    assert result.stdout == "invalid = ["
+    hook = (pytestconfig.rootpath / "hk.pkl").read_text()
+    assert 'glob = List("**/*.toml", ".mise/mise.lock")' in hook
+    assert 'argv = List("./.mise/tasks/repo/toml", "{{files}}")' in hook
 
 
 @mark.parametrize(

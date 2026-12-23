@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { roleHue } from '../../../../docs/.vitepress/lib/identity/identity.ts'
-import { hueOf }   from '../../../../docs/.vitepress/lib/widgets/chips.ts'
+import { hueOf } from '../../../../docs/.vitepress/lib/widgets/chips.ts'
 
 describe('hueOf', () => {
   it.each([

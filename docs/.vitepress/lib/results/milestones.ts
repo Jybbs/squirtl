@@ -1,5 +1,5 @@
 import { termMark } from '../game/actors.ts'
-import EVENTS       from '../rendered/events.json' with { type: 'json' }
+import EVENTS from '../rendered/events.json' with { type: 'json' }
 import * as results from './results.ts'
 
 /**
@@ -8,10 +8,10 @@ import * as results from './results.ts'
  * place, and the pixel sprite marking it.
  */
 export interface Stop {
-  event : string
-  mark  : string
-  name  : string
-  place : string
+  event: string
+  mark: string
+  name: string
+  place: string
 }
 
 /**
@@ -19,9 +19,9 @@ export interface Stop {
  * and how many of them set each flag in the order `STOPS` lists them.
  */
 export interface Seeded {
-  counts   : readonly number[]
-  episodes : number
-  seed     : number
+  counts: readonly number[]
+  episodes: number
+  seed: number
 }
 
 /**
@@ -30,12 +30,12 @@ export interface Seeded {
  * episode set any flag).
  */
 export interface Reached {
-  counts   : readonly number[]
-  episodes : number
-  frontier : number
-  group    : results.Group
-  seeds    : readonly Seeded[]
-  shares   : readonly number[]
+  counts: readonly number[]
+  episodes: number
+  frontier: number
+  group: results.Group
+  seeds: readonly Seeded[]
+  shares: readonly number[]
 }
 
 /**
@@ -43,11 +43,11 @@ export interface Reached {
  * furthest reached flag index and the initial step and group selection.
  */
 export interface Milestones {
-  furthest     : number
-  groups       : readonly Reached[]
-  initialGroup : string
-  initialStep  : number
-  stops        : readonly Stop[]
+  furthest: number
+  groups: readonly Reached[]
+  initialGroup: string
+  initialStep: number
+  stops: readonly Stop[]
 }
 
 /**
@@ -55,25 +55,25 @@ export interface Milestones {
  * high share (such as 149/150 at 99%) visibly notched apart from 100%.
  */
 export const RING = {
-  center        : 38,
-  circumference : 2 * Math.PI * 30,
-  notch         : 0.93,
-  radius        : 30,
-  size          : 76
+  center: 38,
+  circumference: 2 * Math.PI * 30,
+  notch: 0.93,
+  radius: 30,
+  size: 76
 } as const
 
 /**
  * The reader-facing name and place of each flag in pret/pokered's scripts,
  * keyed by its `Event` constant name.
  */
-const NAMED: Readonly<Record<string, { name: string, place: string }>> = {
-  EVENT_BATTLED_RIVAL_IN_OAKS_LAB : { name: 'Battled the rival', place: 'Oak’s lab' },
-  EVENT_FOLLOWED_OAK_INTO_LAB     : { name: 'Followed Oak', place: 'Oak’s lab' },
-  EVENT_GOT_OAKS_PARCEL           : { name: 'Got Oak’s parcel', place: 'Viridian City' },
-  EVENT_GOT_POKEDEX               : { name: 'Got the Pokédex', place: 'Oak’s lab' },
-  EVENT_GOT_STARTER               : { name: 'Got the starter', place: 'Oak’s lab' },
-  EVENT_OAK_APPEARED_IN_PALLET    : { name: 'Oak appeared', place: 'Pallet Town' },
-  EVENT_OAK_ASKED_TO_CHOOSE_MON   : { name: 'Oak asked', place: 'Oak’s lab' }
+const NAMED: Readonly<Record<string, { name: string; place: string }>> = {
+  EVENT_BATTLED_RIVAL_IN_OAKS_LAB: { name: 'Battled the rival', place: 'Oak’s lab' },
+  EVENT_FOLLOWED_OAK_INTO_LAB: { name: 'Followed Oak', place: 'Oak’s lab' },
+  EVENT_GOT_OAKS_PARCEL: { name: 'Got Oak’s parcel', place: 'Viridian City' },
+  EVENT_GOT_POKEDEX: { name: 'Got the Pokédex', place: 'Oak’s lab' },
+  EVENT_GOT_STARTER: { name: 'Got the starter', place: 'Oak’s lab' },
+  EVENT_OAK_APPEARED_IN_PALLET: { name: 'Oak appeared', place: 'Pallet Town' },
+  EVENT_OAK_ASKED_TO_CHOOSE_MON: { name: 'Oak asked', place: 'Oak’s lab' }
 }
 
 /**
@@ -112,30 +112,29 @@ export const episodesOf = (entry: Reached, step: number): string =>
  * episode.
  */
 export const runsOf = (entry: Reached, step: number): string =>
-  `${entry.seeds.filter(run => run.counts[step]! > 0).length} of ${entry.seeds.length} runs`
+  `${entry.seeds.filter((run) => run.counts[step]! > 0).length} of ${entry.seeds.length} runs`
 
 /**
  * Writes a plain one- or two-sentence summary of how the groups in `groups`
  * fared on the flag at `step`.
  */
 export function takeawayOf(groups: readonly Reached[], step: number): string {
-  const hits = groups.filter(entry => entry.counts[step]! > 0)
+  const hits = groups.filter((entry) => entry.counts[step]! > 0)
   if (hits.length === 0) {
     const episodes = groups[0]!.episodes
-    const same     = episodes > 0 && groups.every(entry => entry.episodes === episodes)
+    const same = episodes > 0 && groups.every((entry) => entry.episodes === episodes)
     return same
       ? `No run has set it yet, with all ${groups.length} groups at 0 of ${episodes} episodes.`
       : `No run has set it yet, with all ${groups.length} groups at 0%.`
   }
 
-  const parts  = hits.map(entry => `${entry.group.name} (${entry.counts[step]!}/${entry.episodes})`)
-  const joined = parts.length <= 2
-    ? parts.join(' and ')
-    : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`
-  const rest   = groups.length - hits.length
+  const parts = hits.map((entry) => `${entry.group.name} (${entry.counts[step]!}/${entry.episodes})`)
+  const joined =
+    parts.length <= 2 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`
+  const rest = groups.length - hits.length
   if (rest === 0) return `All ${groups.length} groups reach this flag: ${joined}.`
-  const verb   = hits.length === 1 ? 'reaches' : 'reach'
-  const tail   = rest === 1 ? 'The remaining group stays at 0%.' : `The remaining ${rest} stay at 0%.`
+  const verb = hits.length === 1 ? 'reaches' : 'reach'
+  const tail = rest === 1 ? 'The remaining group stays at 0%.' : `The remaining ${rest} stay at 0%.`
   return `${hits.length} of ${groups.length} groups ${verb} this flag: ${joined}. ${tail}`
 }
 
@@ -164,28 +163,28 @@ export function stepColumnsOf(furthest: number, total: number): string {
  * `ppo-curriculum` when present, or `null` where no run is committed.
  */
 export function milestonesOf(source: results.Results = results.COMMITTED): Milestones | null {
-  const raw = results.groupsOf(source).filter(group => group.runs.length > 0)
+  const raw = results.groupsOf(source).filter((group) => group.runs.length > 0)
   if (raw.length === 0) return null
 
-  const groups: Reached[] = raw.map(group => {
+  const groups: Reached[] = raw.map((group) => {
     const seeds = group.runs
       .toSorted((left, right) => left.seed - right.seed)
-      .map(run => ({
-        counts   : STOPS.map(stop => run.flags[stop.event] ?? 0),
-        episodes : run.episodes,
-        seed     : run.seed
+      .map((run) => ({
+        counts: STOPS.map((stop) => run.flags[stop.event] ?? 0),
+        episodes: run.episodes,
+        seed: run.seed
       }))
     const episodes = seeds.reduce((sum, run) => sum + run.episodes, 0)
-    const counts   = STOPS.map((_, n) => seeds.reduce((sum, run) => sum + run.counts[n]!, 0))
-    const shares   = counts.map(count => episodes === 0 ? 0 : count / episodes)
-    const frontier = counts.findLastIndex(count => count > 0)
+    const counts = STOPS.map((_, n) => seeds.reduce((sum, run) => sum + run.counts[n]!, 0))
+    const shares = counts.map((count) => (episodes === 0 ? 0 : count / episodes))
+    const frontier = counts.findLastIndex((count) => count > 0)
     return { counts, episodes, frontier, group, seeds, shares }
   })
 
-  const furthest     = Math.max(-1, ...groups.map(entry => entry.frontier))
-  const preferred    = groups.find(entry => entry.group.id === 'ppo-curriculum') ?? groups[0]!
+  const furthest = Math.max(-1, ...groups.map((entry) => entry.frontier))
+  const preferred = groups.find((entry) => entry.group.id === 'ppo-curriculum') ?? groups[0]!
   const initialGroup = preferred.group.id
-  const initialStep  = Math.max(0, furthest)
+  const initialStep = Math.max(0, furthest)
 
   return { furthest, groups, initialGroup, initialStep, stops: STOPS }
 }

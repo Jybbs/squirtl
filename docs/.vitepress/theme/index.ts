@@ -1,5 +1,5 @@
 import { type Theme, inBrowser } from 'vitepress'
-import DefaultTheme              from 'vitepress/theme-without-fonts'
+import DefaultTheme from 'vitepress/theme-without-fonts'
 
 import './styles/site.css'
 import './styles/roles.css'
@@ -32,20 +32,20 @@ import './styles/results/results.css'
 import './styles/results/milestones.css'
 import './styles/section/ribbon.css'
 
-import { titleNotFound }  from '../lib/missing/page.ts'
+import { titleNotFound } from '../lib/missing/page.ts'
 import { watchFootnotes } from '../lib/widgets/footnotes.ts'
-import { COMPONENTS }     from './components/widgets.ts'
-import { Layout }         from './layout.ts'
+import { COMPONENTS } from './components/widgets.ts'
+import { Layout } from './layout.ts'
 
 export default {
-  Layout  : Layout,
-  extends : DefaultTheme,
+  Layout: Layout,
+  extends: DefaultTheme,
 
   enhanceApp: ({ app, router, siteData }) => {
     for (const widget of COMPONENTS) {
       app.component(widget.name!, widget)
     }
     titleNotFound(router, () => siteData.value.description)
-    if (inBrowser) watchFootnotes(router, document)
+    if (inBrowser) app.onUnmount(watchFootnotes(router, document))
   }
 } satisfies Theme

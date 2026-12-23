@@ -1,13 +1,13 @@
-import { frameFor }               from '../../game/actors.ts'
-import { PLAIN }                  from '../../game/palettes.ts'
-import { OAK_LEADS }              from '../../game/rooms.ts'
-import * as screen                from '../../game/screen.ts'
-import { townStart }              from '../../game/town.ts'
-import type { Hue }               from '../../identity/identity.ts'
+import { frameFor } from '../../game/actors.ts'
+import { PLAIN } from '../../game/palettes.ts'
+import { OAK_LEADS } from '../../game/rooms.ts'
+import * as screen from '../../game/screen.ts'
+import { townStart } from '../../game/town.ts'
+import type { Hue } from '../../identity/identity.ts'
 import { type Moment, longestOf } from '../learning.ts'
-import * as tints                 from './tints.ts'
-import * as transition            from './transition.ts'
-import { Walker }                 from './walker.ts'
+import * as tints from './tints.ts'
+import * as transition from './transition.ts'
+import { Walker } from './walker.ts'
 
 /**
  * How the walks play: the milliseconds one press takes, the milliseconds one
@@ -15,10 +15,10 @@ import { Walker }                 from './walker.ts'
  * opacity of every other Blue while one is picked out.
  */
 export interface Play {
-  blend      : number
-  blendSteps : number
-  dim        : number
-  press      : number
+  blend: number
+  blendSteps: number
+  dim: number
+  press: number
 }
 
 /**
@@ -56,46 +56,46 @@ const oakPose = frameFor('oak', 'up')
  * calling `covered` once the screen is black, and `calm` ends it.
  */
 export class Walks {
-  focus   : number | null = null
+  focus: number | null = null
   grouped = false
-  oak     = false
-  palette : string        = PLAIN
+  oak = false
+  palette: string = PLAIN
   sprites = true
-  tiles   = -1
+  tiles = -1
 
-  readonly blues   : readonly Walker[]
-  readonly hues    : readonly Hue[]
-  readonly longest : number
-  readonly moments : readonly Moment[]
-  readonly play    : Play
-  readonly view    : transition.TownView
+  readonly blues: readonly Walker[]
+  readonly hues: readonly Hue[]
+  readonly longest: number
+  readonly moments: readonly Moment[]
+  readonly play: Play
+  readonly view: transition.TownView
 
-  readonly #blends : readonly (readonly (readonly string[])[])[]
-  readonly #fills  : readonly (readonly string[])[]
-  readonly #phases : transition.Phases
-  readonly #xs     : Int32Array
-  readonly #ys     : Int32Array
-  #clock           = 0
-  #covered         : (() => void) | undefined
-  #elapsed         = -1
+  readonly #blends: readonly (readonly (readonly string[])[])[]
+  readonly #fills: readonly (readonly string[])[]
+  readonly #phases: transition.Phases
+  readonly #xs: Int32Array
+  readonly #ys: Int32Array
+  #clock = 0
+  #covered: (() => void) | undefined
+  #elapsed = -1
 
   constructor(
-    moments : readonly Moment[],
-    play    : Play                = PLAY,
-    phases  : transition.Phases   = transition.battlePhases,
-    view    : transition.TownView = transition.VIEW
+    moments: readonly Moment[],
+    play: Play = PLAY,
+    phases: transition.Phases = transition.battlePhases,
+    view: transition.TownView = transition.VIEW
   ) {
-    this.blues   = moments.map(() => new Walker(townStart))
-    this.hues    = tints.walkHuesOf(moments.length)
+    this.blues = moments.map(() => new Walker(townStart))
+    this.hues = tints.walkHuesOf(moments.length)
     this.longest = longestOf(moments)
     this.moments = moments
-    this.play    = play
-    this.view    = view
-    this.#fills  = this.hues.map(hue => tints.fillsOf(hue))
+    this.play = play
+    this.view = view
+    this.#fills = this.hues.map((hue) => tints.fillsOf(hue))
     this.#blends = tints.blendsOf(this.#fills, play.blendSteps)
     this.#phases = phases
-    this.#xs     = new Int32Array(moments.length)
-    this.#ys     = new Int32Array(moments.length)
+    this.#xs = new Int32Array(moments.length)
+    this.#ys = new Int32Array(moments.length)
     this.set(0)
   }
 
@@ -120,8 +120,8 @@ export class Walks {
    * at the crossfade's current step through their hues.
    */
   #paintEvery(context: TownPainter): void {
-    const step   = Math.floor(this.#clock / this.play.blend * this.play.blendSteps) % this.play.blendSteps
-    let drawn    = 0
+    const step = Math.floor((this.#clock / this.play.blend) * this.play.blendSteps) % this.play.blendSteps
+    let drawn = 0
     this.grouped = false
     for (let n = 0; n < this.blues.length; n++) {
       if (drawn & (1 << n)) continue
@@ -144,7 +144,7 @@ export class Walks {
    * in his own walk's hue.
    */
   #paintPicked(context: TownPainter, focus: number): void {
-    this.grouped        = false
+    this.grouped = false
     context.globalAlpha = this.play.dim
     for (let n = 0; n < this.blues.length; n++) if (n !== focus) this.#paintBlue(context, n, this.#fills[n]!)
     context.globalAlpha = 1
@@ -163,7 +163,7 @@ export class Walks {
     }
     if (this.oak) {
       const left = Math.round((oakAt[0] - x) * screen.SQUARE)
-      const top  = Math.round((oakAt[1] - y) * screen.SQUARE) - lift
+      const top = Math.round((oakAt[1] - y) * screen.SQUARE) - lift
       screen.paintSprite(context, oakPose, left, top)
     }
     if (this.focus === null) this.#paintEvery(context)
@@ -181,10 +181,10 @@ export class Walks {
     this.#clock = (this.#clock + dt) % this.play.blend
     if (this.#elapsed < 0) return moving || this.grouped
     this.#elapsed += dt
-    const t       = this.#elapsed
-    this.palette  = transition.paletteAt(t, this.#phases)
-    this.tiles    = transition.tileStepAt(t, this.#phases)
-    this.sprites  = transition.spritesAt(t, this.#phases)
+    const t = this.#elapsed
+    this.palette = transition.paletteAt(t, this.#phases)
+    this.tiles = transition.tileStepAt(t, this.#phases)
+    this.sprites = transition.spritesAt(t, this.#phases)
     if (this.#covered && t >= this.#phases.circle) {
       const covered = this.#covered
       this.#covered = undefined
@@ -201,9 +201,9 @@ export class Walks {
   calm(): void {
     this.#covered = undefined
     this.#elapsed = -1
-    this.palette  = PLAIN
-    this.sprites  = true
-    this.tiles    = -1
+    this.palette = PLAIN
+    this.sprites = true
+    this.tiles = -1
   }
 
   /**
@@ -215,7 +215,7 @@ export class Walks {
     const background = town.palettes.get(this.palette)
     if (!background) return
     context.imageSmoothingEnabled = false
-    context.globalAlpha           = 1
+    context.globalAlpha = 1
     context.putImageData(background, 0, 0)
     if (this.sprites) this.#paintSprites(context)
     if (this.tiles >= 0) transition.paintCircle(context, this.tiles, town)

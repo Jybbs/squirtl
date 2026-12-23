@@ -41,7 +41,7 @@ The package under `src/squirtl/`, its tests, and the Python task scripts under `
 
 ## 👟 Committing
 
-`mise skim` is the check run after each edit and before each commit. It runs the lints, the type check, the lockfile check, and the tests reaching the files changed since the merge base with `main`, uncommitted and untracked files among them, whereas `mise ci` runs every check below in full before a push.
+Run `mise run check` (also `mise skim`) after each edit and before each commit. It runs the lints, the type check, the lockfile check, and the tests reaching the files changed since the merge base with `main`, including uncommitted and untracked files. Run `mise ci` for every check below in full before a push.
 
 Every commit on a branch takes the conventional shape, its body one hyphen bullet per thematic change:
 
@@ -65,12 +65,19 @@ type(scope): concise description
 
 GitHub fills the body from `.github/PULL_REQUEST_TEMPLATE.md`, whose comments name what each section holds, and GitHub requests a review from the owner `.github/CODEOWNERS` names. The pull request takes the issue's labels and milestone, and its body closes the issue it was built for.
 
-Every pull request that is not a draft runs the checks below in the `🕹️ CI` workflow when it opens or reopens, when it is marked ready for review, and on each push, whereas a draft runs none of them, and the command beside each check reproduces it on a laptop:
+Every pull request runs the lockfile audits and reports `🎒 Brief`, including drafts. Ready pull requests also run the repository, workflow, and TOML checks. The paths changed against the base select the Python and site suites. Shared inputs such as `docs/pages/`, an unreadable diff, and manual runs select both.
+
+On Intel Macs, install [Rust and Cargo](https://www.rust-lang.org/tools/install) before `mise install` to build hk from source. The other platforms use prebuilt binaries.
+
+Run `mise x -- hk install` to check staged files for merge conflicts, large additions, TOML syntax and formatting, and Python style before each commit. Changes to the site’s TypeScript, its dependencies, or its lint settings also run Oxlint and Oxfmt. Run `mise x -- hk check --all` to check the whole checkout.
+
+To format a TOML file, run `mise x -- taplo fmt --config .mise/taplo.toml <file.toml>`. The checks validate the syntax of `.mise/mise.lock` and skip its formatting. To apply the TypeScript style locally, run `node_modules/.bin/oxfmt --config docs/.vitepress/config/.oxfmtrc.json 'docs/**/*.{ts,tsx,mts,cts}' 'tests/site/**/*.{ts,tsx,mts,cts}'`.
 
 | **Check** | **Local Command** | **Fails When** |
 |---|---|---|
-| `🪧 Audit` | `mise vet` | A pin, a label, a workflow, a heading of the pull request template, or the package's layout departs from a rule `squirtl.repo.checks` holds it to, a task's alias names a command `mise --help` lists, a file `mise write` writes into `docs/` drifts from the declaration it is written from, a footnote's definition drifts from `src/squirtl/docs/references.bib`, or a file the audit reads fails to parse, each one an annotation on the file and line it concerns |
-| `📦 Lockfile` | `mise lockfile` | `uv.lock`, a task script's lockfile, `.mise/mise.lock`, or `bun.lock` drifts from its manifest, a tool the project pins has no entry in `.mise/mise.lock` to install from, or `mise audit` reports an advisory against a pinned tool that `AUDIT_IGNORE` in `.mise/config.toml` does not list, or one it lists that `mise audit` names a fix for or no longer finds in the newest release of the pin's line, or `mise audit` lists a pinned tool as unchecked |
+| `🪧 Audit` | `mise vet` | A pin, a label, a workflow, a heading of the pull request template, or the package's layout departs from a rule `squirtl.repo.checks` holds it to, a task's alias names a command `mise usage` lists, including hidden commands, a file `mise write` writes into `docs/` drifts from the declaration it is written from, a footnote's definition drifts from `src/squirtl/docs/references.bib`, or a file the audit reads fails to parse, each one an annotation on the file and line it concerns |
+| `📦 Lockfile` | `mise lockfile` | `uv.lock`, a task script's lockfile, `.mise/mise.lock`, or `bun.lock` drifts from its manifest, a tool the project pins has no entry in `.mise/mise.lock` to install from, `uv audit --locked` fails for the project or a script, `bun audit` fails at the root, or `mise audit` reports an advisory against a pinned tool that `AUDIT_IGNORE` in `.mise/config.toml` does not list, or one it lists that `mise audit` names a fix for or no longer finds in the newest release of the pin's line, or `mise audit` lists a pinned tool as unchecked |
+| `TOML` | `mise run repo:toml` | `taplo` finds invalid TOML or a `.toml` file needs formatting |
 | `🪻 Prose` | `mise lint` | The formatter reports a rewrite it would make or a lint finding, each one an annotation on the pull request |
 | `🏟️ Suite · <n>` | `mise run py:split --group <n> --randomly-seed <seed> --splits <machines>` | A test in the machine's share fails, where `--randomly-seed`, printed in every machine's log, sets one order of the suite, `--splits` cuts that order into one share per machine, and `--group` picks the share |
 | `🏟️ Suite` | `mise run py:combine` | The coverage of `src/squirtl/`, combined from every machine's data, falls below the **95%** that `fail_under` sets in `pyproject.toml` |
@@ -78,14 +85,13 @@ Every pull request that is not a draft runs the checks below in the `🕹️ CI`
 | `🗝️ Workflows` | `mise run gha:lint` | zizmor reports a finding in a workflow or the composite action under `.github/`, each one an annotation on the line it concerns, or cannot parse a file there |
 | `☂️ Coverage` | `mise run site:coverage` | A site test fails, or the site's coverage falls below the **95%** that `fail_under` sets on statements, branches, functions, or lines |
 | `🍂 Cruft` | `mise cruft` | knip reports an unused file, export, or dependency in the docs site, or an import cycle |
-| `⛓️ Links` | `mise links` | A link, an asset, or a heading fragment in the built site, the README, or this guide names nothing the checkout holds, checked with no network |
-| `🧶 Lint` | `mise run site:lint` | Oxlint reports a finding in the site's TypeScript, each one an annotation on the line it concerns, or a line of it runs past **110** characters without a regular expression or a glob standing alone on it, named by its file and line |
-| `💾 Press` | `mise press` | VitePress fails to build a page, or a link between pages leads nowhere |
+| `⛓️ Links` | `mise links` | `site:press` fails to build the site, or a link, an asset, or a heading fragment in the built site, the README, or this guide names nothing the checkout holds, checked with no network |
+| `🧶 Lint` | `mise run site:lint` | Oxlint reports a finding in the site's TypeScript, each one an annotation on the line it concerns, or Oxfmt would reformat it under the **110**-column style |
 | `🎨 Proof` | `mise proof` | The site's CSS sets a length, a color, or an easing curve no theme variable supplies |
 | `🚩 Types` | `mise typecheck` | `tsc` reports a type error in the site's TypeScript, or a `.vue` file appears beside the `.tsx` modules every component is written as |
 | `🎒 Brief` | `mise ci` | Any row above fails |
 
-The `main` ruleset requires `🎒 Brief` alone, on a branch up to date with `main`, and a draft never waits on it, since GitHub reports a job its condition skips as passing. `mise ci` runs every row above it in one sweep before a push.
+The `main` ruleset requires `🎒 Brief` alone, on a branch up to date with `main`. `mise ci` runs every row above it in one sweep before a push.
 
 ---
 

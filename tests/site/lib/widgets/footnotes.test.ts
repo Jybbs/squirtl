@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import {
   followFootnotes,
@@ -44,13 +45,13 @@ function boxAt(selector: string, left: number, top: number) {
 beforeEach(() => {
   document.body.innerHTML = PAGE
   for (const element of document.querySelectorAll('[href]')) {
-    element.addEventListener('click', event => event.preventDefault())
+    element.addEventListener('click', (event) => event.preventDefault())
   }
 })
 
 describe('followFootnotes', () => {
   it('marks the entry landed on, the marker left, and the way back to that marker', () => {
-    followFootnotes(document)
+    onTestFinished(followFootnotes(document))
     press('footnote-ref-mnih2015')
 
     expect(document.querySelector('#footnote-mnih2015')!.classList).toContain('footnote-hit')
@@ -61,7 +62,7 @@ describe('followFootnotes', () => {
   })
 
   it('marks the marker landed on and the entry left on the way back, clearing the jump before it', () => {
-    followFootnotes(document)
+    onTestFinished(followFootnotes(document))
     press('footnote-ref-mnih2015')
     press('back')
 
@@ -76,7 +77,7 @@ describe('followFootnotes', () => {
     ['a link outside the footnotes', 'other'],
     ['a way back to no marker', 'gone']
   ])('leaves the marks alone on %s', (_, id) => {
-    followFootnotes(document)
+    onTestFinished(followFootnotes(document))
     press('footnote-ref-mnih2015')
     press(id)
 
@@ -89,7 +90,7 @@ describe('followFootnotes through a repeated marker and an encoded label', () =>
     const marker = document.querySelector<HTMLElement>('.footnote-ref a')!
 
     marker.id = 'footnote-ref-mnih2015:1'
-    followFootnotes(document)
+    onTestFinished(followFootnotes(document))
     marker.click()
 
     expect(document.querySelector('#back')!.hasAttribute('aria-current')).toBe(false)
@@ -100,17 +101,18 @@ describe('followFootnotes through a repeated marker and an encoded label', () =>
     const marker = document.querySelector<HTMLElement>('.footnote-ref a')!
 
     marker.id = 'footnote-ref-mnih2015:1'
-    followFootnotes(document)
+    onTestFinished(followFootnotes(document))
     press('back-two')
 
     expect(document.querySelector('#marker')!.classList).toContain('footnote-hit')
   })
 
   it('decodes the address of a label outside ASCII', () => {
-    document.body.innerHTML = '<sup class="footnote-ref"><a href="#footnote-m%C3%BCller" '
-                            + 'id="footnote-ref-a"></a></sup><ol><li id="footnote-müller"></li></ol>'
-    document.querySelector('a')!.addEventListener('click', event => event.preventDefault())
-    followFootnotes(document)
+    document.body.innerHTML =
+      '<sup class="footnote-ref"><a href="#footnote-m%C3%BCller" ' +
+      'id="footnote-ref-a"></a></sup><ol><li id="footnote-müller"></li></ol>'
+    document.querySelector('a')!.addEventListener('click', (event) => event.preventDefault())
+    onTestFinished(followFootnotes(document))
     document.querySelector('a')!.click()
 
     expect(document.querySelector('li')!.classList).toContain('footnote-hit')
@@ -126,7 +128,7 @@ describe('snapFootnotes', () => {
     snapFootnotes(document)
 
     const list = document.querySelector<HTMLElement>('.footnote-snap')!
-    const run  = document.querySelector<HTMLElement>('.footnote-run')!
+    const run = document.querySelector<HTMLElement>('.footnote-run')!
     const back = document.querySelector<HTMLElement>('#back')!
 
     expect([list.style.left, list.style.top]).toEqual(['-0.25px', '0.5px'])
@@ -188,42 +190,69 @@ describe('snapFootnotes across the page', () => {
   })
 })
 
-describe('watchFootnotes', () => {
-  it.each([
-    'a change of the layout', 'a font arriving', 'a change of device pixel ratio'
-  ])('snaps on %s', name => {
-    const view  = document.defaultView!
-    const fonts = new EventTarget()
-    const fired = new Map<string, () => void>([
-      ['a font arriving', () => fonts.dispatchEvent(new Event('loadingdone'))]
-    ])
-
-    vi.spyOn(view, 'ResizeObserver').mockImplementation(function observer(callback) {
-      fired.set('a change of the layout', () => callback([], {} as ResizeObserver))
-      return { observe: vi.fn<() => void>() } as unknown as ResizeObserver
-    })
-    vi.spyOn(view, 'matchMedia').mockReturnValue({
-      addEventListener: (_: string, listener: () => void) =>
-        fired.set('a change of device pixel ratio', listener)
-    } as unknown as MediaQueryList)
-    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
-
-    watchFootnotes({ onAfterRouteChange: undefined }, document)
-    boxAt('.footnote-tile', 3.25, 4)
-    fired.get(name)!()
-    Reflect.deleteProperty(document, 'fonts')
-
-    expect(document.querySelector<HTMLElement>('.footnote-run')!.style.left).toBe('-0.25px')
+/**
+ * Installs the font events missing in happy-dom for the duration of a test.
+ */
+function fontEvents() {
+  const fonts = new EventTarget()
+  const descriptor = Object.getOwnPropertyDescriptor(document, 'fonts')
+  Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
+  onTestFinished(() => {
+    if (descriptor) Object.defineProperty(document, 'fonts', descriptor)
+    else Reflect.deleteProperty(document, 'fonts')
   })
+  return fonts
+}
 
+describe('watchFootnotes on the page', () => {
+  it('snaps on resize and font loading, then releases the observer and listeners', async () => {
+    const fonts = fontEvents()
+    const disconnect = vi.fn<() => void>()
+    const observe = vi.fn<() => void>()
+    let resize!: () => void
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback
+        }
+        disconnect = disconnect
+        observe = observe
+      }
+    )
+
+    const stop = watchFootnotes({ onAfterRouteChange: undefined }, document)
+    await nextTick()
+    boxAt('.footnote-tile', 3.25, 4)
+    const marker = document.querySelector<HTMLElement>('.footnote-run')!
+
+    resize()
+    expect(marker.style.left).toBe('-0.25px')
+    fonts.dispatchEvent(new Event('loadingdone'))
+    expect(marker.style.left).toBe('-0.5px')
+    stop()
+    fonts.dispatchEvent(new Event('loadingdone'))
+    resize()
+    press('footnote-ref-mnih2015')
+
+    expect(marker.style.left).toBe('-0.5px')
+    expect(document.querySelector('.footnote-hit')).toBeNull()
+    expect(observe).toHaveBeenCalledWith(document.documentElement, {})
+    expect(disconnect).toHaveBeenCalledOnce()
+  })
+})
+
+describe('watchFootnotes on navigation', () => {
   it('snaps on each route, keeping the hook the router already runs', async () => {
-    const after  = vi.fn<(to: string) => void>()
+    const after = vi.fn<(to: string) => void>()
     const router = { onAfterRouteChange: after as ((to: string) => void) | undefined }
 
-    watchFootnotes(router, document)
+    const stop = watchFootnotes(router, document)
     boxAt('.footnote-tile', 3.25, 4)
     await router.onAfterRouteChange!('/next')
 
+    stop()
+    expect(router.onAfterRouteChange).toBe(after)
     expect(after).toHaveBeenCalledWith('/next')
     expect(document.querySelector<HTMLElement>('.footnote-run')!.style.left).toBe('-0.25px')
   })
@@ -231,46 +260,41 @@ describe('watchFootnotes', () => {
   it('follows a jump and snaps on a route with no earlier hook', async () => {
     const router = { onAfterRouteChange: undefined as ((to: string) => void) | undefined }
 
-    watchFootnotes(router, document)
+    const stop = watchFootnotes(router, document)
     press('footnote-ref-mnih2015')
     await router.onAfterRouteChange!('/next')
+    stop()
 
     expect(document.querySelector('#footnote-mnih2015')!.classList).toContain('footnote-hit')
   })
 })
 
 describe('watchFootnotes across changes of the ratio', () => {
-  it('watches the ratio it reaches after a change of device pixel ratio', () => {
-    const view      = document.defaultView!
-    const listeners: (() => void)[] = []
-
-    vi.spyOn(view, 'ResizeObserver').mockImplementation(function observer() {
-      return { observe: vi.fn<() => void>() } as unknown as ResizeObserver
+  it('moves to each new resolution and releases the last listener on disposal', async () => {
+    const queries: EventTarget[] = []
+    const ratio = vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(1)
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation(() => {
+      const query = Object.assign(new EventTarget(), { matches: true })
+      queries.push(query)
+      return query as MediaQueryList
     })
-    const media = vi.spyOn(view, 'matchMedia').mockImplementation(() => ({
-      addEventListener: (_: string, listener: () => void) => listeners.push(listener)
-    }) as unknown as MediaQueryList)
+    const stop = watchFootnotes({ onAfterRouteChange: undefined }, document)
+    await nextTick()
+    boxAt('.footnote-tile', 3.25, 4)
+    const marker = document.querySelector<HTMLElement>('.footnote-run')!
 
-    watchFootnotes({ onAfterRouteChange: undefined }, document)
-    listeners[0]!()
+    const change = async (next: number) => {
+      ratio.mockReturnValue(next)
+      queries.at(-1)!.dispatchEvent(Object.assign(new Event('change'), { matches: false }))
+      await nextTick()
+      expect(media).toHaveBeenLastCalledWith(`(resolution: ${next}dppx)`)
+    }
 
-    expect(media).toHaveBeenCalledTimes(2)
-    expect(listeners).toHaveLength(2)
-  })
-
-  it('listens to each ratio once', () => {
-    const view = document.defaultView!
-    const options: unknown[] = []
-
-    vi.spyOn(view, 'ResizeObserver').mockImplementation(function observer() {
-      return { observe: vi.fn<() => void>() } as unknown as ResizeObserver
-    })
-    vi.spyOn(view, 'matchMedia').mockReturnValue({
-      addEventListener: (_: string, __: () => void, option: unknown) => options.push(option)
-    } as unknown as MediaQueryList)
-
-    watchFootnotes({ onAfterRouteChange: undefined }, document)
-
-    expect(options).toStrictEqual([{ once: true }])
+    await change(2)
+    await change(4)
+    expect(marker.style.left).toBe('0.25px')
+    const remove = vi.spyOn(queries.at(-1)!, 'removeEventListener')
+    stop()
+    expect(remove).toHaveBeenCalledOnce()
   })
 })

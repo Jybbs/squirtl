@@ -6,9 +6,9 @@ import type { MarkdownRenderer } from 'vitepress'
  * a command page's title matches as `` `squirtl watch` ``.
  */
 export interface Placement {
-  heading : string
-  name    : string
-  page    : string
+  heading: string
+  name: string
+  page: string
 }
 
 /**
@@ -49,19 +49,21 @@ export const WIDGETS: readonly Placement[] = [
  * itself stays bare Markdown that reads whole on GitHub.
  */
 export function sectionWidgets(md: MarkdownRenderer, widgets: readonly Placement[] = WIDGETS) {
-  md.core.ruler.push('section-widgets', state => {
+  md.core.ruler.push('section-widgets', (state) => {
     const tokens = state.tokens
-    const opens  = tokens.flatMap((token, i) => token.type === 'heading_open' ? [i] : [])
-    const notes  = tokens.findIndex(token => token.type === 'footnote_block_open')
-    const last   = notes === -1 ? tokens.length : notes
+    const opens = tokens.flatMap((token, i) => (token.type === 'heading_open' ? [i] : []))
+    const notes = tokens.findIndex((token) => token.type === 'footnote_block_open')
+    const last = notes === -1 ? tokens.length : notes
     const placed = widgets
       .filter(({ page }) => page === state.env.relativePath)
       .flatMap(({ heading, name }) => {
-        const at = opens.find(i => tokens[i + 1]?.content === heading)
+        const at = opens.find((i) => tokens[i + 1]?.content === heading)
         if (at === undefined) return []
-        const end    = opens.find(i => i > at) ?? last
-        const folded = tokens.findIndex((token, i) =>
-          i > at && i < end && token.type === 'html_block' && token.content.startsWith('<details'))
+        const end = opens.find((i) => i > at) ?? last
+        const folded = tokens.findIndex(
+          (token, i) =>
+            i > at && i < end && token.type === 'html_block' && token.content.startsWith('<details')
+        )
         return [{ end: folded === -1 ? end : folded, name }]
       })
 

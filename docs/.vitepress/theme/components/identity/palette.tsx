@@ -1,11 +1,11 @@
 import { defineComponent } from 'vue'
 
-import { spriteMarkup }                              from '../../../lib/drawing/sprites.ts'
+import { spriteMarkup } from '../../../lib/drawing/sprites.ts'
 import { type Hue, type Scheme, IDENTITY, contrast } from '../../../lib/identity/identity.ts'
-import * as palette                                  from '../../../lib/identity/palette.ts'
-import { usePalette }                                from '../../../lib/identity/picking.ts'
-import { fixed }                                     from '../../../lib/widgets/numbers.ts'
-import { LABEL }                                     from '../kit/widget.ts'
+import * as palette from '../../../lib/identity/palette.ts'
+import { usePalette } from '../../../lib/identity/picking.ts'
+import { fixed } from '../../../lib/widgets/numbers.ts'
+import { LABEL } from '../kit/widget.ts'
 
 /**
  * The classes laying out each part of the widget: a band and its words, a row
@@ -13,16 +13,17 @@ import { LABEL }                                     from '../kit/widget.ts'
  * color or the step picked and one of its meters.
  */
 const PARTS = {
-  band    : 'identity-band focus-ring relative min-w-0 cursor-pointer overflow-hidden',
-  bands   : 'identity-bands flex overflow-hidden rounded-2',
-  card    : 'identity-card grid gap-3 rounded-2 border-hairline border-rule bg-lift p-4',
-  ground  : 'identity-ground grid items-center gap-3 rounded-2 px-3 py-1',
-  meter   : 'identity-meter grid items-center gap-2',
-  step    : 'identity-step focus-ring h-6 cursor-pointer rounded-1 font-code text-label font-medium',
-  steps   : 'identity-steps grid gap-1',
-  verdict : 'identity-verdict rounded-2 px-2 py-1 text-center font-code text-label font-medium '
-          + 'tracking-caps uppercase',
-  words   : 'identity-words absolute right-2 bottom-2 left-2 grid gap-0 text-left whitespace-nowrap'
+  band: 'identity-band focus-ring relative min-w-0 cursor-pointer overflow-hidden',
+  bands: 'identity-bands flex overflow-hidden rounded-2',
+  card: 'identity-card grid gap-3 rounded-2 border-hairline border-rule bg-lift p-4',
+  ground: 'identity-ground grid items-center gap-3 rounded-2 px-3 py-1',
+  meter: 'identity-meter grid items-center gap-2',
+  step: 'identity-step focus-ring h-6 cursor-pointer rounded-1 font-code text-label font-medium',
+  steps: 'identity-steps grid gap-1',
+  verdict:
+    'identity-verdict rounded-2 px-2 py-1 text-center font-code text-label font-medium ' +
+    'tracking-caps uppercase',
+  words: 'identity-words absolute right-2 bottom-2 left-2 grid gap-0 text-left whitespace-nowrap'
 }
 
 /**
@@ -45,7 +46,7 @@ const along = (ratio: number) => `${(100 * palette.meterOf(ratio)).toFixed(2)}%`
  * ticked at the 3:1 a mark needs and the 4.5:1 text needs, its figure and its
  * verdict beside it.
  */
-function drawMeter(hex: string, ground: { hex: string, name: string }) {
+function drawMeter(hex: string, ground: { hex: string; name: string }) {
   const ratio = contrast(hex, ground.hex)
   const level = palette.levelOf(ratio)
 
@@ -54,12 +55,14 @@ function drawMeter(hex: string, ground: { hex: string, name: string }) {
       <span class={LABEL}>On {ground.name}</span>
       <span class="identity-track relative h-2 rounded-2">
         <span class="identity-fill block h-full rounded-2 bg-ink" style={{ width: along(ratio) }} />
-        {[3, 4.5].map(tick => (
+        {[3, 4.5].map((tick) => (
           <span aria-hidden="true" class="identity-tick absolute bg-quiet" style={{ left: along(tick) }} />
         ))}
       </span>
       <span class="text-right font-code text-small font-medium tabular-nums">{fixed(ratio, 2)}:1</span>
-      <span class={PARTS.verdict} data-level={level}>{VERDICTS[level]}</span>
+      <span class={PARTS.verdict} data-level={level}>
+        {VERDICTS[level]}
+      </span>
     </div>
   )
 }
@@ -68,10 +71,12 @@ function drawMeter(hex: string, ground: { hex: string, name: string }) {
  * Draws Blue in `hue`'s ramp on `scheme`'s ground.
  */
 function drawBlue(hue: Hue, scheme: Scheme) {
-  const markup = spriteMarkup(
-    IDENTITY.sprites.player.frames[0]!,
-    { fills: palette.blueFills(hue, scheme), size: 1, x: 0, y: 0 }
-  )
+  const markup = spriteMarkup(IDENTITY.sprites.player.frames[0]!, {
+    fills: palette.blueFills(hue, scheme),
+    size: 1,
+    x: 0,
+    y: 0
+  })
 
   return (
     <svg
@@ -95,7 +100,7 @@ function drawBands({ bands, color }: Palette) {
         <div class="grid gap-1" data-open={color.value.table === table}>
           <span class={LABEL}>{title}</span>
           <div class={PARTS.bands}>
-            {palette.NAMED.filter(each => each.table === table).map(each => (
+            {palette.NAMED.filter((each) => each.table === table).map((each) => (
               <button
                 {...bands.item(each.token)}
                 aria-label={`${each.name}, ${each.hex}`}
@@ -160,7 +165,7 @@ function drawRamp(state: Palette) {
 
   return (
     <div {...steps.root.value} aria-label={`${color.value.name}’s ramp`} class="grid gap-1">
-      {palette.SCHEMES.map(scheme => drawGround(state, hue.value!, scheme))}
+      {palette.SCHEMES.map((scheme) => drawGround(state, hue.value!, scheme))}
     </div>
   )
 }
@@ -179,7 +184,7 @@ function drawCard(shown: palette.Shown) {
         <span class="font-code text-small tabular-nums">{shown.hex}</span>
       </div>
       <div class="identity-meters grid gap-2">
-        {palette.SCHEMES.map(scheme => drawMeter(shown.hex, palette.GROUNDS[scheme]))}
+        {palette.SCHEMES.map((scheme) => drawMeter(shown.hex, palette.GROUNDS[scheme]))}
       </div>
     </div>
   )
@@ -192,8 +197,8 @@ function drawCard(shown: palette.Shown) {
  * picked beside its contrast on each ground.
  */
 export const IdentityPalette = defineComponent({
-  name  : 'IdentityPalette',
-  setup : () => {
+  name: 'IdentityPalette',
+  setup: () => {
     const state = usePalette()
     return () => (
       <div class="@container grid gap-4">

@@ -1,7 +1,7 @@
 import { type Ref, ref } from 'vue'
 
 import { type Options, useSwitches } from '../widgets/choice.ts'
-import type { Group }  from './results.ts'
+import type { Group } from './results.ts'
 
 /**
  * Reads how far the curves of `group`'s agent part, as how far the probability
@@ -17,7 +17,7 @@ const parting = (group: Group): number => Math.abs((group.comparison.bedroom?.va
  */
 function pressedOf(groups: readonly Group[]): string[] {
   const [furthest] = groups.toSorted((left, right) => parting(right) - parting(left))
-  return groups.filter(group => group.agent === furthest!.agent).map(group => group.id)
+  return groups.filter((group) => group.agent === furthest!.agent).map((group) => group.id)
 }
 
 /**
@@ -29,9 +29,9 @@ function pressedOf(groups: readonly Group[]): string[] {
  *   props of each toggle by its group's key.
  */
 export function useToggles(
-  groups : readonly Group[]
+  groups: readonly Group[]
 ): Options<string> & { pressed: Ref<ReadonlySet<string>> } {
-  const keys    = groups.map(group => group.id)
+  const keys = groups.map((group) => group.id)
   const pressed = ref<ReadonlySet<string>>(new Set(pressedOf(groups)))
 
   return { ...useSwitches(keys, pressed), pressed }

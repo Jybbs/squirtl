@@ -7,8 +7,8 @@ import { isFrontPage } from '../config/pages.ts'
  * of the section it stands in.
  */
 export interface Chapter {
-  heading : string
-  name    : string
+  heading: string
+  name: string
 }
 
 /**
@@ -30,18 +30,18 @@ export const STORY: readonly Chapter[] = [
  * so the page itself stays bare Markdown that reads whole on GitHub.
  */
 export function frontPage(md: MarkdownRenderer, story: readonly Chapter[] = STORY) {
-  md.core.ruler.push('front-page', state => {
+  md.core.ruler.push('front-page', (state) => {
     if (!isFrontPage(state.env.relativePath)) return
     const tokens = state.tokens
-    const title  = tokens.findIndex(token => token.type === 'heading_open' && token.tag === 'h1')
+    const title = tokens.findIndex((token) => token.type === 'heading_open' && token.tag === 'h1')
     // Counts three tokens, open, inline, and close, for the heading and for the tagline's paragraph.
     if (title !== -1) tokens.splice(title, /^\*[^*].*\*$/u.test(tokens[title + 4]?.content ?? '') ? 6 : 3)
 
-    const opens    = (token: (typeof tokens)[number]) => token.type === 'heading_open' && token.tag === 'h2'
-    const starts   = tokens.flatMap((token, i) => opens(token) ? [i] : [])
+    const opens = (token: (typeof tokens)[number]) => token.type === 'heading_open' && token.tag === 'h2'
+    const starts = tokens.flatMap((token, i) => (opens(token) ? [i] : []))
     const chapters = story.flatMap(({ heading, name }) => {
-      const at = starts.find(i => tokens[i + 1]?.content === heading)
-      return at === undefined ? [] : [{ at, end: starts.find(i => i > at) ?? tokens.length, name }]
+      const at = starts.find((i) => tokens[i + 1]?.content === heading)
+      return at === undefined ? [] : [{ at, end: starts.find((i) => i > at) ?? tokens.length, name }]
     })
     const block = (content: string) => Object.assign(new state.Token('html_block', '', 0), { content })
 

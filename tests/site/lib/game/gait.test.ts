@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import * as gait       from '../../../../docs/.vitepress/lib/game/gait.ts'
+import * as gait from '../../../../docs/.vitepress/lib/game/gait.ts'
 import type { Button } from '../../../../docs/.vitepress/lib/game/rooms.ts'
 
 /**
@@ -21,19 +21,21 @@ const framesOf = (count: number): gait.Stance[] =>
  * Lists the frames of a step's stances on which Blue walks on the plain frame
  * and on the mirrored one.
  */
-const strides = (stances: readonly gait.Stance[]): number[][] =>
-  [framesIn(stances, 'walking'), framesIn(stances, 'mirrored')]
+const strides = (stances: readonly gait.Stance[]): number[][] => [
+  framesIn(stances, 'walking'),
+  framesIn(stances, 'mirrored')
+]
 
 /**
  * Runs `gait` through the step `n` with `held` pressed, a fresh array of the
  * step's frames holding its stances.
  */
 function stepped(
-  walker  : gait.Gait,
-  n       : number,
-  held    : Button | null,
-  blocked : boolean = false,
-  turn    : boolean = false
+  walker: gait.Gait,
+  n: number,
+  held: Button | null,
+  blocked: boolean = false,
+  turn: boolean = false
 ): gait.Stance[] {
   return walker.step(n, held, blocked, turn, framesOf(gait.STEP.frames))
 }
@@ -46,15 +48,16 @@ describe('STEP', () => {
 
 describe('Gait.step', () => {
   it('walks the first step of a walk on the plain walking frame, every fourth tick moving it on', () => {
-    expect(framesIn(stepped(new gait.Gait('down'), 0, 'down'), 'walking'))
-      .toStrictEqual([8, 9, 10, 11, 12, 13, 14, 15])
+    expect(framesIn(stepped(new gait.Gait('down'), 0, 'down'), 'walking')).toStrictEqual([
+      8, 9, 10, 11, 12, 13, 14, 15
+    ])
   })
 
   it('walks the next step on the other foot and the one after on the plain frame again', () => {
     const walker = new gait.Gait('down')
-    const steps  = [0, 1, 2].map(n => stepped(walker, n, 'down'))
+    const steps = [0, 1, 2].map((n) => stepped(walker, n, 'down'))
 
-    expect(steps.map(stances => strides(stances))).toStrictEqual([
+    expect(steps.map((stances) => strides(stances))).toStrictEqual([
       [[8, 9, 10, 11, 12, 13, 14, 15], []],
       [[], [7, 8, 9, 10, 11, 12, 13, 14]],
       [[6, 7, 8, 9, 10, 11, 12, 13], []]
@@ -63,13 +66,17 @@ describe('Gait.step', () => {
 
   it('faces Blue the way he presses and moves him only where the square ahead is open', () => {
     const blocked = new gait.Gait('down')
-    const walked  = new gait.Gait('down')
+    const walked = new gait.Gait('down')
 
     const still = stepped(blocked, 0, 'left', true)
     const moved = stepped(walked, 0, 'left')
 
-    expect([blocked.facing, still.includes('walking'), walked.facing, moved.includes('walking')])
-      .toStrictEqual(['left', false, 'left', true])
+    expect([
+      blocked.facing,
+      still.includes('walking'),
+      walked.facing,
+      moved.includes('walking')
+    ]).toStrictEqual(['left', false, 'left', true])
   })
 
   it('turns Blue in place with no tick through a press that only turns him', () => {
@@ -77,7 +84,7 @@ describe('Gait.step', () => {
     const turned = stepped(walker, 0, 'left', true, true)
 
     expect(walker.facing).toBe('left')
-    expect(turned.filter(stance => stance !== 'standing')).toStrictEqual([])
+    expect(turned.filter((stance) => stance !== 'standing')).toStrictEqual([])
   })
 })
 
@@ -88,7 +95,7 @@ describe('Gait.step at rest', () => {
   ] as const)('stands Blue still through a press of %s with no walk under way', (_, held) => {
     const walker = new gait.Gait('up')
 
-    expect(stepped(walker, 0, held).filter(stance => stance !== 'standing')).toStrictEqual([])
+    expect(stepped(walker, 0, held).filter((stance) => stance !== 'standing')).toStrictEqual([])
     expect(walker.facing).toBe('up')
   })
 
@@ -108,8 +115,11 @@ describe('Gait.reset', () => {
 
     walker.reset('up')
 
-    expect([walker.facing, walker.stance, framesIn(stepped(walker, 0, 'up'), 'walking')])
-      .toStrictEqual(['up', 'standing', [8, 9, 10, 11, 12, 13, 14, 15]])
+    expect([walker.facing, walker.stance, framesIn(stepped(walker, 0, 'up'), 'walking')]).toStrictEqual([
+      'up',
+      'standing',
+      [8, 9, 10, 11, 12, 13, 14, 15]
+    ])
   })
 })
 
@@ -132,7 +142,7 @@ describe('stancesOf', () => {
       { at: [5, 4], facing: 'up' }
     ])
 
-    expect(presses.map(stances => strides(stances))).toStrictEqual([
+    expect(presses.map((stances) => strides(stances))).toStrictEqual([
       [[], []],
       [[9, 10, 11, 12, 13, 14, 15, 16], []],
       [[], [8, 9, 10, 11, 12, 13, 14, 15]]

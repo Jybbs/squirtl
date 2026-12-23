@@ -1,14 +1,14 @@
 import { clamp } from '@vueuse/core'
 
-import { actorsOf, frameFor }        from '../../game/actors.ts'
-import { paintGround, spriteFills }  from '../../game/palettes.ts'
-import * as rooms                    from '../../game/rooms.ts'
+import { actorsOf, frameFor } from '../../game/actors.ts'
+import { paintGround, spriteFills } from '../../game/palettes.ts'
+import * as rooms from '../../game/rooms.ts'
 import { LIFT, SQUARE, paintSprite } from '../../game/screen.ts'
-import { hueHex, roleHue }           from '../../identity/identity.ts'
-import { NEWEST }                    from '../memory.ts'
-import * as marks                    from './marks.ts'
-import { FADE, type Frame }          from './play.ts'
-import { REACHED }                   from './reached.ts'
+import { hueHex, roleHue } from '../../identity/identity.ts'
+import { NEWEST } from '../memory.ts'
+import * as marks from './marks.ts'
+import { FADE, type Frame } from './play.ts'
+import { REACHED } from './reached.ts'
 
 /**
  * The novelty term's hue every square reached is marked in.
@@ -43,14 +43,14 @@ function paintShape(context: CanvasRenderingContext2D, shape: marks.Shape, x: nu
  * the more steps have passed since, and rings the newest.
  */
 function paintSquares(context: CanvasRenderingContext2D, frame: Frame, lit: number | null): void {
-  const fade   = 1 - frame.fade / 3
+  const fade = 1 - frame.fade / 3
   const newest = NEWEST[frame.row]!.place === frame.place ? NEWEST[frame.row]!.at : null
   context.fillStyle = NOVELTY
   for (const square of REACHED[frame.place] ?? []) {
     if (square.step > frame.row) continue
-    const own     = newest !== null && rooms.same(square.at, newest)
+    const own = newest !== null && rooms.same(square.at, newest)
     const settled = clamp((frame.clock - square.seen) / marks.TIMING.settle, 0, 1)
-    const age     = Math.min(1, (frame.row - square.step) / marks.TIMING.age)
+    const age = Math.min(1, (frame.row - square.step) / marks.TIMING.age)
     context.globalAlpha = Math.min(1, (0.95 - 0.5 * age) * strengthOf(lit, own)) * fade
     paintShape(context, marks.dotOf(settled, own), square.at[0] * SQUARE, square.at[1] * SQUARE)
   }
@@ -67,12 +67,15 @@ function paintSquares(context: CanvasRenderingContext2D, frame: Frame, lit: numb
  */
 function paintPeople(context: CanvasRenderingContext2D, frame: Frame): void {
   if (frame.fade === FADE.length - 1) return
-  const fills  = spriteFills(FADE[frame.fade]!)
-  const leader = frame.leader
-    && { at: frame.leader.at as rooms.Square, facing: frame.leader.facing, place: frame.place }
+  const fills = spriteFills(FADE[frame.fade]!)
+  const leader = frame.leader && {
+    at: frame.leader.at as rooms.Square,
+    facing: frame.leader.facing,
+    place: frame.place
+  }
   const sprite = (pose: ReturnType<typeof frameFor>, at: readonly [number, number]) =>
     paintSprite(context, pose, Math.round(at[0] * SQUARE), Math.round(at[1] * SQUARE) - LIFT, fills)
-  const room   = { chosen: frame.chosen, leader, place: frame.place }
+  const room = { chosen: frame.chosen, leader, place: frame.place }
   const actors = actorsOf(room, leader?.at, frame.leader?.stance)
   for (const actor of actors) {
     sprite(frameFor(actor.name, actor.facing, actor.stance), actor.at)
@@ -87,12 +90,12 @@ function paintPeople(context: CanvasRenderingContext2D, frame: Frame): void {
  * ground alone until the room's image loads.
  */
 export function paintMap(
-  context : CanvasRenderingContext2D,
-  faded   : readonly CanvasImageSource[] | undefined,
-  frame   : Frame,
-  lit     : number | null
+  context: CanvasRenderingContext2D,
+  faded: readonly CanvasImageSource[] | undefined,
+  frame: Frame,
+  lit: number | null
 ): void {
-  const { cols, rows }          = marks.fitOf(frame.place)
+  const { cols, rows } = marks.fitOf(frame.place)
   context.imageSmoothingEnabled = false
   if (!faded) {
     paintGround(context, cols * SQUARE, rows * SQUARE)

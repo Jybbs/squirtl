@@ -20,7 +20,7 @@ from collections.abc   import Callable, Mapping
 from datetime          import UTC, datetime, timedelta
 from io                import BytesIO, StringIO, TextIOWrapper
 from itertools         import chain
-from json              import dumps
+from json              import dumps, loads
 from os                import defpath, pathsep
 from packaging.version import Version
 from pathlib           import Path
@@ -1348,11 +1348,11 @@ def test_a_site_lift_with_no_listed_time_stays_undated(
     """
     checkout({"package.json": dumps({"devDependencies": {"@types/node": "26.6.5"}})})
     fp.register(
-        ["bun", "outdated", "--config=.mise/bunfig.toml"],
+        ["bun", "--no-orphans", "outdated", "--config=.mise/bunfig.toml"],
         stdout = "| @types/node (dev) | 26.6.5 | 26.6.5 | 26.7.0 |"
     )
     fp.register(
-        ["bun", "info", "@types/node", "time", "--json"],
+        ["bun", "--no-orphans", "info", "@types/node", "time", "--json"],
         stdout = dumps({"created": "2020-01-01T00:00:00Z"})
     )
 
@@ -1459,6 +1459,50 @@ def test_a_lift_flushes_what_it_prints_before_the_write_starts(
     assert last in reached[-1]
 
 
+def test_a_site_override_lifts_in_place_without_a_bun_outdated_row(
+    checkout : Callable,
+    fp       : FakeProcess,
+    tmp_path : Path
+):
+    """
+    Keeps transitive pins out of direct dependencies and respects the age
+    window.
+    """
+    manifest = {
+        "devDependencies" : {"@types/node": "26.6.5"},
+        "overrides"       : {"@xmldom/xmldom": "0.9.10", "glob": "14.0.8"}
+    }
+    checkout({"package.json": dumps(manifest)})
+    fp.register(["bun", "--no-orphans", "outdated", "--config=.mise/bunfig.toml"])
+    for name, version, latest in (
+        ("@xmldom/xmldom", "0.9.12", "0.9.13"),
+        ("glob", "14.0.9", "14.0.10")
+    ):
+        fp.register(
+            ["bun", "--no-orphans", "info", name, "time", "--json"],
+            stdout = dumps(
+                {
+                    "created" : "2020-01-01T00:00:00Z",
+                    latest    : datetime.now(UTC).isoformat(),
+                    version   : "2025-01-01T00:00:00Z"
+                }
+            )
+        )
+        fp.register(
+            ["bun", "--no-orphans", "info", name, "dist-tags", "--json"],
+            stdout = dumps({"latest": latest})
+        )
+    site = SiteLifts.read()
+    assert [(lift.name, lift.newest) for lift in site.lifts] == [
+        ("@xmldom/xmldom", "0.9.12"),
+        ("glob", "14.0.9")
+    ]
+    assert [wait.version for wait in site.waiting] == ["0.9.13", "14.0.10"]
+    site.holding({"glob"}).write(Checkout(root=tmp_path))
+    manifest["overrides"]["@xmldom/xmldom"] = "0.9.12"
+    assert loads(Path("package.json").read_text()) == manifest
+
+
 def test_a_site_package_named_for_the_deployer_takes_the_manifests_route(
     fp       : FakeProcess,
     tmp_path : Path
@@ -1470,8 +1514,8 @@ def test_a_site_package_named_for_the_deployer_takes_the_manifests_route(
     """
     fp.register(
         [
-            "bun", "update", "--latest", "--exact",
-            "--lockfile-only", "--config=.mise/bunfig.toml", "wrangler"
+            "bun", "--no-orphans", "update", "--latest",
+            "--exact", "--lockfile-only", "--config=.mise/bunfig.toml", "wrangler"
         ]
     )
 
@@ -1479,7 +1523,7 @@ def test_a_site_package_named_for_the_deployer_takes_the_manifests_route(
         lifts = (lift_of("wrangler 4.151.3 4.200.0", home=Path("package.json")),)
     ).write(Checkout(root=tmp_path))
 
-    assert fp.call_count(["bun", "update", fp.any()]) == 1
+    assert fp.call_count(["bun", "--no-orphans", "update", fp.any()]) == 1
 
 
 def test_a_site_write_of_wrangler_alone_runs_no_bun_add(
@@ -1520,14 +1564,15 @@ def test_a_site_write_pins_each_package_and_the_deploy_step(
     checkout({str(path): WORKFLOW})
     fp.register(
         [
-            "bun", "update", "--latest", "--exact",
-            "--lockfile-only", "--config=.mise/bunfig.toml", "oxlint"
+            "bun", "--no-orphans", "update", "--latest",
+            "--exact", "--lockfile-only", "--config=.mise/bunfig.toml", "oxlint"
         ]
     )
     fp.register(
         [
-            "bun", "add", "--dev", "--exact",
-            "--lockfile-only", "--config=.mise/bunfig.toml", "vitepress@2.0.0-alpha.21"
+            "bun", "--no-orphans", "add",
+            "--dev", "--exact", "--lockfile-only",
+            "--config=.mise/bunfig.toml", "vitepress@2.0.0-alpha.21"
         ]
     )
 
@@ -2860,7 +2905,7 @@ def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
         {".github/workflows/pages.yml": WORKFLOW, "package.json": SITE}
     )
     fp.register(
-        ["bun", "outdated", "--config=.mise/bunfig.toml"],
+        ["bun", "--no-orphans", "outdated", "--config=.mise/bunfig.toml"],
         stdout = dedent(
             """\
             |--------------------------------------------------------|
@@ -2876,18 +2921,18 @@ def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
         )
     )
     fp.register(
-        ["bun", "info", "vitepress", "dist-tags", "--json"],
+        ["bun", "--no-orphans", "info", "vitepress", "dist-tags", "--json"],
         stdout = dumps({"latest": "1.6.4", "next": "2.0.0-alpha.21"})
     )
     fp.register(
-        ["bun", "info", "wrangler", "dist-tags", "--json"],
+        ["bun", "--no-orphans", "info", "wrangler", "dist-tags", "--json"],
         stdout = dumps({"latest": "4.200.0"})
     )
 
     fresh = datetime.now(UTC) - timedelta(hours=2)
 
     fp.register(
-        ["bun", "info", "oxlint", "time", "--json"],
+        ["bun", "--no-orphans", "info", "oxlint", "time", "--json"],
         stdout = dumps(
             {
                 "1.2.0"      : "2026-10-01T00:00:00Z",
@@ -2904,7 +2949,7 @@ def test_the_site_lags_the_latest_release_bun_draws_for_each_pin(
         ("wrangler", "4.200.0")
     ):
         fp.register(
-            ["bun", "info", name, "time", "--json"],
+            ["bun", "--no-orphans", "info", name, "time", "--json"],
             stdout = dumps(
                 {"created": "2020-01-01T00:00:00Z", newest: "2026-10-01T00:00:00Z"}
             )
@@ -2932,7 +2977,10 @@ def test_the_site_lists_young_tags_as_waiting_when_no_lift_qualifies(
     the window even when neither appears in the report from `bun outdated`.
     """
     checkout({".github/workflows/pages.yml": WORKFLOW, "package.json": SITE})
-    fp.register(["bun", "outdated", "--config=.mise/bunfig.toml"], stdout="")
+    fp.register(
+        ["bun", "--no-orphans", "outdated", "--config=.mise/bunfig.toml"],
+        stdout = ""
+    )
     fresh = datetime.now(UTC) - timedelta(hours=1)
 
     for name, tag, version in (
@@ -2940,11 +2988,11 @@ def test_the_site_lists_young_tags_as_waiting_when_no_lift_qualifies(
         ("wrangler", "latest", "4.200.0")
     ):
         fp.register(
-            ["bun", "info", name, "dist-tags", "--json"],
+            ["bun", "--no-orphans", "info", name, "dist-tags", "--json"],
             stdout = dumps({tag: version})
         )
         fp.register(
-            ["bun", "info", name, "time", "--json"],
+            ["bun", "--no-orphans", "info", name, "time", "--json"],
             stdout = dumps({version: fresh.isoformat()})
         )
 
@@ -3143,6 +3191,33 @@ def test_the_tools_read_each_entry_naming_a_newer_release_beside_the_floor(
         datetime(2026, 10, 1, tzinfo=UTC)
     )
     assert uv.home == Path(".mise/config.toml")
+
+
+@mark.parametrize("tool", ["hk", "cargo:hk"])
+def test_an_hk_upgrade_moves_both_package_references_and_the_other_platform(
+    checkout : Callable,
+    fp       : FakeProcess,
+    tmp_path : Path,
+    tool     : str
+):
+    """
+    Simulates mise updating the active installation and checks every other
+    pin.
+    """
+    config = "\n".join(
+        f'{key} = {{ version = "{version}" }}'
+        for key, version in (
+            ("hk", "1.58.2" if tool == "hk" else "1.58.1"),
+            ('"cargo:hk"', "1.58.2" if tool == "cargo:hk" else "1.58.1")
+        )
+    )
+    package = "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1"
+    hooks   = f'amends "{package}#/Config.pkl"\nimport "{package}#/Builtins.pkl"\n'
+    checkout({".mise/config.toml": config, "hk.pkl": hooks})
+    fp.register(["mise", "upgrade", "--bump", tool])
+    ToolLifts(lifts=(lift_of(f"{tool} 1.58.1 1.58.2"),)).write(Checkout(root=tmp_path))
+    assert Path("hk.pkl").read_text() == hooks.replace("1.58.1", "1.58.2")
+    assert Path(".mise/config.toml").read_text() == config.replace("1.58.1", "1.58.2")
 
 
 def test_the_tools_upgrade_through_one_mise_command(

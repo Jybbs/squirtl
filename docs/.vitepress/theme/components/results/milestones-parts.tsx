@@ -1,21 +1,21 @@
-import { glyphOf }         from '../../../lib/results/marks.ts'
-import * as milestones     from '../../../lib/results/milestones.ts'
-import type { Options }    from '../../../lib/widgets/choice.ts'
-import { HUES }            from '../kit/hues.ts'
-import { DETAIL }          from '../kit/widget.ts'
+import { glyphOf } from '../../../lib/results/marks.ts'
+import * as milestones from '../../../lib/results/milestones.ts'
+import type { Options } from '../../../lib/widgets/choice.ts'
+import { HUES } from '../kit/hues.ts'
+import { DETAIL } from '../kit/widget.ts'
 
 const GLYPH = 'grid size-4 flex-none place-items-center *:size-mark-art'
-const CHIP  = 'results-milestones-seed font-code text-label leading-none tabular-nums'
+const CHIP = 'results-milestones-seed font-code text-label leading-none tabular-nums'
 
 const LABELS = {
-  ahead    : 'Ahead (0%)',
-  flags    : 'Flags 1–7',
-  frontier : 'Frontier',
-  next     : 'Next flag',
-  previous : 'Previous flag',
-  reached  : 'Reached',
-  seeds    : 'Per-seed episode counts',
-  stepper  : 'Step through the seven milestone flags'
+  ahead: 'Ahead (0%)',
+  flags: 'Flags 1–7',
+  frontier: 'Frontier',
+  next: 'Next flag',
+  previous: 'Previous flag',
+  reached: 'Reached',
+  seeds: 'Per-seed episode counts',
+  stepper: 'Step through the seven milestone flags'
 }
 
 /**
@@ -71,13 +71,7 @@ function drawRing(share: number, reached: number, total: number) {
  * Draws one step button in the milestone rail, preceded by the dashed frontier
  * divider when `idx` equals `splitAt`.
  */
-function drawStep(
-  item     : milestones.Stop,
-  idx      : number,
-  furthest : number,
-  splitAt  : number,
-  props    : object
-) {
+function drawStep(item: milestones.Stop, idx: number, furthest: number, splitAt: number, props: object) {
   const hit = idx <= furthest
   return (
     <>
@@ -94,9 +88,7 @@ function drawStep(
         class={['results-milestones-step focus-ring', hit ? 'results-milestones-step-hit' : null]}
         type="button"
       >
-        <span
-          class="results-milestones-step-pip font-code text-label leading-none font-semibold tabular-nums"
-        >
+        <span class="results-milestones-step-pip font-code text-label leading-none font-semibold tabular-nums">
           {`${idx + 1}`}
         </span>
         <span class="results-milestones-step-caption font-body font-medium">{item.name}</span>
@@ -144,13 +136,13 @@ function drawNav(n: number, total: number, reached: boolean, move: (delta: numbe
  * controls.
  */
 export function drawRail(
-  data       : milestones.Milestones,
-  stepChoice : Options<string>,
-  stepValues : readonly string[],
-  n          : number,
-  move       : (delta: number) => void
+  data: milestones.Milestones,
+  stepChoice: Options<string>,
+  stepValues: readonly string[],
+  n: number,
+  move: (delta: number) => void
 ) {
-  const splitAt     = milestones.frontierAt(data.furthest, data.stops.length)
+  const splitAt = milestones.frontierAt(data.furthest, data.stops.length)
   const stepColumns = milestones.stepColumnsOf(data.furthest, data.stops.length)
   return (
     <div class="results-milestones-rail">
@@ -161,7 +153,8 @@ export function drawRail(
         style={{ gridTemplateColumns: stepColumns }}
       >
         {data.stops.map((item, idx) =>
-          drawStep(item, idx, data.furthest, splitAt, stepChoice.item(stepValues[idx]!)))}
+          drawStep(item, idx, data.furthest, splitAt, stepChoice.item(stepValues[idx]!))
+        )}
       </div>
       {drawNav(n, data.stops.length, n <= data.furthest, move)}
     </div>
@@ -195,8 +188,8 @@ export function drawPlacard(data: milestones.Milestones, n: number) {
  */
 export function drawDial(entry: milestones.Reached, stops: number, n: number, props: object) {
   const { group } = entry
-  const share     = entry.shares[n]!
-  const summary   = `${milestones.episodesOf(entry, n)}, ${milestones.runsOf(entry, n)}`
+  const share = entry.shares[n]!
+  const summary = `${milestones.episodesOf(entry, n)}, ${milestones.runsOf(entry, n)}`
   return (
     <button
       {...props}
@@ -223,7 +216,9 @@ export function drawDial(entry: milestones.Reached, stops: number, n: number, pr
         </span>
         <span class={[DETAIL, 'results-milestones-dial-detail']}>
           <span>{milestones.runsOf(entry, n)}</span>
-          <span aria-hidden="true" class="results-milestones-dial-sep">{' · '}</span>
+          <span aria-hidden="true" class="results-milestones-dial-sep">
+            {' · '}
+          </span>
           <span>{`${entry.frontier + 1}/${stops}`}</span>
         </span>
       </span>
@@ -236,7 +231,7 @@ export function drawDial(entry: milestones.Reached, stops: number, n: number, pr
  * partial misses.
  */
 function drawSeed(run: milestones.Seeded, n: number, hue: string) {
-  const hit  = run.counts[n]!
+  const hit = run.counts[n]!
   const miss = hit > 0 && hit < run.episodes
   return (
     <span class={[CHIP, miss ? 'results-milestones-seed-miss' : null]} data-miss={miss ? 'true' : undefined}>
@@ -268,7 +263,9 @@ export function drawTray(focused: milestones.Reached, stops: readonly milestones
         class={['results-milestones-spark', hue]}
         role="img"
       >
-        <span aria-hidden="true" class="font-code text-label leading-none text-quiet">{LABELS.flags}</span>
+        <span aria-hidden="true" class="font-code text-label leading-none text-quiet">
+          {LABELS.flags}
+        </span>
         {stops.map((_, idx) => (
           <span
             aria-hidden="true"
@@ -281,7 +278,7 @@ export function drawTray(focused: milestones.Reached, stops: readonly milestones
         ))}
       </div>
       <div aria-label={LABELS.seeds} class="results-milestones-seeds" role="group">
-        {focused.seeds.map(run => drawSeed(run, n, hue))}
+        {focused.seeds.map((run) => drawSeed(run, n, hue))}
       </div>
     </section>
   )

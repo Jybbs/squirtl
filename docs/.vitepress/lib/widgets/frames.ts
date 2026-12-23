@@ -1,5 +1,5 @@
 import { type MaybeElementRef, useElementVisibility, useRafFn } from '@vueuse/core'
-import { type Ref, watch }                                      from 'vue'
+import { type Ref, watch } from 'vue'
 
 import { useMotion } from './motion.ts'
 
@@ -13,8 +13,8 @@ export type Canvas = Ref<HTMLCanvasElement | undefined>
  * reports whether it still moves, and the call that draws it.
  */
 export interface Drawing {
-  advance : (elapsed: number) => boolean
-  draw    : (context: CanvasRenderingContext2D) => void
+  advance: (elapsed: number) => boolean
+  draw: (context: CanvasRenderingContext2D) => void
 }
 
 /**
@@ -22,8 +22,8 @@ export interface Drawing {
  * while something moves.
  */
 export interface Painting {
-  paint : () => void
-  wake  : () => void
+  paint: () => void
+  wake: () => void
 }
 
 /**
@@ -45,7 +45,7 @@ export function useCanvasLoop(canvas: Canvas, drawing: Drawing): Painting {
     if (context) drawing.draw(context)
   }
 
-  const wake = useFrameLoop(canvas, elapsed => {
+  const wake = useFrameLoop(canvas, (elapsed) => {
     const moving = drawing.advance(elapsed)
     paint()
     return moving
@@ -65,9 +65,12 @@ export function useFrameLoop(target: MaybeElementRef, advance: (elapsed: number)
   const animate = useMotion()
   const visible = useElementVisibility(target)
 
-  const loop = useRafFn(({ delta }) => {
-    if (!advance(Math.min(LONGEST, delta))) loop.pause()
-  }, { immediate: false })
+  const loop = useRafFn(
+    ({ delta }) => {
+      if (!advance(Math.min(LONGEST, delta))) loop.pause()
+    },
+    { immediate: false }
+  )
 
   const wake = () => {
     const shown = visible.value && animate.value

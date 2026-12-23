@@ -2,19 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import * as milestones from '../../../../docs/.vitepress/lib/results/milestones.ts'
 import type * as results from '../../../../docs/.vitepress/lib/results/results.ts'
-import FIXTURE           from './fixtures/results.json' with { type: 'json' }
+import FIXTURE from './fixtures/results.json' with { type: 'json' }
 
 const RESULTS = FIXTURE as unknown as results.Results
 
 describe('milestonesOf', () => {
-  it('returns null when no run is committed', () => {
-    expect(milestones.milestonesOf({ comparisons: [], random: null, runs: [] })).toBeNull()
-  })
-
   it('aggregates per-flag shares, frontiers, and sorted seeds across every committed group', () => {
     const data = milestones.milestonesOf(RESULTS)!
 
-    expect(data.stops.map(stop => [stop.name, stop.place])).toStrictEqual([
+    expect(data.stops.map((stop) => [stop.name, stop.place])).toStrictEqual([
       ['Oak appeared', 'Pallet Town'],
       ['Followed Oak', 'Oak’s lab'],
       ['Oak asked', 'Oak’s lab'],
@@ -24,30 +20,47 @@ describe('milestonesOf', () => {
       ['Got the Pokédex', 'Oak’s lab']
     ])
     expect([data.furthest, data.initialStep, data.initialGroup]).toStrictEqual([3, 3, 'ppo-curriculum'])
-    expect(data.groups.map(entry => [
-      entry.group.id, entry.episodes, entry.frontier, entry.counts[3], entry.counts[4]
-    ])).toStrictEqual([
+    expect(
+      data.groups.map((entry) => [
+        entry.group.id,
+        entry.episodes,
+        entry.frontier,
+        entry.counts[3],
+        entry.counts[4]
+      ])
+    ).toStrictEqual([
       ['dqn-bedroom', 30, -1, 0, 0],
       ['ppo-bedroom', 60, 3, 60, 0],
       ['ppo-curriculum', 60, 3, 59, 0],
       ['pqn-bedroom', 30, -1, 0, 0],
       ['pqn-curriculum', 30, -1, 0, 0]
     ])
-    expect(data.groups[2]!.seeds.map(run => [run.seed, run.counts[3], run.episodes]))
-      .toStrictEqual([[4, 29, 30], [5, 30, 30]])
+    expect(data.groups[2]!.seeds.map((run) => [run.seed, run.counts[3], run.episodes])).toStrictEqual([
+      [4, 29, 30],
+      [5, 30, 30]
+    ])
+  })
+})
+
+describe('milestonesOf defaults', () => {
+  it('returns null when no run is committed', () => {
+    expect(milestones.milestonesOf({ comparisons: [], random: null, runs: [] })).toBeNull()
   })
 
   it('defaults to the committed runs and falls back to the first group when ppo-curriculum is absent', () => {
     const committed = milestones.milestonesOf()
-    const dqnOnly   = milestones.milestonesOf({
-      comparisons : RESULTS.comparisons.slice(0, 1),
-      random      : RESULTS.random,
-      runs        : [{ ...RESULTS.runs[0]!, episodes: 0, flags: {} }]
+    const dqnOnly = milestones.milestonesOf({
+      comparisons: RESULTS.comparisons.slice(0, 1),
+      random: RESULTS.random,
+      runs: [{ ...RESULTS.runs[0]!, episodes: 0, flags: {} }]
     })!
 
     expect(committed?.stops).toHaveLength(7)
-    expect([dqnOnly.furthest, dqnOnly.initialStep, dqnOnly.initialGroup])
-      .toStrictEqual([-1, 0, 'dqn-bedroom'])
+    expect([dqnOnly.furthest, dqnOnly.initialStep, dqnOnly.initialGroup]).toStrictEqual([
+      -1,
+      0,
+      'dqn-bedroom'
+    ])
     expect(dqnOnly.groups[0]!.shares).toStrictEqual([0, 0, 0, 0, 0, 0, 0])
   })
 })
@@ -84,36 +97,37 @@ describe('frontier layout', () => {
 })
 
 describe('milestones formatting', () => {
-  it('writes percentages, episode counts, run counts, and plain takeaways across zero, partial, and all '
-   + 'groups', () => {
-    const data   = milestones.milestonesOf(RESULTS)!
-    const ppoCur = data.groups[2]!
-    const equal  = data.groups.filter(entry => entry.episodes === 60)
-    const three  = [
-      ...equal,
-      { ...data.groups[0]!, counts: [30, 30, 30, 30, 0, 0, 0] }
-    ]
+  it(
+    'writes percentages, episode counts, run counts, and plain takeaways across zero, partial, and all ' +
+      'groups',
+    () => {
+      const data = milestones.milestonesOf(RESULTS)!
+      const ppoCur = data.groups[2]!
+      const equal = data.groups.filter((entry) => entry.episodes === 60)
+      const three = [...equal, { ...data.groups[0]!, counts: [30, 30, 30, 30, 0, 0, 0] }]
 
-    expect(milestones.percentOf(149 / 150)).toBe('99%')
-    expect(milestones.episodesOf(ppoCur, 3)).toBe('59 of 60 episodes')
-    expect(milestones.runsOf(ppoCur, 3)).toBe('2 of 2 runs')
+      expect(milestones.percentOf(149 / 150)).toBe('99%')
+      expect(milestones.episodesOf(ppoCur, 3)).toBe('59 of 60 episodes')
+      expect(milestones.runsOf(ppoCur, 3)).toBe('2 of 2 runs')
 
-    const partial  = milestones.takeawayOf(data.groups, 3)
-    const oneLeft  = milestones.takeawayOf(data.groups.slice(0, 2), 3)
-    const zeroMix  = milestones.takeawayOf(data.groups, 4)
-    const zeroEq   = milestones.takeawayOf(equal, 4)
-    const allHit   = milestones.takeawayOf(three, 3)
+      const partial = milestones.takeawayOf(data.groups, 3)
+      const oneLeft = milestones.takeawayOf(data.groups.slice(0, 2), 3)
+      const zeroMix = milestones.takeawayOf(data.groups, 4)
+      const zeroEq = milestones.takeawayOf(equal, 4)
+      const allHit = milestones.takeawayOf(three, 3)
 
-    expect(partial)
-      .toBe('2 of 5 groups reach this flag: PPO (60/60) and PPO, curriculum (59/60). '
-          + 'The remaining 3 stay at 0%.')
-    expect(oneLeft)
-      .toBe('1 of 2 groups reaches this flag: PPO (60/60). The remaining group stays at 0%.')
-    expect(zeroMix).toBe('No run has set it yet, with all 5 groups at 0%.')
-    expect(zeroEq).toBe('No run has set it yet, with all 2 groups at 0 of 60 episodes.')
-    expect(allHit)
-      .toBe('All 3 groups reach this flag: PPO (60/60), PPO, curriculum (59/60), and Deep Q-network (30/30).')
+      expect(partial).toBe(
+        '2 of 5 groups reach this flag: PPO (60/60) and PPO, curriculum (59/60). ' +
+          'The remaining 3 stay at 0%.'
+      )
+      expect(oneLeft).toBe('1 of 2 groups reaches this flag: PPO (60/60). The remaining group stays at 0%.')
+      expect(zeroMix).toBe('No run has set it yet, with all 5 groups at 0%.')
+      expect(zeroEq).toBe('No run has set it yet, with all 2 groups at 0 of 60 episodes.')
+      expect(allHit).toBe(
+        'All 3 groups reach this flag: PPO (60/60), PPO, curriculum (59/60), and Deep Q-network (30/30).'
+      )
 
-    for (const line of [partial, oneLeft, zeroMix, zeroEq, allHit]) expect(line).toBePublishedProse()
-  })
+      for (const line of [partial, oneLeft, zeroMix, zeroEq, allHit]) expect(line).toBePublishedProse()
+    }
+  )
 })
