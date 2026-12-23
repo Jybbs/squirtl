@@ -60,8 +60,8 @@ function createPlayback(
 }
 
 /**
- * Derives the slider's position and the squares each reset reached from the
- * press clock and the spotlit seed.
+ * Derives the slider's position, the squares each setting reached by the run's
+ * end, and its squares across the rooms from the press clock and spotlit seed.
  */
 function deckReadings(
   activeSeed: Ref<number | null>,
