@@ -3,9 +3,10 @@ Defines the wrappers `Overworld.specification` names beside Gymnasium's
 own, `ProgressObservation` and `ShrinkObservation`, which shape the
 observation, the first also capturing and restoring the whole environment
 as a `Snapshot`, `LimitBedroom`, which truncates a training episode from
-Blue's bedroom, `FollowDemonstration`, which starts each episode along a
-demonstration, `RecordOutcome`, which reports what each episode reached, and
-`ReplayRecording`, which plays an unfinished episode back at a reset.
+Blue's bedroom, `FollowDemonstration`, which starts each episode along one
+of several demonstrations, `RecordOutcome`, which reports what each episode
+reached, and `ReplayRecording`, which plays an unfinished episode back at
+a reset.
 """
 
 from collections      import Counter
@@ -14,7 +15,7 @@ from functools        import cached_property
 from gymnasium        import Env, ObservationWrapper, Wrapper
 from gymnasium.spaces import Box, Dict, MultiBinary
 from gymnasium.utils  import RecordConstructorArgs, seeding
-from itertools        import pairwise
+from itertools        import groupby, pairwise
 from numpy            import full, ndarray, ndindex, stack, uint32, uint8
 from typing           import Any
 
@@ -24,65 +25,99 @@ from squirtl.reward.schemas      import Event, Term
 
 class FollowDemonstration(Wrapper, RecordConstructorArgs):
     """
-    Starts each episode at a step of `demonstration` drawn from the `starts`
-    the trainer sets, or in Blue's bedroom where it sets none, as Mhammedi
-    and Cohan's Appendix B starts each episode after Salimans and Chen. It
-    plays every press of the demonstration once as it wraps the environment,
-    whatever `max_episode_steps` holds, keeping the `Snapshot` of each step
-    that `ProgressObservation.capture` takes, and splits it into segments,
-    each ending at the step that first sets one of the flags `Event` names.
+    Starts each episode at a step of one of `demonstrations` drawn from the
+    `starts` the trainer sets, or in Blue's bedroom where it sets none, as
+    Mhammedi and Cohan's Appendix B starts each episode after Salimans and
+    Chen. It plays every press of each demonstration once as it wraps the
+    environment, whatever `max_episode_steps` holds, keeping the `Snapshot`
+    of each step that `ProgressObservation.capture` takes, and splits
+    each into segments, each ending at the step that first sets one of
+    the flags `Event` names. The segments are numbered from 0 across the
+    demonstrations in turn.
 
     An episode from a start succeeds once the reward for the flags it sets
-    reaches what the demonstration earned for them from the same step to its
+    reaches what its demonstration earned for them from the same step to its
     segment's end, less `tolerance`, which truncates it, as do the `limit`
     steps its start allows.
     """
 
-    def __init__(self, env: Env, *, demonstration: Recording, tolerance: float):
+    def __init__(
+        self,
+        env            : Env,
+        *,
+        demonstrations : tuple[Recording, ...],
+        tolerance      : float
+    ):
         """
-        Wraps `env`, which `ProgressObservation` wraps, and plays
-        `demonstration` through it.
+        Wraps `env`, which `ProgressObservation` wraps, and plays each of
+        `demonstrations` through it.
 
         Raises:
-            ValueError: Where no press of `demonstration` sets the goal, or
+            ValueError: Where no press of a demonstration sets the goal, or
                         a press before its last sets it.
         """
         RecordConstructorArgs.__init__(
             self,
-            demonstration = demonstration,
-            tolerance     = tolerance
+            demonstrations = demonstrations,
+            tolerance      = tolerance
         )
         Wrapper.__init__(self, env)
 
-        self.demonstration               = demonstration
-        self.snapshots : list[Snapshot]  = []
-        self.starts    : Starts | None   = None
-        self.takeover  : Takeover | None = None
+        self.demonstrations             = demonstrations
+        self.starts   : Starts | None   = None
+        self.takeover : Takeover | None = None
         self.tolerance = tolerance
 
-        self.follow()
+        self.snapshots = [
+            self.follow(each, number)
+            for number, each in enumerate(demonstrations, start=1)
+        ]
 
     @cached_property
-    def ends(self) -> list[int]:
+    def ends(self) -> list[list[int]]:
         """
-        Lists the step of the demonstration whose press first sets each
+        Lists for each demonstration the step whose press first sets each
         flag, in the order the demonstration sets them, each the end of
         one segment.
         """
         return [
-            step for step, (before, after) in enumerate(
-                pairwise(Counter(snapshot.tally.earned) for snapshot in self.snapshots)
-            )
-            if (after - before).keys() - {Term.NOVELTY}
+            [
+                step for step, (before, after) in enumerate(
+                    pairwise(Counter(snapshot.tally.earned) for snapshot in snapshots)
+                )
+                if (after - before).keys() - {Term.NOVELTY}
+            ]
+            for snapshots in self.snapshots
+        ]
+
+    @cached_property
+    def segments(self) -> list[tuple[int, int]]:
+        """
+        Pairs each segment's demonstration with the step at which it ends,
+        in the order `Window` and `Takeover` number the segments.
+        """
+        return [
+            (demonstration, end)
+            for demonstration, steps in enumerate(self.ends)
+            for end in steps
         ]
 
     def draw(self, starts: Starts) -> Takeover:
         """
         Draws a takeover from `starts` through the environment's generator,
-        a segment uniformly among its windows, a step uniformly within that
-        window, and a `timer_div` uniformly among DIV's 256 values.
+        a demonstration uniformly among those its windows belong to,
+        a segment uniformly among that demonstration's windows, a step
+        uniformly within that window, and a `timer_div` uniformly among
+        DIV's 256 values.
         """
-        window = starts.windows[self.np_random.integers(len(starts.windows))]
+        choices = [
+            list(windows) for _, windows in groupby(
+                starts.windows,
+                lambda window: self.segments[window.segment][0]
+            )
+        ]
+        windows = choices[self.np_random.integers(len(choices))]
+        window  = windows[self.np_random.integers(len(windows))]
 
         return Takeover(
             limit   = starts.limit,
@@ -92,49 +127,57 @@ class FollowDemonstration(Wrapper, RecordConstructorArgs):
             timer_div = int(self.np_random.integers(256))
         )
 
-    def follow(self):
+    def follow(self, demonstration: Recording, number: int) -> list[Snapshot]:
         """
-        Plays each press of the demonstration from Blue's bedroom, keeping
-        the `Snapshot` of the environment before each press and after the
-        last, and stops at the press that terminates the episode. It reads
-        no truncation, which only the `TimeLimit` beneath it reports, so a
-        demonstration longer than `max_episode_steps` plays to its end.
+        Plays each press of `demonstration` from Blue's bedroom, and stops
+        at the press that terminates the episode. It reads no truncation,
+        which only the `TimeLimit` beneath it reports, so a demonstration
+        longer than `max_episode_steps` plays to its end.
+
+        Returns:
+            The `Snapshot` of the environment before each press and after
+            the last.
 
         Raises:
-            ValueError: Where no press sets the goal, naming the presses and
-                        the goal, or a press before the last sets it, naming
-                        the step of that press.
+            ValueError: Where no press sets the goal, naming the presses
+                        and the goal, or a press before the last sets it,
+                        naming the step of that press, each naming the
+                        demonstration by `number`, its place among them
+                        counted from 1.
         """
-        capture = self.get_wrapper_attr("capture")
-        goal    = self.get_wrapper_attr("settings").goal.name
-        presses = self.demonstration.presses
+        capture   = self.get_wrapper_attr("capture")
+        goal      = self.get_wrapper_attr("settings").goal.name
+        presses   = demonstration.presses
+        snapshots = []
 
         self.env.reset(
             options = {
                 "recording": Recording(
                     presses   = b"",
-                    timer_div = self.demonstration.timer_div
+                    timer_div = demonstration.timer_div
                 )
             }
         )
 
         for step, action in enumerate(presses):
-            self.snapshots.append(capture())
+            snapshots.append(capture())
 
             if self.env.step(action)[2]:
                 break
         else:
             raise ValueError(
-                f"the demonstration's {len(presses):,} presses never set {goal}"
+                f"demonstration {number}'s {len(presses):,} presses never set {goal}"
             )
 
-        self.snapshots.append(capture())
+        snapshots.append(capture())
 
         if step < len(presses) - 1:
             raise ValueError(
-                f"the demonstration sets {goal} at its press on step {step:,}, "
+                f"demonstration {number} sets {goal} at its press on step {step:,}, "
                 f"before the last of its {len(presses):,} presses"
             )
+
+        return snapshots
 
     def reset(
         self,
@@ -153,7 +196,7 @@ class FollowDemonstration(Wrapper, RecordConstructorArgs):
 
         Returns:
             The observation at the start, the demonstration's own there where
-            the episode starts along it, beside the info dict of the wrapped
+            the episode starts along one, beside the info dict of the wrapped
             environment's reset.
         """
         match options:
@@ -164,33 +207,37 @@ class FollowDemonstration(Wrapper, RecordConstructorArgs):
                     self.np_random, _ = seeding.np_random(seed)
 
                 takeover  = self.draw(self.starts)
+                followed  = self.demonstrations[self.segments[takeover.segment][0]]
                 recording = Recording(
-                    presses   = self.demonstration.presses[: takeover.step],
+                    presses   = followed.presses[: takeover.step],
                     takeover  = takeover,
-                    timer_div = self.demonstration.timer_div
+                    timer_div = followed.timer_div
                 )
             case _:
                 self.takeover = None
 
                 return self.env.reset(options=options, seed=seed)
 
+        demonstration, end = self.segments[takeover.segment]
+        snapshots          = self.snapshots[demonstration]
+
         self.steps    = 0
         self.takeover = takeover
         self.target   = self.get_wrapper_attr("reward").total(
-            Counter(self.snapshots[self.ends[takeover.segment] + 1].tally.earned)
-            - Counter(self.snapshots[takeover.step].tally.earned)
+            Counter(snapshots[end + 1].tally.earned)
+            - Counter(snapshots[takeover.step].tally.earned)
         ) - self.tolerance
 
         return self.env.reset(
             options = {
                 "recording" : recording,
-                "snapshot"  : self.snapshots[takeover.step]
+                "snapshot"  : snapshots[takeover.step]
             }
         )
 
     def step(self, action: int) -> tuple[Any, float, bool, bool, dict[str, Any]]:
         """
-        Steps the wrapped environment, and for an episode started along the
+        Steps the wrapped environment, and for an episode started along a
         demonstration, truncates it once it succeeds or takes the `limit`
         steps its start allows, reporting at its last step whether it
         succeeded under `succeeded` in the info dict.

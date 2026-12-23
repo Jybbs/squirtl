@@ -18,6 +18,7 @@ from loguru       import logger
 from numpy        import flatnonzero, float32, float64, ndarray, uint64, zeros
 from numpy.random import Generator, SeedSequence, default_rng
 from pathlib      import Path
+from pydantic     import ValidationError
 from typing       import ClassVar
 
 from squirtl.agent.checkpoint      import Checkpoint, ReplayCheckpoint
@@ -150,34 +151,15 @@ class Trainer(Driver):
         return self.agent.checkpoint
 
     @cached_property
-    def demonstration(self) -> Recording | None:
+    def demonstrations(self) -> tuple[Recording, ...]:
         """
-        Reads the recording of the demonstration the curriculum's settings
-        name, as `Run.demonstration` reads it, or `None` where they name
-        none.
-
-        Raises:
-            FileNotFoundError: Where the directory they name holds no run.
-            ValueError: Where its run ends its episodes at another goal than
-                        this run's, or holds no episode reaching its goal
-                        from Blue's bedroom.
+        Reads through `demonstration` the recording of each demonstration
+        the curriculum's settings name, in their order, none where they
+        name none.
         """
-        if (directory := self.settings.curriculum.demonstration) is None:
-            return None
-
-        demonstrated = Run.read(directory)
-        theirs, ours = (
-            settings.environment.goal
-            for settings in (demonstrated.settings, self.settings)
+        return tuple(
+            map(self.demonstration, self.settings.curriculum.demonstration or ())
         )
-
-        if theirs is not ours:
-            raise ValueError(
-                f"the demonstration {directory} ends its episodes at "
-                f"{theirs.name}, where this run ends them at {ours.name}"
-            )
-
-        return demonstrated.demonstration
 
     @property
     @abstractmethod
@@ -198,7 +180,7 @@ class Trainer(Driver):
     def specification(self) -> EnvSpec:
         """
         Reads the specification of the environment the run plays, along
-        `demonstration` where there is one.
+        `demonstrations` where there are any.
         """
         settings = self.settings
 
@@ -207,7 +189,7 @@ class Trainer(Driver):
             settings.emulator,
             settings.environment,
             settings.reward,
-            self.demonstration,
+            self.demonstrations,
             settings.curriculum.tolerance
         )
 
@@ -241,6 +223,38 @@ class Trainer(Driver):
             self.env.close(terminate=True)
         else:
             self.env.close()
+
+    def demonstration(self, directory: Path) -> Recording:
+        """
+        Reads the recording of the demonstration the run `directory` holds,
+        as `Run.demonstration` reads it.
+
+        Raises:
+            FileNotFoundError: Where `directory` holds no run.
+            ValueError: Where its record or a line of its episode log is
+                        damaged, naming the file, its run ends its episodes
+                        at another goal than this run's, it holds no episode
+                        reaching its goal from Blue's bedroom, or that
+                        episode holds a press naming no button.
+        """
+        demonstrated = Run.followed(directory)
+        theirs, ours = (
+            settings.environment.goal
+            for settings in (demonstrated.settings, self.settings)
+        )
+
+        if theirs is not ours:
+            raise ValueError(
+                f"the demonstration {directory} ends its episodes at "
+                f"{theirs.name}, where this run ends them at {ours.name}"
+            )
+
+        try:
+            return demonstrated.demonstration
+        except (UnicodeDecodeError, ValidationError) as error:
+            raise ValueError(
+                f"{demonstrated.episodes} holds a damaged episode"
+            ) from error
 
     def evaluate(self):
         """
@@ -578,15 +592,15 @@ class RolloutTrainer(Trainer):
     @cached_property
     def curriculum(self) -> Curriculum | None:
         """
-        Builds the curriculum along the demonstration from the ends of
-        its segments the first environment lists, seeded from the window's
+        Builds the curriculum along the demonstrations from the ends of
+        their segments the first environment lists, seeded from the window's
         stream, and warns on each segment ending past `max_episode_steps`,
         as `Curriculum.warn` does.
 
         Returns:
             The curriculum, or `None` where the run follows no demonstration.
         """
-        if self.demonstration is None:
+        if not self.demonstrations:
             return None
 
         curriculum = Curriculum(
@@ -705,7 +719,7 @@ class RolloutTrainer(Trainer):
         Sets on every environment the limit of the next bedroom episodes,
         which `Pace` reads from the moving average of their successful
         lengths, and the starts the curriculum's windows give, from
-        which each of its next resets draws, where the run follows a
+        which each of its next resets draws, where the run follows any
         demonstration.
         """
         vector = self.env.unwrapped
@@ -725,7 +739,7 @@ class RolloutTrainer(Trainer):
         of outcomes, then updates the agent on it. It records each episode
         an environment ends as that step returns, its measures averaged over
         the updates taken while it played, and has the curriculum take in
-        each one started along the demonstration and the pace each bedroom
+        each one started along a demonstration and the pace each bedroom
         episode that reached the goal.
         """
         self.offer()

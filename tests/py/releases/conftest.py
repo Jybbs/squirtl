@@ -35,7 +35,7 @@ type Recorder = Callable[..., Run]
 def recorded(checkout: Callable[[Mapping[str, str]], None]) -> Recorder:
     """
     Builds a writer of a run started `second` seconds past midnight UTC
-    on 8 November 2026, on the cartridge and under the demonstration a
+    on 8 November 2026, on the cartridge and under the demonstrations a
     pod's absolute paths name, into `data/runs/`, holding one episode, a
     checkpoint holding replay memory, an evaluation, and a baseline, and
     lists it under `docs/runs/` where `listed` is set. Where `searches` is
@@ -44,12 +44,12 @@ def recorded(checkout: Callable[[Mapping[str, str]], None]) -> Recorder:
     checkout({})
 
     def record(
-        second        : int,
-        algorithm     : Algorithm  = Algorithm.PPO,
-        demonstration : str | None = None,
-        listed        : bool       = True,
-        searches      : bool       = False,
-        seed          : int        = 1
+        second         : int,
+        algorithm      : Algorithm       = Algorithm.PPO,
+        demonstrations : tuple[str, ...] = (),
+        listed         : bool            = True,
+        searches       : bool            = False,
+        seed           : int             = 1
     ) -> Run:
         """
         Writes the run and returns it, read back from its directory.
@@ -60,7 +60,9 @@ def recorded(checkout: Callable[[Mapping[str, str]], None]) -> Recorder:
             settings = RunSettings(
                 agent      = AgentSettings(algorithm=algorithm),
                 curriculum = CurriculumSettings(
-                    demonstration = demonstration and Path("/root/demo", demonstration)
+                    demonstration = tuple(
+                        Path("/root/demo", each) for each in demonstrations
+                    ) or None
                 ),
                 emulator = EmulatorSettings(cartridge=Path("/root/rom/PokemonBlue.gb")),
                 seed     = seed
@@ -118,7 +120,7 @@ def committed(recorded: Recorder) -> list[Run]:
     """
     trained = [
         recorded(1),
-        recorded(2, demonstration="20261108T000009.000000Z"),
+        recorded(2, demonstrations=("20261108T000009.000000Z",)),
         recorded(3, algorithm=Algorithm.DQN, seed=2)
     ]
 

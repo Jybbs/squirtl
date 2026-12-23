@@ -21,7 +21,7 @@ from numpy.random import default_rng
 from pytest       import approx, mark, param, raises
 
 from squirtl.environment.schemas import Starts, Takeover, Window
-from squirtl.runs.curriculum     import Curriculum, Segment
+from squirtl.runs.curriculum     import Curriculum, Segment, Syllabus
 from squirtl.runs.settings       import CurriculumSettings
 
 
@@ -46,7 +46,7 @@ def build(**fields: object) -> Curriculum:
     field of `CurriculumSettings` to set in its place.
     """
     return Curriculum(
-        [40, 90],
+        [[40, 90]],
         0,
         CurriculumSettings.model_validate({"recent": 4} | fields)
     )
@@ -136,18 +136,58 @@ def test_a_curriculum_with_every_segment_solved_gives_no_starts():
     assert (curriculum.starts, curriculum.segments[0].recent) == (None, [])
 
 
+def test_a_syllabus_recorded_without_demonstrations_restores_as_one():
+    """
+    Asserts that a syllabus whose segments name no demonstration, as a
+    checkpoint of a run along one holds them, restores into a curriculum of
+    one demonstration.
+    """
+    curriculum = build()
+    recorded   = curriculum.syllabus.model_dump(
+        exclude = {"segments": {"__all__": {"demonstration"}}}
+    )
+    curriculum.restore(Syllabus.model_validate(recorded))
+
+    assert [segment.demonstration for segment in curriculum.segments] == [0, 0]
+
+
+def test_a_syllabus_splitting_the_same_ends_between_other_demonstrations_is_refused():
+    """
+    Asserts that restoring a syllabus of one demonstration into a curriculum
+    of two whose segments end at the same steps raises.
+    """
+    with raises(
+        ValueError,
+        match = r"end at steps \[\[40, 90\]\], .* end at steps \[\[40\], \[90\]\]"
+    ):
+        Curriculum([[40], [90]], 0, CurriculumSettings()).restore(build().syllabus)
+
+
 def test_a_syllabus_whose_segments_end_elsewhere_is_refused():
     """
     Asserts that restoring a syllabus whose segments end at other steps than
     the curriculum's raises, naming both lists of ends.
     """
-    taken_from = Curriculum([40, 91], 0, CurriculumSettings())
+    taken_from = Curriculum([[40, 91]], 0, CurriculumSettings())
 
     with raises(
         ValueError,
-        match = r"end at steps \[40, 91\], .* end at steps \[40, 90\]"
+        match = r"end at steps \[\[40, 91\]\], .* end at steps \[\[40, 90\]\]"
     ):
         build().restore(taken_from.syllabus)
+
+
+def test_a_warning_groups_the_thousands_of_its_steps(logged: list[str]):
+    """
+    Asserts that a segment ending at step 12,345 past a cap of 10,240 is
+    warned on with each figure grouped in thousands.
+    """
+    Curriculum([[12_345]], 0, CurriculumSettings()).warn(10_240)
+
+    assert logged == [
+        "Segment 0 ends at step 12,345, past the 10,240 steps an episode takes "
+        "before max_episode_steps truncates it"
+    ]
 
 
 @mark.parametrize(
@@ -174,19 +214,6 @@ def test_a_segment_at_the_bedroom_is_solved_at_the_completion_share(
 
     assert (curriculum.segments[0].solved, curriculum.segments[0].latest) == (solved, 0)
     assert [window.segment for window in curriculum.starts.windows] == windows
-
-
-def test_a_warning_groups_the_thousands_of_its_steps(logged: list[str]):
-    """
-    Asserts that a segment ending at step 12,345 past a cap of 10,240 is
-    warned on with each figure grouped in thousands.
-    """
-    Curriculum([12_345], 0, CurriculumSettings()).warn(10_240)
-
-    assert logged == [
-        "Segment 0 ends at step 12,345, past the 10,240 steps an episode takes "
-        "before max_episode_steps truncates it"
-    ]
 
 
 def test_a_window_moves_by_a_multiple_of_the_window_between_its_bounds():
@@ -240,6 +267,27 @@ def test_an_episode_drawn_before_its_windows_last_move_stays_out_of_its_share():
 
     assert curriculum.starts.windows[0].moves == 1
     assert shares == [[], [True]]
+
+
+def test_each_demonstrations_segments_keep_windows_of_their_own():
+    """
+    Asserts that the segments of two demonstrations are numbered across
+    both, each naming its own, that a segment of the second moves and
+    is solved leaving those of the first, and that the move keeps its
+    demonstration.
+    """
+    curriculum = Curriculum(
+        [[0], [0, 90]],
+        0,
+        CurriculumSettings(recent=4)
+    )
+    attempt(curriculum, 1, *[True] * 4)
+
+    assert [
+        (segment.demonstration, segment.end, segment.solved)
+        for segment in curriculum.segments
+    ] == [(0, 0, False), (1, 0, True), (1, 90, False)]
+    assert [window.segment for window in curriculum.starts.windows] == [0, 2]
 
 
 def test_each_move_logs_where_the_window_starts_and_the_share_behind_it(

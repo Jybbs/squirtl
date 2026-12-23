@@ -342,6 +342,29 @@ def test_a_retrieval_passes_over_a_release_attaching_no_tar_of_the_run(
     )
 
 
+def test_a_run_following_several_demonstrations_packs_each_under_its_name(
+    committed : list[Run],
+    recorded  : Recorder
+):
+    """
+    Asserts that every demonstration a trained run follows packs among the
+    demonstrations, and that the run's record in its tar names each under
+    `data/runs/` in the order it followed them.
+    """
+    followed = (committed[3].name, recorded(8, listed=False).name)
+    run      = recorded(4, demonstrations=followed)
+    manifest = ReleaseManifest.pack(ReleaseSettings(recommended_run=committed[0].name))
+    packed   = next(each for each in manifest.runs if each.name == run.name)
+
+    with open_tar(ReleaseManifest.folder / packed.asset, "r:zst") as archive:
+        record = loads(archive.extractfile(f"{run.name}/run.json").read())
+
+    assert [each.name for each in manifest.demonstrations] == sorted(followed)
+    assert record["settings"]["curriculum"]["demonstration"] == [
+        f"data/runs/{name}" for name in followed
+    ]
+
+
 def test_a_search_packs_as_a_demonstration_holding_no_checkpoint(
     committed : list[Run],
     recorded  : Recorder

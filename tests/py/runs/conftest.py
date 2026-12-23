@@ -1,13 +1,14 @@
 """
 Defines the fixtures the tests of `squirtl.runs` request, meaning the
 stand-in records a test reading no clone builds on, the record of one
-episode, a writer of a run's episodes, a run holding a demonstration, the
-settings of a short run beside factories of trainers starting one, their
-environments stepping in the process running the test unless a case requests
-their workers forking from a forkserver that preloads the environment's
-modules, a reader of each run that never stopped, played once a session, a
-factory of searchers on the fake game of `game` beside one on real worker
-processes, and the messages loguru logs during a test.
+episode, a writer of a run's episodes, a run holding a demonstration, alone
+or paired with a second, the settings of a short run beside factories of
+trainers starting one, their environments stepping in the process running
+the test unless a case requests their workers forking from a forkserver that
+preloads the environment's modules, a reader of each run that never stopped,
+played once a session, a factory of searchers on the fake game of `game`
+beside one on real worker processes, and the messages loguru logs during
+a test.
 """
 
 from collections.abc import Callable, Hashable, Iterator, Mapping
@@ -74,6 +75,27 @@ def demonstrated(clone: Path) -> Path:
     run.append(run.episodes, idled())
 
     return run.directory
+
+
+@fixture
+def paired(demonstrated: Path) -> tuple[Path, Path]:
+    """
+    Starts a second run at midnight UTC on 2 October 2026, whose one episode
+    reaches the starter after the 13 presses of `idled`, each the button
+    at index 1.
+
+    Returns:
+        The directory of `demonstrated` and then of the second run.
+    """
+    run = Run.start("0", RunSettings(), datetime(2026, 10, 2, tzinfo=UTC))
+    run.append(
+        run.episodes,
+        idled().model_copy(
+            update = {"recording": Recording(presses=bytes([1]) * 13, timer_div=0)}
+        )
+    )
+
+    return demonstrated, run.directory
 
 
 @fixture

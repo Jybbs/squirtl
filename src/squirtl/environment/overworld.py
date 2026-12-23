@@ -189,12 +189,12 @@ class Overworld(Env):
     @classmethod
     def specification(
         cls,
-        cartridge     : Cartridge,
-        emulator      : EmulatorSettings,
-        environment   : EnvironmentSettings,
-        reward        : RewardSettings,
-        demonstration : Recording | None = None,
-        tolerance     : float            = 0.0
+        cartridge      : Cartridge,
+        emulator       : EmulatorSettings,
+        environment    : EnvironmentSettings,
+        reward         : RewardSettings,
+        demonstrations : tuple[Recording, ...] = (),
+        tolerance      : float                 = 0.0
     ) -> EnvSpec:
         """
         Specifies the environment for `gymnasium.make` and
@@ -207,8 +207,8 @@ class Overworld(Env):
         - `ProgressObservation`, setting the progress beside the frames
         - `LimitBedroom`, truncating an episode from Blue's bedroom at the
           limit the trainer sets
-        - `FollowDemonstration`, starting each episode along `demonstration`
-          under `tolerance`, where one is given
+        - `FollowDemonstration`, starting each episode along one of
+          `demonstrations` under `tolerance`, where any are given
         - `RecordEpisodeStatistics`, recording each episode's return, length,
           and time
         - `RecordOutcome`, reporting what each episode reached
@@ -216,10 +216,10 @@ class Overworld(Env):
         """
         following = (
             FollowDemonstration.wrapper_spec(
-                demonstration = demonstration,
-                tolerance     = tolerance
+                demonstrations = demonstrations,
+                tolerance      = tolerance
             ),
-        ) if demonstration else ()
+        ) if demonstrations else ()
 
         return EnvSpec(
             "squirtl/Overworld-v0",

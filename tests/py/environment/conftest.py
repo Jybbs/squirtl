@@ -49,10 +49,11 @@ def made(cartridge: Cartridge) -> Iterator[Callable[..., Env]]:
 @fixture
 def following(timed: Cartridge) -> Iterator[Callable[..., Env]]:
     """
-    Builds a factory making the environment on PyBoy from `timed` along the
-    demonstration of 13 idle presses at a `timer_div` of 0, or the presses
-    it is given, each step advancing 64 frames, so the presses at steps 4,
-    8, and 12 set the cartridge's flags, the last reaching the starter, each
+    Builds a factory making the environment on PyBoy from `timed` along
+    one demonstration of 13 idle presses, or one of each of the presses it
+    is given, each at a `timer_div` of its place among them counted from
+    0 and each step advancing 64 frames, so the presses at steps 4, 8,
+    and 12 set the cartridge's flags, the last reaching the starter, each
     episode ending at the starter by default, any further keyword a field
     of `EnvironmentSettings` to set in its place, and closing each with
     the test.
@@ -60,13 +61,13 @@ def following(timed: Cartridge) -> Iterator[Callable[..., Env]]:
     with ExitStack() as stack:
 
         def make(
-            presses       : bytes = bytes(13),
+            *presses      : bytes,
             tolerance     : float = 0.0,
             **environment : object
         ) -> Env:
             """
-            Makes the environment `environment` describes along the
-            demonstration of `presses`.
+            Makes the environment `environment` describes along a
+            demonstration of each of `presses`.
             """
             return stack.enter_context(
                 Overworld.specification(
@@ -74,7 +75,10 @@ def following(timed: Cartridge) -> Iterator[Callable[..., Env]]:
                     EmulatorSettings(),
                     EnvironmentSettings(frames_per_step=64, **environment),
                     RewardSettings(),
-                    Recording(presses=presses, timer_div=0),
+                    tuple(
+                        Recording(presses=each, timer_div=number)
+                        for number, each in enumerate(presses or (bytes(13),))
+                    ),
                     tolerance
                 ).make()
             )

@@ -29,7 +29,7 @@ from subprocess      import check_output
 from typing          import Annotated, ClassVar, Self
 
 from squirtl.agent.schemas       import Algorithm, PolicyUpdate, Update, flush, publishing
-from squirtl.emulator.schemas    import Record, failures
+from squirtl.emulator.schemas    import Button, Record, failures
 from squirtl.environment.schemas import Outcome, Recording
 from squirtl.evaluation.schemas  import Evaluation, EvaluationProtocol
 from squirtl.runs.settings       import RunSettings, Stream
@@ -214,7 +214,8 @@ class Run(Record):
         those sharing its length.
 
         Raises:
-            ValueError: Where `episodes` holds none.
+            ValueError: Where `episodes` holds none, or that episode holds a
+                        press naming no button.
         """
         reached = (
             episode for episode in self.recorded
@@ -222,6 +223,10 @@ class Run(Record):
         )
 
         if shortest := min(reached, default=None, key=attrgetter("length")):
+            # Action 0 presses nothing, and each later action presses one `Button`
+            if max(shortest.recording.presses, default=0) > len(Button):
+                raise ValueError(f"{self.episodes} holds a press naming no button")
+
             return shortest.recording
 
         raise ValueError(
@@ -558,6 +563,20 @@ class Run(Record):
             )
 
         return lines
+
+    @classmethod
+    def followed(cls, directory: Path) -> Self:
+        """
+        Reads the run a demonstration names, as `read` does.
+
+        Raises:
+            FileNotFoundError: Where `directory` holds no record.
+            ValueError: Where the record holds no run, naming its file.
+        """
+        try:
+            return cls.read(directory)
+        except (UnicodeDecodeError, ValidationError) as error:
+            raise ValueError(f"{directory / cls.file} holds a damaged run") from error
 
     def lines(self, path: Path) -> Iterator[str]:
         """

@@ -8,6 +8,8 @@ Pins what `Results` reads from the run directories under
 - The curriculum's runs set against the same agent's runs from the bedroom
 - A missing folder, which holds no run, and a search, which no lane holds
 - A step recorded both before and under a protocol scored once
+- A run following two demonstrations, or changing a setting of the
+  curriculum, which no lane holds
 - Every estimate holding whatever order the runs' names list in
 - A run reading another cartridge than the default path, following a
   demonstration at an absolute path, holding no evaluation of the agent or
@@ -104,8 +106,16 @@ def test_a_missing_folder_holds_no_run(checkout: Callable[[Mapping[str, str]], N
     assert Results.read() == Results(comparisons=(), random=None, runs=())
 
 
+@mark.parametrize(
+    "demonstrations",
+    [
+        param((Path("/home/demo"),),                   id="alone"),
+        param((Path("walk.json"), Path("/home/demo")), id="after-a-relative-one")
+    ]
+)
 def test_a_run_following_a_demonstration_at_an_absolute_path_is_refused(
-    checkout: Callable[[Mapping[str, str]], None]
+    checkout       : Callable[[Mapping[str, str]], None],
+    demonstrations : tuple[Path, ...]
 ):
     """
     Pins that a run whose curriculum followed a demonstration at an absolute
@@ -117,12 +127,56 @@ def test_a_run_following_a_demonstration_at_an_absolute_path_is_refused(
         second   = 1,
         settings = RunSettings(
             agent      = AgentSettings(algorithm=Algorithm.PPO),
-            curriculum = CurriculumSettings(demonstration=Path("/home/demo"))
+            curriculum = CurriculumSettings(demonstration=demonstrations)
         )
     )
 
     with raises(ValueError, match="/home/demo"):
         Trained.read(folder)
+
+
+@mark.parametrize(
+    ("curriculum", "drawn"),
+    [
+        param(CurriculumSettings(), True, id="from-the-bedroom"),
+        param(
+            CurriculumSettings(demonstration=Path("walk.json")),
+            True,
+            id = "along-one-demonstration"
+        ),
+        param(
+            CurriculumSettings(demonstration=(Path("run.json"), Path("walk.json"))),
+            False,
+            id = "along-two-demonstrations"
+        ),
+        param(
+            CurriculumSettings(demonstration=Path("walk.json"), window=10),
+            False,
+            id = "under-another-window"
+        )
+    ]
+)
+def test_the_results_draw_a_run_at_the_curriculums_default_settings(
+    checkout   : Callable[[Mapping[str, str]], None],
+    curriculum : CurriculumSettings,
+    drawn      : bool
+):
+    """
+    Asserts that the Results section draws a run following at most one
+    demonstration under every other default of the curriculum, and leaves
+    out one following two or changing a setting.
+    """
+    folder = recorded(
+        checkout = checkout,
+        rewards  = [0.75],
+        second   = 1,
+        settings = RunSettings(
+            agent      = AgentSettings(algorithm=Algorithm.PPO),
+            curriculum = curriculum
+        )
+    )
+
+    assert (Trained.read(folder) is not None) is drawn
 
 
 def test_a_run_groups_scores_by_protocol_and_orders_them_by_step(

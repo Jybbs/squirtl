@@ -20,6 +20,9 @@ own, covering:
   reset draws from the windows it is given and the frames it observes
   there, the success and the limit that truncate an episode from a start,
   and the takeover a resumed run plays back
+- Several demonstrations, each played and split into segments numbered in
+  turn, a start choosing a demonstration before a segment of it, and one
+  demonstration spending no draw on that choice
 - The limit `LimitBedroom` truncates a bedroom episode at once the trainer
   sets one, none before it, none along a demonstration, and the limit it
   writes into the recording, which a played back episode keeps
@@ -258,8 +261,8 @@ def test_a_demonstration_splits_into_a_segment_at_each_flag_it_sets(
     """
     env = following(max_episode_steps=cap)
 
-    assert env.get_wrapper_attr("ends") == [4, 8, 12]
-    assert len(env.get_wrapper_attr("snapshots")) == 14
+    assert env.get_wrapper_attr("ends") == [[4, 8, 12]]
+    assert [len(each) for each in env.get_wrapper_attr("snapshots")] == [14]
 
 
 def test_a_demonstration_keeps_each_state_compressed_through_zstd(
@@ -271,7 +274,7 @@ def test_a_demonstration_keeps_each_state_compressed_through_zstd(
     that size.
     """
     env    = following()
-    states = [snapshot.state for snapshot in env.get_wrapper_attr("snapshots")]
+    states = [snapshot.state for snapshot in env.get_wrapper_attr("snapshots")[0]]
     sizes  = {len(decompress(state)) for state in states}
 
     assert sizes == {len(env.get_wrapper_attr("game_boy").state)}
@@ -279,49 +282,32 @@ def test_a_demonstration_keeps_each_state_compressed_through_zstd(
 
 
 @mark.parametrize(
-    ("goal", "presses", "message"),
+    ("presses", "message"),
     [
         param(
-            Event.EVENT_GOT_STARTER,
             bytes(12),
-            "the demonstration's 12 presses never set EVENT_GOT_STARTER",
+            "demonstration 2's 12 presses never set EVENT_GOT_STARTER",
             id = "short-of-the-goal"
         ),
         param(
-            Event.EVENT_GOT_STARTER,
             bytes(14),
-            "the demonstration sets EVENT_GOT_STARTER at its press on step 12, "
-            "before the last of its 14 presses",
+            "demonstration 2 sets EVENT_GOT_STARTER at its press on step 12, ",
             id = "past-it"
-        ),
-        param(
-            Event.EVENT_GOT_POKEDEX,
-            bytes(13),
-            "the demonstration's 13 presses never set EVENT_GOT_POKEDEX",
-            id = "short-of-a-later-goal"
-        ),
-        param(
-            Event.EVENT_GOT_STARTER,
-            b"",
-            "the demonstration's 0 presses never set EVENT_GOT_STARTER",
-            id = "no-press"
         )
     ]
 )
-def test_a_demonstration_not_reaching_the_goal_at_its_last_press_is_refused(
+def test_a_later_demonstration_missing_the_goal_is_refused_by_its_number(
     following : Callable[..., Env],
-    goal      : Event,
     message   : str,
     presses   : bytes
 ):
     """
-    Asserts that a demonstration never setting the run's goal is refused as
-    the wrapper plays it, naming its presses and the goal, the Pokédex as
-    much as the starter, and that one setting the goal before its last press
-    is refused naming the step of the press that set it.
+    Asserts that every demonstration is played as the wrapper wraps the
+    environment, so a second one missing the goal at its last press is
+    refused by its number after a first that reaches it.
     """
-    with raises(ValueError, match=f"^{escape(message)}$"):
-        following(presses, goal=goal)
+    with raises(ValueError, match=f"^{escape(message)}"):
+        following(bytes(13), presses)
 
 
 def test_a_played_back_bedroom_episode_keeps_the_limit_it_started_with(
@@ -342,6 +328,52 @@ def test_a_played_back_bedroom_episode_keeps_the_limit_it_started_with(
     env.reset()
 
     assert [env.step(0)[3] for _ in range(2)] == [False, True]
+
+
+@mark.parametrize(
+    ("goal", "presses", "message"),
+    [
+        param(
+            Event.EVENT_GOT_STARTER,
+            bytes(12),
+            "demonstration 1's 12 presses never set EVENT_GOT_STARTER",
+            id = "short-of-the-goal"
+        ),
+        param(
+            Event.EVENT_GOT_STARTER,
+            bytes(14),
+            "demonstration 1 sets EVENT_GOT_STARTER at its press on step 12, "
+            "before the last of its 14 presses",
+            id = "past-it"
+        ),
+        param(
+            Event.EVENT_GOT_POKEDEX,
+            bytes(13),
+            "demonstration 1's 13 presses never set EVENT_GOT_POKEDEX",
+            id = "short-of-a-later-goal"
+        ),
+        param(
+            Event.EVENT_GOT_STARTER,
+            b"",
+            "demonstration 1's 0 presses never set EVENT_GOT_STARTER",
+            id = "no-press"
+        )
+    ]
+)
+def test_a_demonstration_not_reaching_the_goal_at_its_last_press_is_refused(
+    following : Callable[..., Env],
+    goal      : Event,
+    message   : str,
+    presses   : bytes
+):
+    """
+    Asserts that a demonstration never setting the run's goal is refused as
+    the wrapper plays it, naming its presses and the goal, the Pokédex as
+    much as the starter, and that one setting the goal before its last press
+    is refused naming the step of the press that set it.
+    """
+    with raises(ValueError, match=f"^{escape(message)}$"):
+        following(presses, goal=goal)
 
 
 def test_a_reset_plays_a_recording_back_through_every_wrapper_beneath_it(
@@ -410,6 +442,45 @@ def test_a_reset_with_no_starts_begins_in_the_bedroom(following: Callable[..., E
     assert (terminated, "succeeded" in info) == (True, False)
 
 
+def test_a_restored_environment_plays_on_as_it_would_have(made: Callable[..., Env]):
+    """
+    Asserts that playing on from a restored snapshot reaches, byte for byte,
+    the observation and the snapshot that playing straight on reaches, the
+    emulator's state and every stacked frame among them.
+    """
+    env      = stepped(made(), 1)
+    snapshot = env.get_wrapper_attr("capture")()
+    straight = played_on(env)
+
+    env.reset(options={"snapshot": snapshot})
+
+    assert env.get_wrapper_attr("capture")() == snapshot
+
+    replayed = played_on(env)
+
+    assert replayed[1] == straight[1]
+
+    for entry, values in straight[0].items():
+        assert_array_equal(replayed[0][entry], values, err_msg=entry)
+
+
+def test_a_segment_ends_at_a_flag_and_never_at_a_new_position_alone():
+    """
+    Asserts that a press earning the novelty alone ends no segment, whereas
+    a press setting a flag beside a novelty ends one.
+    """
+    following           = FollowDemonstration.__new__(FollowDemonstration)
+    following.snapshots = [[
+        SimpleNamespace(tally=SimpleNamespace(earned=earned)) for earned in (
+            {},
+            {Term.NOVELTY: 1},
+            {Term.MILESTONE: 1, Term.NOVELTY: 2}
+        )
+    ]]
+
+    assert following.ends == [[1]]
+
+
 @mark.parametrize(
     ("segment", "step", "limit", "length", "ended"),
     [
@@ -448,45 +519,6 @@ def test_a_start_ends_once_it_succeeds_or_reaches_its_limit(
     assert info["outcome"].length == length
     assert info["recording"].takeover.step == step
     assert info["recording"].presses == bytes(step + length)
-
-
-def test_a_restored_environment_plays_on_as_it_would_have(made: Callable[..., Env]):
-    """
-    Asserts that playing on from a restored snapshot reaches, byte for byte,
-    the observation and the snapshot that playing straight on reaches, the
-    emulator's state and every stacked frame among them.
-    """
-    env      = stepped(made(), 1)
-    snapshot = env.get_wrapper_attr("capture")()
-    straight = played_on(env)
-
-    env.reset(options={"snapshot": snapshot})
-
-    assert env.get_wrapper_attr("capture")() == snapshot
-
-    replayed = played_on(env)
-
-    assert replayed[1] == straight[1]
-
-    for entry, values in straight[0].items():
-        assert_array_equal(replayed[0][entry], values, err_msg=entry)
-
-
-def test_a_segment_ends_at_a_flag_and_never_at_a_new_position_alone():
-    """
-    Asserts that a press earning the novelty alone ends no segment, whereas
-    a press setting a flag beside a novelty ends one.
-    """
-    following           = FollowDemonstration.__new__(FollowDemonstration)
-    following.snapshots = [
-        SimpleNamespace(tally=SimpleNamespace(earned=earned)) for earned in (
-            {},
-            {Term.NOVELTY: 1},
-            {Term.MILESTONE: 1, Term.NOVELTY: 2}
-        )
-    ]
-
-    assert following.ends == [1]
 
 
 def test_a_snapshot_restores_into_a_fresh_environment(made: Callable[..., Env]):
@@ -586,6 +618,52 @@ def test_a_start_along_a_demonstration_takes_no_bedroom_limit(
     assert steps[-1][4]["recording"].limit is None
 
 
+def test_a_start_along_the_second_demonstration_takes_its_presses_and_states(
+    following: Callable[..., Env]
+):
+    """
+    Asserts that a start in a segment of the second demonstration restores
+    that demonstration's state at the step drawn, records its presses before
+    the episode's own, and succeeds at the flag ending that segment.
+    """
+    env = following(bytes(13), bytes([1]) * 13)
+    start(
+        earliest = 6,
+        env      = env,
+        latest   = 6,
+        segment  = 4
+    )
+    captured = decompress(env.get_wrapper_attr("capture")().state)
+    game_boy = env.unwrapped.game_boy
+
+    def restored(snapshot: Snapshot) -> bytes:
+        """
+        Loads `snapshot` with the DIV of the start drawn, as the reset does.
+
+        Returns:
+            The console's state once loaded.
+        """
+        game_boy.load(decompress(snapshot.state))
+        game_boy.set_div(env.unwrapped.takeover.timer_div)
+
+        return game_boy.state
+
+    passed_over, followed = (
+        restored(snapshots[6]) for snapshots in env.get_wrapper_attr("snapshots")
+    )
+
+    assert captured == followed != passed_over
+
+    *_, info = [env.step(0) for _ in range(3)][-1]
+
+    assert (info["succeeded"], info["recording"].presses) == (
+        True,
+        bytes([1]) * 6 + bytes(3)
+    )
+    assert info["recording"].timer_div == 1
+    assert env.get_wrapper_attr("snapshots")[1][0].timer_div == 1
+
+
 def test_a_start_falling_short_by_less_than_the_tolerance_succeeds(
     following: Callable[..., Env]
 ):
@@ -620,7 +698,7 @@ def test_a_start_observes_the_frames_the_demonstration_stacked_there(
         latest   = 6,
         segment  = 1
     )
-    stack = env.get_wrapper_attr("snapshots")[6].stack(observed[Entry.FRAMES].shape)
+    stack = env.get_wrapper_attr("snapshots")[0][6].stack(observed[Entry.FRAMES].shape)
 
     assert_array_equal(observed[Entry.FRAMES], stack, strict=True)
     assert observed[Entry.FLAGS].tolist() == [
@@ -665,6 +743,26 @@ def test_a_takeover_plays_back_as_the_episode_it_left_unfinished(
     assert [env.step(0)[2:4] for env in (played, replaying)] == [(False, True)] * 2
 
 
+def test_an_episode_reaching_the_goal_reports_its_termination(
+    overworld : Overworld,
+    recorded  : Env
+):
+    """
+    Asserts that an episode whose first step sets its goal's flag reports
+    there an outcome of one step that terminated, paying the goal alone and
+    recording the step first setting the flag.
+    """
+    set_event(Event.EVENT_GOT_STARTER, overworld.game_boy.emulator.memory)
+    *_, terminated, truncated, info = recorded.step(0)
+    outcome = info["outcome"]
+
+    assert (terminated, truncated, outcome.length, outcome.shares, outcome.flags) == (
+        True, False, 1,
+        {Term.GOAL: 0.5, Term.MILESTONE: 0.0, Term.NOVELTY: 0.0},
+        {Event.EVENT_GOT_STARTER: 1}
+    )
+
+
 @mark.parametrize("latest", [None, 0])
 def test_max_episode_steps_truncates_an_episode_along_a_long_demonstration(
     following : Callable[..., Env],
@@ -697,26 +795,6 @@ def test_max_episode_steps_truncates_an_episode_along_a_long_demonstration(
         (False, True)
     ]
     assert endings[-1][2].get("succeeded") is (None if latest is None else False)
-
-
-def test_an_episode_reaching_the_goal_reports_its_termination(
-    overworld : Overworld,
-    recorded  : Env
-):
-    """
-    Asserts that an episode whose first step sets its goal's flag reports
-    there an outcome of one step that terminated, paying the goal alone and
-    recording the step first setting the flag.
-    """
-    set_event(Event.EVENT_GOT_STARTER, overworld.game_boy.emulator.memory)
-    *_, terminated, truncated, info = recorded.step(0)
-    outcome = info["outcome"]
-
-    assert (terminated, truncated, outcome.length, outcome.shares, outcome.flags) == (
-        True, False, 1,
-        {Term.GOAL: 0.5, Term.MILESTONE: 0.0, Term.NOVELTY: 0.0},
-        {Event.EVENT_GOT_STARTER: 1}
-    )
 
 
 def test_each_start_draws_its_segment_step_and_div_from_the_windows(
@@ -759,6 +837,103 @@ def test_each_start_draws_its_segment_step_and_div_from_the_windows(
         )
     ) for takeover in drawn} == {(0, 1, True), (2, 4, True)}
     assert len({takeover.timer_div for takeover in drawn}) > 1
+
+
+def test_one_demonstration_draws_a_window_then_its_step_then_its_div(
+    following: Callable[..., Env]
+):
+    """
+    Asserts that along one demonstration a seeded generator gives each
+    start its window, step, and `timer_div` in that order, no draw spent on
+    choosing the demonstration.
+    """
+    env     = following()
+    windows = [
+        Window(earliest=end - 3, latest=end, segment=segment)
+        for segment, end in enumerate((4, 8, 12))
+    ]
+    env.set_wrapper_attr("starts", Starts(limit=50, windows=windows))
+    generator = default_rng(3)
+    draw      = env.get_wrapper_attr("draw")
+    env.reset(seed=3)
+    drawn    = [env.get_wrapper_attr("takeover")]
+    drawn   += [draw(env.get_wrapper_attr("starts")) for _ in range(20)]
+    expected = []
+
+    for _ in drawn:
+        window = windows[generator.integers(3)]
+        expected.append(
+            (
+                window.segment,
+                generator.integers(window.earliest, window.latest + 1),
+                generator.integers(256)
+            )
+        )
+
+    assert [(each.segment, each.step, each.timer_div) for each in drawn] == expected
+
+
+def test_several_demonstrations_number_their_segments_in_turn(
+    following: Callable[..., Env]
+):
+    """
+    Asserts that two demonstrations each play through and split into
+    segments of their own, numbered across both in turn.
+    """
+    assert following(bytes(13), bytes([1]) * 13).get_wrapper_attr("segments") == [
+        (0, 4),
+        (0, 8),
+        (0, 12),
+        (1, 4),
+        (1, 8),
+        (1, 12)
+    ]
+
+
+@mark.parametrize(
+    "segments",
+    [
+        param(((0, 1, 2), (3,)), id="three-windows-against-one"),
+        param(((1,), (3, 5)),    id="one-window-against-two"),
+        param(((), (3, 5)),      id="the-first-solved")
+    ]
+)
+def test_each_start_draws_a_demonstration_before_a_segment_of_it(
+    following : Callable[..., Env],
+    segments  : tuple[tuple[int, ...], ...]
+):
+    """
+    Asserts that a start chooses uniformly among the demonstrations with
+    a window set, however many windows each holds, and only then among the
+    windows of the demonstration chosen.
+    """
+    env    = following(bytes(13), bytes([1]) * 13)
+    groups = [group for group in segments if group]
+    env.set_wrapper_attr(
+        "starts",
+        Starts(
+            limit   = 50,
+            windows = [
+                Window(earliest=1, latest=2, segment=segment)
+                for group in groups
+                for segment in group
+            ]
+        )
+    )
+    generator = default_rng(5)
+    env.reset(seed=5)
+    drawn    = [env.get_wrapper_attr("takeover")]
+    draw     = env.get_wrapper_attr("draw")
+    drawn   += [draw(env.get_wrapper_attr("starts")) for _ in range(30)]
+    expected = []
+
+    for _ in drawn:
+        group = groups[generator.integers(len(groups))]
+        expected.append(group[generator.integers(len(group))])
+        generator.integers(1, 3)
+        generator.integers(256)
+
+    assert [each.segment for each in drawn] == expected
 
 
 def test_the_wrapper_sits_where_the_specification_names_it(

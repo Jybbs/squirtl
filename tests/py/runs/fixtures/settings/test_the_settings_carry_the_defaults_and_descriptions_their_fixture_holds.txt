@@ -148,7 +148,7 @@
     },
     "CurriculumSettings": {
       "additionalProperties": false,
-      "description": "The settings of the curriculum that starts each training episode\nalong a demonstration and moves the start back toward Blue's\nbedroom, each a field of `RunSettings.curriculum` and a key under\n`[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but\n`demonstration` is the one Mhammedi and Cohan's Table 8 sets for the\nbackward algorithm of their Appendix B.",
+      "description": "The settings of the curriculum that starts each training episode\nalong one of its demonstrations and moves the start back toward Blue's\nbedroom, each a field of `RunSettings.curriculum` and a key under\n`[tool.squirtl.curriculum]` in `pyproject.toml`. Every default but\n`demonstration` is the one Mhammedi and Cohan's Table 8 sets for the\nbackward algorithm of their Appendix B.",
       "properties": {
         "back": {
           "$ref": "#/$defs/Range_Annotated_float__Gt__",
@@ -173,15 +173,19 @@
         "demonstration": {
           "anyOf": [
             {
-              "format": "path",
-              "type": "string"
+              "items": {
+                "format": "path",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
             },
             {
               "type": "null"
             }
           ],
           "default": null,
-          "description": "The directory of the run whose shortest episode reaching the goal each\ntraining episode starts along, a run ending its episodes at the same\ngoal, or `None` to start every episode in Blue's bedroom.",
+          "description": "The directory of each run whose shortest episode reaching the goal is a\ndemonstration, the flag repeated to name several runs ending their\nepisodes at the same goal. Each training episode starts along one, chosen\nuniformly among those with a segment left to solve, and `None` starts\nevery episode in Blue's bedroom.",
           "title": "Demonstration"
         },
         "forward": {

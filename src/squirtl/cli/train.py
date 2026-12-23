@@ -47,10 +47,10 @@ def train(
     deep Q-network and once a rollout's update ends for PQN and PPO, and a
     second interrupt ends it at once on the last checkpoint and exits 130.
 
-    A `--curriculum.demonstration` directory whose run holds no episodes,
-    as `docs/runs/` commits each run, has that run fetched into `data/runs/`
-    from the release attaching it, unless `data/runs/` already holds it, and
-    the run follows that copy.
+    Repeating `--curriculum.demonstration` follows several demonstrations.
+    Each directory whose run holds no episodes, as `docs/runs/` commits each
+    run, has that run fetched into `data/runs/` from the release attaching
+    it, unless `data/runs/` already holds it, and the run follows that copy.
 
     Each of these exits 1 before any directory is made:
 
@@ -64,7 +64,7 @@ def train(
     - A checkpoint damaged, already holding the run's steps, or differing
       from the agent the run's settings build
     - A checkpoint whose segments end at other steps than the segments of
-      its demonstration now do
+      its demonstrations now do
     - An episode log ending short of that checkpoint
     - A cartridge the emulator refuses
     - A working directory no git clone holds
@@ -76,12 +76,13 @@ def train(
         handover = previous and Trainer.handover(previous)
         settings = previous.settings if previous else settings or TrainingSettings()
 
-        if (
-            (demonstration := settings.curriculum.demonstration)
-            and not Run.read(demonstration).episodes.is_file()
-        ):
+        if directories := settings.curriculum.demonstration:
             settings = settings.following(
-                GithubRelease.retrieve(demonstration.name).directory
+                tuple(
+                    directory if Run.followed(directory).episodes.is_file()
+                    else GithubRelease.retrieve(directory.name).directory
+                    for directory in directories
+                )
             )
 
         cartridge = Cartridge.read(settings.emulator.cartridge)

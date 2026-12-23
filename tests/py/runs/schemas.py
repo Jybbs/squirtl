@@ -48,7 +48,7 @@ from shutil            import copytree
 from subprocess        import CalledProcessError, check_output
 
 from squirtl.agent.schemas       import AgentSettings, Algorithm, Measures, PolicyUpdate, Update
-from squirtl.emulator.schemas    import Record
+from squirtl.emulator.schemas    import Button, Record
 from squirtl.environment.schemas import EnvironmentSettings, Recording, Takeover
 from squirtl.evaluation.schemas  import Evaluation
 from squirtl.reward.schemas      import Event
@@ -82,6 +82,22 @@ def test_a_clean_clone_reads_as_its_commit_and_its_lockfile(clone: Path):
         dirty    = False,
         lockfile = sha256(b"version = 1\n").hexdigest()
     )
+
+
+def test_a_demonstration_pressing_the_last_button_is_read(
+    episode : Episode,
+    holding : Callable[[str], Run]
+):
+    """
+    Asserts that the action pressing the last `Button` is one a
+    demonstration may hold.
+    """
+    recording = Recording(presses=bytes([len(Button)]), timer_div=0)
+    line      = episode.model_copy(
+        update = {"recording": recording, "terminated": True}
+    )
+
+    assert holding(f"{line.model_dump_json()}\n").demonstration == recording
 
 
 def test_a_log_holding_fewer_episodes_than_a_count_is_refused(
@@ -118,16 +134,6 @@ def test_a_resumed_run_names_the_run_it_continues(clone: Path):
     )
 
 
-def test_a_revision_outside_a_clone_raises_the_error_git_exits_with(outside: Path):
-    """
-    Asserts that reading a revision where no clone holds the working
-    directory raises the error git exits with, rather than recording a run
-    with no commit.
-    """
-    with raises(CalledProcessError):
-        Revision.checked_out()
-
-
 @mark.usefixtures("clone")
 @mark.parametrize(
     ("path", "dirty"),
@@ -150,6 +156,16 @@ def test_a_revision_is_dirty_wherever_git_reports_a_change(
     checkout({path: "changed\n"})
 
     assert Revision.checked_out().dirty is dirty
+
+
+def test_a_revision_outside_a_clone_raises_the_error_git_exits_with(outside: Path):
+    """
+    Asserts that reading a revision where no clone holds the working
+    directory raises the error git exits with, rather than recording a run
+    with no commit.
+    """
+    with raises(CalledProcessError):
+        Revision.checked_out()
 
 
 def test_a_run_holding_its_checkpoint_and_its_episodes_passes_its_file_check(
